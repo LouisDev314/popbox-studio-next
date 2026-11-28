@@ -4,6 +4,7 @@ import openNext, {
   DOQueueHandler as OpenNextQueueHandler,
   DOShardedTagCache,
 } from './.open-next/worker.js';
+import { createRendererIncrementalCache } from './worker-incremental-cache.mjs';
 import { fetchWithImageFallback, handleWorkerRequest } from './worker-preview-policy.mjs';
 import { serveKujiVideo } from './worker-video-range.mjs';
 
@@ -17,8 +18,16 @@ export class DOQueueHandler extends OpenNextQueueHandler {
 }
 
 export class PopBoxNextRenderer extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.renderEnv = {
+      ...env,
+      NEXT_INC_CACHE_KV: createRendererIncrementalCache(ctx.storage.kv, env.NEXT_INC_CACHE_KV),
+    };
+  }
+
   fetch(request) {
-    return fetchWithImageFallback(openNext, request, this.env, this.ctx);
+    return fetchWithImageFallback(openNext, request, this.renderEnv, this.ctx);
   }
 }
 
