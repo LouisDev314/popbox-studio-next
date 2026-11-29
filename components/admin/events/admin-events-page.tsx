@@ -131,6 +131,7 @@ export default function AdminEventsPage() {
       </div>
       {events.isPending && <p role="status">Loading events…</p>}
       {events.isError && <p role="alert">Could not load events.</p>}
+      {events.isSuccess && configured.length === 0 && <p role="status">No events found.</p>}
       {configured.length > 0 && <ul className="divide-y rounded-xl border border-border bg-card">
         {configured.map((event) => (
           <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
