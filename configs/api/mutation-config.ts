@@ -1,3 +1,4 @@
+import type { AdminEvent, EventConfirmation, EventDraw, EventSettings } from '@/interfaces/event';
 import httpClient from '@/api/http-client';
 import { AxiosResponse } from 'axios';
 import { IBaseApiResponse } from '@/interfaces/api-response';
@@ -54,6 +55,19 @@ import type {
 import { customerPatch, customerPost } from '@/lib/api/customer-client';
 
 const MutationConfigs = {
+  unlockEvent: (password: string): Promise<AxiosResponse<IBaseApiResponse<null>>> =>
+    httpClient.post('/api/v1/event/session', { password }),
+  confirmEventDraw: (data: EventConfirmation): Promise<AxiosResponse<IBaseApiResponse<{ publicId: string }>>> =>
+    httpClient.post('/api/v1/event/draw', data),
+  revealEventDraw: (data: { publicId: string; ticketId?: string }): Promise<AxiosResponse<IBaseApiResponse<EventDraw>>> =>
+    httpClient.post('/api/v1/event/draw/reveal', data),
+  closeEventDraw: (publicId: string): Promise<AxiosResponse<IBaseApiResponse<null>>> =>
+    httpClient.post('/api/v1/event/draw/next', { publicId }),
+  saveEvent: async ({ id, data }: { id?: string; data: EventSettings }): Promise<AxiosResponse<IBaseApiResponse<AdminEvent>>> => {
+    const config = await withAdminAuth();
+    return id ? httpClient.patch(`/api/v1/admin/events/${id}`, data, config) : httpClient.post('/api/v1/admin/events', data, config);
+  },
+
   createCheckoutQuote: (
     data: CheckoutQuoteRequest,
     signal?: AbortSignal,

@@ -94,7 +94,17 @@ export type IGuestOrderDetail = IOrderDetail;
 
 export type ShippingAddressReviewReason = 'customer_confirmed' | 'carrier_verified';
 
-export interface IAdminOrderDetail extends IOrderDetail {
+export interface IEventOrder {
+  id: string;
+  name: string;
+  completedAt: string | null;
+  paymentMethod: 'cash' | 'square' | null;
+}
+
+export interface IAdminOrderDetail extends Omit<IOrderDetail, 'customer' | 'shippingAddress'> {
+  customer: IOrderCustomer | null;
+  shippingAddress: Record<string, string> | null;
+  event?: IEventOrder;
   shippingAddressReview?: {
     validationStatus: 'verified' | 'unverified' | null;
     reviewedAt: string | null;
@@ -110,6 +120,7 @@ export interface IAdminOrderIdentity {
 }
 
 export interface IGuestTicketView {
+  includesLastOnePrize?: boolean;
   tickets: IOrderTicket[];
   revealed: IOrderTicket[];
   unrevealed: IOrderTicket[];
@@ -139,7 +150,8 @@ export interface IAdminOrderListItem {
   currency: string;
   placedAt: string | null;
   createdAt: string;
-  customer: IAdminOrderListCustomer;
+  customer: IAdminOrderListCustomer | null;
+  event?: IEventOrder;
 }
 
 export interface IAdminOrderListResponse {

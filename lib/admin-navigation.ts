@@ -1,4 +1,5 @@
 import {
+  CalendarDays,
   FileText,
   LayoutGrid,
   Megaphone,
@@ -49,6 +50,13 @@ export const ADMIN_NAV_ITEMS: IAdminNavItem[] = [
     group: 'Sales',
     icon: ShoppingCart,
     matches: (pathname) => matchesAdminPath(pathname, '/admin/orders'),
+  },
+  {
+    label: 'Events',
+    href: '/admin/events',
+    group: 'Sales',
+    icon: CalendarDays,
+    matches: (pathname) => matchesAdminPath(pathname, '/admin/events'),
   },
   {
     label: 'Legal & FAQ',

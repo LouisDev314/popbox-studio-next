@@ -20,7 +20,6 @@ import {
   IAdminOrderDetail,
   IAdminPaymentRecoveryError,
   IAdminPaymentRecoveryResponse,
-  IOrderDetail,
   IOrderStatus,
   IShipment,
   type ShippingAddressReviewReason,
@@ -60,7 +59,10 @@ function createShipmentForm(shipment: IShipment | null): IShipmentFormValues {
   };
 }
 
-function StatusBadge({ status }: { status: IOrderStatus }) {
+function StatusBadge({ status, event }: { status: IOrderStatus; event?: IAdminOrderDetail['event'] }) {
+  if (event?.completedAt) {
+    return <span className="text-sm font-medium text-emerald-700">Completed</span>;
+  }
   const config = STATUS_CONFIG[status] || { label: status, bg: 'bg-muted', text: 'text-foreground' };
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium tracking-wide ${config.bg} ${config.text}`}>
@@ -178,6 +180,7 @@ function OrderActionButtons({
   onResendConfirmation,
   onOpenPaymentRecovery,
 }: IOrderActionButtonsProps) {
+  if (order.event) return null;
   const shipmentActionMode: ShipmentActionMode | null = order.status === 'packed'
     ? 'ship'
     : order.status === 'shipped'
@@ -318,7 +321,7 @@ function OrderItemImage({
   );
 }
 
-function OrderItemsSection({ order }: { order: IOrderDetail }) {
+function OrderItemsSection({ order }: { order: IAdminOrderDetail }) {
   return (
     <div className="overflow-hidden rounded-xl border border-border/30 bg-card shadow-sm">
       <div className="border-b border-border/30 bg-muted/30 px-6 py-4">
@@ -352,18 +355,20 @@ function OrderItemsSection({ order }: { order: IOrderDetail }) {
         ))}
       </div>
       <div className="space-y-2 border-t border-border/30 bg-muted/30 p-6 text-sm text-muted-foreground">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <p>Subtotal</p>
-          <p>{formatPrice(order.subtotalCents, order.currency)}</p>
-        </div>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <p>Shipping</p>
-          <p>{formatPrice(order.shippingCents, order.currency)}</p>
-        </div>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <p>Tax</p>
-          <p>{formatPrice(order.taxCents, order.currency)}</p>
-        </div>
+        {!order.event && <>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <p>Subtotal</p>
+            <p>{formatPrice(order.subtotalCents, order.currency)}</p>
+          </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <p>Shipping</p>
+            <p>{formatPrice(order.shippingCents, order.currency)}</p>
+          </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <p>Tax</p>
+            <p>{formatPrice(order.taxCents, order.currency)}</p>
+          </div>
+        </>}
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border/30 pt-2 text-base font-semibold text-foreground">
           <p>Total</p>
           <p>{formatPrice(order.totalCents, order.currency)}</p>
@@ -373,7 +378,7 @@ function OrderItemsSection({ order }: { order: IOrderDetail }) {
   );
 }
 
-function OrderTicketsSection({ order }: { order: IOrderDetail }) {
+function OrderTicketsSection({ order }: { order: IAdminOrderDetail }) {
   if (!order.tickets?.length) {
     return null;
   }
@@ -408,7 +413,7 @@ function OrderTicketsSection({ order }: { order: IOrderDetail }) {
   );
 }
 
-function OrderAttentionSection({ order }: { order: IOrderDetail }) {
+function OrderAttentionSection({ order }: { order: IAdminOrderDetail }) {
   if (order.status !== 'paid_needs_attention' || !order.attention) {
     return null;
   }
@@ -446,17 +451,27 @@ function OrderSidebar({
 }: {
   order: IAdminOrderDetail;
 }) {
+  if (order.event) {
+    return (
+      <section className="space-y-2 rounded-xl border border-border bg-card p-4 text-sm">
+        <h2 className="font-semibold">{order.event.name}</h2>
+        <p>Event · {order.event.paymentMethod === 'square' ? 'Square' : 'Cash'}</p>
+        <p>{order.event.completedAt ? 'Drawing completed' : 'Drawing in progress'}</p>
+      </section>
+    );
+  }
+
   const normalizedTrackingUrl = normalizeTrackingUrl(order.shipment?.trackingUrl);
 
   return (
     <div className="min-w-0 space-y-6">
       <div className="rounded-xl border border-border/30 bg-card p-6 shadow-sm">
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Customer</h2>
-        <p className="font-medium text-foreground">{order.shippingAddress.fullName}</p>
+        <p className="font-medium text-foreground">{order.shippingAddress?.fullName}</p>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          <a href={`mailto:${order.customer.email}`} className="text-primary hover:underline">{order.customer.email}</a>
+          <a href={`mailto:${order.customer?.email}`} className="text-primary hover:underline">{order.customer?.email}</a>
         </p>
-        {order.customer.phone && <p className="mt-0.5 text-sm text-muted-foreground">{order.customer.phone}</p>}
+        {order.customer?.phone && <p className="mt-0.5 text-sm text-muted-foreground">{order.customer?.phone}</p>}
       </div>
 
       {order.customerNote ? (
@@ -777,7 +792,7 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-semibold tracking-tight text-foreground">Order #{order.publicId}</h1>
-              <StatusBadge status={order.status} />
+              <StatusBadge status={order.status} event={order.event} />
             </div>
             <p className="mt-1 text-sm text-muted-foreground">{order.placedAt ? new Date(order.placedAt).toLocaleString() : '—'}</p>
           </div>

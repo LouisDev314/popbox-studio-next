@@ -1,3 +1,4 @@
+import type { AdminEvent, EventCatalog, EventDraw } from '@/interfaces/event';
 import httpClient from '@/api/http-client';
 import { type AxiosRequestConfig, AxiosResponse } from 'axios';
 import { IBaseApiResponse } from '@/interfaces/api-response';
@@ -36,6 +37,13 @@ function normalizeAdminFaqItems(
 }
 
 const QueryConfigs = {
+  fetchEventCatalog: (): Promise<AxiosResponse<IBaseApiResponse<EventCatalog>>> =>
+    httpClient.get('/api/v1/event/catalog'),
+  fetchEventDraw: (publicId?: string, signal?: AbortSignal): Promise<AxiosResponse<IBaseApiResponse<EventDraw>>> =>
+    httpClient.get('/api/v1/event/draw', { params: { publicId }, signal }),
+  fetchAdminEvents: async (): Promise<AxiosResponse<IBaseApiResponse<AdminEvent[]>>> =>
+    httpClient.get('/api/v1/admin/events', await withAdminAuth()),
+
   fetchAutocomplete: (query: string): Promise<AxiosResponse<IBaseApiResponse<IProductSuggestionResponse>>> => {
     return httpClient.get('/api/v1/search/autocomplete', {
       params: {

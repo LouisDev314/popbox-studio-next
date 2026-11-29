@@ -63,14 +63,14 @@ const STATUS_BADGE_CONFIG: Record<IOrderStatus, { label: string; className: stri
   },
 };
 
-function OrderStatusBadge({ status }: { status: IOrderStatus }) {
+function OrderStatusBadge({ status, completed }: { status: IOrderStatus; completed?: boolean }) {
   const config = STATUS_BADGE_CONFIG[status];
 
   return (
     <span
       className={`inline-flex whitespace-nowrap items-center rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${config.className}`}
     >
-      {config.label}
+      {completed ? 'Completed' : config.label}
     </span>
   );
 }
@@ -163,9 +163,9 @@ function OrderMobileCard({
             {order.includesLastOnePrize ? <LastOnePrizeBadge /> : null}
           </div>
           <p className="mt-1 text-sm font-medium text-[#111827]">{customerName || 'Guest'}</p>
-          <p className="mt-1 break-all text-xs text-[#6b7280]">{order.customer.email}</p>
+          <p className="mt-1 break-all text-xs text-[#6b7280]">{order.event ? 'Event' : order.customer?.email}</p>
         </div>
-        <OrderStatusBadge status={order.status} />
+        <OrderStatusBadge status={order.status} completed={Boolean(order.event?.completedAt)} />
       </div>
       <OrderAttentionIndicator order={order} />
 
@@ -446,11 +446,11 @@ export default function AdminOrdersPageClient() {
 
                             <td className="px-4 py-4">
                               <div className="font-semibold text-[#111827]">{customerName || 'Guest'}</div>
-                              <div className="mt-1 text-xs text-[#6b7280]">{order.customer.email}</div>
+                              <div className="mt-1 text-xs text-[#6b7280]">{order.event ? 'Event' : order.customer?.email}</div>
                             </td>
 
                             <td className="px-4 py-4">
-                              <OrderStatusBadge status={order.status} />
+                              <OrderStatusBadge status={order.status} completed={Boolean(order.event?.completedAt)} />
                               <OrderAttentionIndicator order={order} />
                             </td>
 

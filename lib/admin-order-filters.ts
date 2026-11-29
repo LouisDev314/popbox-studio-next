@@ -55,7 +55,7 @@ function normalizeSearchValue(value: string | null | undefined) {
 }
 
 export function getAdminOrderCustomerName(order: IAdminOrderListItem) {
-  return [order.customer.firstName, order.customer.lastName].filter(Boolean).join(' ');
+  return order.event?.name ?? [order.customer?.firstName, order.customer?.lastName].filter(Boolean).join(' ');
 }
 
 export function parseAdminOrderStatusParam(
