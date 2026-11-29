@@ -77,6 +77,7 @@ export default function EventDrawing({ publicId }: { publicId: string }) {
     <div ref={privateView}>
       <TicketDrawing key={publicId} publicId={publicId} initialViewData={draw}
         fetchTickets={QueryConfigs.fetchEventDraw} revealTicket={revealSingle} revealAllTickets={revealAll}
+        skipPostVideoResults
         completeMessage="All your prizes have been revealed."
         completionAction={<div className="space-y-3">
           {close.errorMessage && <p role="alert" className="text-sm text-destructive">{close.errorMessage}</p>}

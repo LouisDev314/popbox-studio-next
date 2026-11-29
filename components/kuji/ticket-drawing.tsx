@@ -22,6 +22,7 @@ interface TicketDrawingProps {
   publicId: string;
   orderHref?: string;
   completeMessage?: string;
+  skipPostVideoResults?: boolean;
   completionAction?: ReactNode;
   fetchTickets?: typeof QueryConfigs.fetchGuestTickets;
   revealTicket?: typeof MutationConfigs.revealTicket;
@@ -208,6 +209,7 @@ export default function TicketDrawing({
   fetchTickets = QueryConfigs.fetchGuestTickets,
   revealTicket = MutationConfigs.revealTicket,
   revealAllTickets = MutationConfigs.revealAllTickets,
+  skipPostVideoResults = false,
   ...props
 }: TicketDrawingProps) {
   const [viewData, setViewData] = useState(props.initialViewData);
@@ -322,6 +324,11 @@ export default function TicketDrawing({
       return;
     }
 
+    if (skipPostVideoResults) {
+      resetRevealFlow(true);
+      return;
+    }
+
     if (nextRevealMode === 'all') {
       setSummaryTickets(buildSummaryTickets(nextViewData.revealed));
       setPhase('showingAllRevealedSummary');
@@ -333,7 +340,7 @@ export default function TicketDrawing({
     }
 
     setPhase('showingSingleRevealResult');
-  }, []);
+  }, [resetRevealFlow, skipPostVideoResults]);
 
   const { mutation: revealSingle, isPending: isSingleRevealPending } = useCustomizeMutation<
     IOrderTicket,

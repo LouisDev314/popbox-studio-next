@@ -111,7 +111,7 @@ function StartDrawing({ product, refresh }: { product: IProduct; refresh: () => 
   }
 
   return (
-    <form onSubmit={start} className="space-y-4">
+    <form onSubmit={start} autoComplete="off" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <QuantityStepper value={selected} onDecrease={() => setQuantity(selected - 1)} onIncrease={() => setQuantity(selected + 1)}
           decreaseDisabled={selected <= 1} increaseDisabled={selected >= max}
@@ -129,13 +129,13 @@ function StartDrawing({ product, refresh }: { product: IProduct; refresh: () => 
         </label>
         <label className="block space-y-2 text-sm font-medium">
           <span>Staff PIN</span>
-          <Input type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}|[0-9]{6}" maxLength={6}
-            className="h-12" value={pin} onChange={(event) => setPin(event.target.value)} required />
+          <Input type="text" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}|[0-9]{6}" maxLength={6}
+            className="h-12 [-webkit-text-security:disc]" value={pin} onChange={(event) => setPin(event.target.value)} required />
         </label>
       </div>
       {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
       <Button type="submit" className="h-14 w-full text-base" disabled={busy || (!retry && (max < 1 || total < 1))}>
-        {busy ? 'Checking drawing…' : 'Start Drawing'}
+        {busy ? 'preparing draws' : 'Start Drawing'}
       </Button>
     </form>
   );

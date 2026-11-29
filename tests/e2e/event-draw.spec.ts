@@ -8,6 +8,9 @@ for (const viewport of [{ width: 820, height: 1180 }, { width: 1180, height: 820
     let revealed = false;
     let closed = false;
     let confirmations = 0;
+    const confirmation = Promise.withResolvers<void>();
+    const reveal = Promise.withResolvers<void>();
+    const singleTicket = viewport.height > viewport.width;
     const publicId = 'PBX-CONVENTION';
     const ticket = {
       id: 'db4969b0-2284-4fcd-a76d-f72e3c0137f1',
@@ -49,11 +52,17 @@ for (const viewport of [{ width: 820, height: 1180 }, { width: 1180, height: 820
       }] });
       if (path === '/draw' && route.request().method() === 'POST') {
         confirmations += 1;
-        expect(route.request().postDataJSON()).toMatchObject({ quantity: 1, displayedTotalCents: 1500, paymentMethod: 'square' });
+        expect(route.request().postDataJSON()).toMatchObject({
+          quantity: 1, displayedTotalCents: 1500, paymentMethod: 'square', pin: '0812',
+        });
+        await confirmation.promise;
         paid = true;
         return route.abort('failed');
       }
       if (path === '/draw/reveal') {
+        const body = route.request().postDataJSON();
+        expect(body).toEqual(singleTicket ? { publicId, ticketId: ticket.id } : { publicId });
+        await reveal.promise;
         revealed = true;
         return ok(draw());
       }
@@ -72,19 +81,24 @@ for (const viewport of [{ width: 820, height: 1180 }, { width: 1180, height: 820
     await page.getByRole('button', { name: 'Unlock' }).click();
     await page.getByRole('link', { name: /Holiday Kuji/ }).click();
     await page.getByLabel('Payment received via').selectOption('square');
-    await page.getByLabel('Staff PIN').fill('0812');
+    const pinInput = page.getByLabel('Staff PIN');
+    await expect(pinInput).toHaveAttribute('type', 'text');
+    await expect(pinInput).toHaveAttribute('autocomplete', 'off');
+    await expect(pinInput).toHaveCSS('-webkit-text-security', 'disc');
+    await pinInput.fill('0812');
     await page.getByRole('button', { name: 'Start Drawing' }).click();
+    await expect(page.getByRole('button', { name: 'preparing draws' })).toBeDisabled();
+    confirmation.resolve();
     await expect(page).toHaveURL(`/event/draw/${publicId}`);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Your Tickets' })).toBeVisible();
     await expect(page.getByText('Holiday prize')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Reveal All' }).click();
-    const skip = page.getByRole('button', { name: 'Skip' });
-    const goBack = page.getByRole('button', { name: 'Return', exact: true });
-    await expect(skip.or(goBack)).toBeVisible();
-    if (await skip.isVisible()) await skip.click();
-    await goBack.click();
+    await page.getByRole('button', { name: singleTicket ? 'Reveal ticket for Holiday Kuji' : 'Reveal All' }).click();
+    await page.getByTestId('kuji-reveal-video').dispatchEvent('ended');
+    await expect(page.getByText(singleTicket ? 'Preparing your result' : 'Preparing your results', { exact: true })).toBeVisible();
+    reveal.resolve();
     await expect(page.getByText('Holiday prize')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Congratulations' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Next Customer' }).click();
     await expect(page).toHaveURL('/event');
     await expect(page.getByRole('heading', { name: 'Rakku-Con' })).toBeVisible();
