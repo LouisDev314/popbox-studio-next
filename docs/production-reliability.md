@@ -423,19 +423,26 @@ Additional references: [Sentry upload permissions](https://docs.sentry.io/api/pe
 [Northflank injected SHA](https://northflank.com/docs/v1/application/secure/inject-secrets),
 [Vercel notification availability](https://vercel.com/docs/notifications).
 
-## Cloudflare Workers migration verification — November 27, 2026
+## Cloudflare Workers migration
 
-Production still serves through Vercel. The read-only [Cloudflare preview](https://popboxstudio-web.ca-support.workers.dev/)
-is deployed as `popboxstudio-web` on the confirmed Workers Free account. Direct
-OpenNext and vinext rendering exceeded the 10 ms Free CPU limit in route-level
-telemetry. GitHub `main` deployed OpenNext with a SQLite Durable Object renderer
-to the isolated Worker. Production cutover and Vercel decommissioning remain
-pending.
+Production moved to Cloudflare Workers Free on November 29, 2026 (Mountain
+time). The canonical storefront is [www.popboxstudio.com](https://www.popboxstudio.com/).
+The Worker is `popboxstudio-web`, built with OpenNext and hosted on the active
+Cloudflare Free zone. The [read-only preview](https://popboxstudio-web.ca-support.workers.dev/)
+runs the same version and blocks private and mutating routes. Northflank,
+Supabase, Stripe, Resend, and Sentry remain the existing service providers.
+
+Direct OpenNext and vinext rendering exceeded the Free gateway's 10 ms CPU
+limit. The production gateway serves static assets and delegates Next.js
+rendering and runtime incremental-cache writes to a SQLite Durable Object.
+This retains SSR, ISR, per-request cookies, optimized images and quiet
+background revalidation within the measured Free limits. Workers KV supplies
+build seeds and Cloudflare Images handles transformations through the binding.
 
 ### Production baseline
 
-- Namecheap is authoritative for `popboxstudio.com`, with no DS record
-  observed. Both storefront hostnames serve HTTPS. The apex returns a 307 to
+- Before cutover, Namecheap was authoritative for `popboxstudio.com`. The
+  `.com` parent published no DS record. Both storefront hostnames serve HTTPS. The apex returns a 307 to
   `www.popboxstudio.com`, and `/home` returns a 308 to `/`.
 - The existing storefront DNS targets are apex `A 216.198.79.1` and `www CNAME
   0f09280bb0395d82.vercel-dns-017.com.` with approximately 30-minute observed
@@ -713,8 +720,12 @@ production build settings. In the runtime, 12 verified public settings include
 the production API and canonical URLs, Supabase, Stripe, Maps, GA4 and the Sentry
 DSNs. The existing bindings and cache prefix were verified before activation.
 [Build image](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/).
-Manage storefront custom domains in the dashboard after DNS validation. The
-build credential needs access to deploy the Worker and seed its KV cache.
+The build credential deploys the Worker and seeds its KV cache. Manage the
+production Worker route in the dashboard. With the pinned Wrangler version,
+ordinary deploys without a routes entry leave dashboard-managed zone routes
+in place. Verify the dashboard route after changing the deploy tool or command.
+For an authorized manual deployment, provide the same build variables and
+run `pnpm build:cloudflare` followed by `pnpm deploy:cloudflare` from the repo root.
 
 - Set the public `NEXT_PUBLIC_*` values from [the environment reference](../README.md#environment-variables)
   as build variables. Set `NEXT_PUBLIC_SITE_URL` explicitly to
@@ -739,48 +750,66 @@ build credential needs access to deploy the Worker and seed its KV cache.
   [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#pricing) ·
   [Observability pricing](https://developers.cloudflare.com/observability/pricing/).
 
-### DNS cutover sequence
+### Production DNS and TLS
 
-The `popboxstudio.com` zone is staged on Cloudflare Free with Full (Strict)
-origin TLS. Ten registrar records were captured in a local BIND rollback copy
-at `.wrangler/dns-bridge/namecheap-dns-only.zone`. Both Namecheap authorities
-returned the same content and 1,799-second wire TTL. Both assigned Cloudflare
-authorities returned the same ten values and priorities at the equivalent
-30-minute TTL. The apex and `www` are DNS-only. Registrar forwarding and Dynamic
-DNS were inactive, and the `.com` parent returned no DS. Production remains
-delegated to the original Namecheap BasicDNS nameservers.
+The first Namecheap save returned to BasicDNS and never reached the `.com`
+parent. Reloading the registrar redirected to sign-in, which is consistent
+with an expired session. The registrar did not provide a definitive cause.
+After sign-in, the second save retained Custom DNS. Both
+`a.gtld-servers.net` and `b.gtld-servers.net` first published the Cloudflare
+delegation by 04:49 UTC on November 30. Both continued to publish
+`jewel.ns.cloudflare.com` and `noah.ns.cloudflare.com` the following morning.
 
-Once the pre-cutover gates pass, reconfirm the zone inventory and set the
-registrar's Custom DNS exclusively to `jewel.ns.cloudflare.com` and
-`noah.ns.cloudflare.com`. Retain the original Vercel targets during delegation.
-Compare the `.com` delegation, both assigned authorities and public resolvers.
-Verify HTTPS and unchanged backend and email records on the active Cloudflare
-zone. Wait until Universal SSL is active before proxying storefront traffic.
-[Cloudflare full DNS setup](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) ·
-[Universal SSL staging](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/enable-universal-ssl/).
+Before changing delegation, both Cloudflare authorities matched all ten
+Namecheap records, including full values and TTLs. The cutover preserved the
+other eight backend, mail and verification records. Both authorities and
+public resolvers matched those eight records after cutover. A full BIND export
+is stored locally in `.wrangler/dns-bridge/namecheap-dns-only.zone` in the
+original checkout. The `.com` parent had no DS record before or after delegation,
+so DNSSEC validators had no stale signing key to reject.
 
-Confirm the edge certificate covers `popboxstudio.com` and `www.popboxstudio.com`.
-At cutover, replace the existing `www` CNAME with the Worker Custom Domain
-and verify HTTPS before changing the apex. Enable a Single Redirect for
-`http.host eq "popboxstudio.com"` with status 307, dynamic target
-`concat("https://www.popboxstudio.com", http.request.uri.path)`, and query
-preservation. Point the apex at a proxied `A` record for `192.0.2.0` so Cloudflare
-handles the redirect without invoking the storefront Worker. Keep the Vercel
-domain mappings until post-cutover verification passes. [Worker custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) ·
-[Apex redirect example](https://developers.cloudflare.com/rules/url-forwarding/examples/redirect-root-to-www/).
+| Hostname | Cloudflare DNS | Cloudflare handling |
+| --- | --- | --- |
+| `popboxstudio.com` | Proxied A to reserved `192.0.2.0` | HTTPS 307 to `www`, preserving path and query |
+| `www.popboxstudio.com` | Proxied CNAME to `popboxstudio.com` | Fail-closed Worker route `www.popboxstudio.com/*` |
 
-### Rollback boundaries
+HTTP returns a 308 to HTTPS on the same hostname with path and query intact.
+Both HTTPS responses retain `Strict-Transport-Security: max-age=63072000` via a
+response header rule. Universal SSL was active for the apex and wildcard before
+proxying. Both hostnames passed certificate validation using TLS 1.3. The zone
+uses Full (Strict) origin TLS. The existing `www` CNAME prevented creation of
+a Worker Custom Domain. A fail-closed route allowed proxying and verification
+before replacing the CNAME target in place, with no visit to the legacy origin
+in the final routing path. [Worker routes](https://developers.cloudflare.com/workers/configuration/routing/routes/) ·
+[Custom Domain restrictions](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
 
-Record the validated production Worker version and Vercel targets before
-cutover. Router changes, environment changes, and DNS changes need separate
-rollback steps. For code rollback within the same Durable Object class layout,
-use `pnpm exec wrangler rollback <verified-version-id> --name popboxstudio-web`
-and verify the deployed version and storefront after the rollback. Cloudflare
-allows rollback within the 100 newest retained versions and preserves bindings.
-The creation of `PopBoxNextRenderer` in `renderer-v2` prevents a version rollback
-to any earlier class layout. Deploy class lifecycle changes while the Worker is
-isolated. If no verified post-migration Worker version can serve production,
-restore the recorded Vercel DNS targets as described below. [Workers rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
+### Rollback
+
+Use `pnpm exec wrangler rollback <verified-version-id> --name popboxstudio-web`
+for an application-only rollback to a retained and verified version with the
+same Durable Object class layout. The live cutover version is
+`21bd3c67-b608-4e7e-92da-d76b7d31dd6e` (`662bc92`). The `renderer-v2`
+migration prevents version rollback to earlier class layouts. Check the
+resulting version, storefront, protected routes and metrics. Cloudflare allows
+rollback to the 100 newest versions. [Workers rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
+
+If Cloudflare cannot serve the site, verify the retained Vercel deployment
+with TLS and the original hostnames before restoring traffic. Read the original
+apex A and `www` CNAME targets from the local BIND export. Probe them with
+`curl --resolve` for the apex and `curl --connect-to` for `www`, preserving each
+public hostname for TLS validation. The expected status is 307 for the apex and
+200 for `www`. This succeeded before and after Vercel Git was disconnected.
+
+Restore those two records in Cloudflare with DNS-only proxy status and the
+original 30-minute TTL. The Worker route and edge rules stop matching visitors
+once their resolvers pick up DNS-only answers. Keep the eight other records in
+place. Verify both Cloudflare nameservers, public resolvers, TLS, canonical
+redirects and the main storefront paths. Leave the Namecheap delegation in place
+during an application rollback. If the delegation itself fails, restore the
+saved BasicDNS delegation and DNS inventory through Namecheap and recheck the
+`.com` parent. Existing caches can hold the previous parent delegation for up to
+48 hours. Keep the two Vercel domain mappings and latest deployment available
+through propagation and while DNS rollback relies on them.
 
 ### Verification of the GitHub deployment
 
@@ -832,6 +861,17 @@ journeys, respectively. Those extra RPC counts represent sensitivity scenarios.
 The browser disabled its HTTP cache for measurement. This sample excludes peak
 production demand and protected-route traffic.
 
+Vercel's Production dashboards for November 28, 06:35–18:35 UTC showed 424
+function invocations and about 2,100 CDN requests including assets. The dated
+Hobby view rejected a longer observation window. If the same rate held for a
+full day and every CDN request invoked the Worker, this would be about 4,200
+Worker requests per day. A scenario with three Durable Object requests per
+CDN request yields about 12,600 per day. Both request limits are 100,000 per
+UTC day. The production window and test traffic mix give a starting estimate.
+Peak demand and throughput during a production burst remain unverified.
+[Vercel Functions](https://vercel.com/casupport-5451s-projects/popbox-studio-next/observability/vercel-functions) ·
+[Vercel CDN Requests](https://vercel.com/casupport-5451s-projects/popbox-studio-next/observability/cdn-requests).
+
 The same journey touched six public routes with five-minute revalidation.
 Refreshing those routes and two taxonomy keys every five minutes, plus an
 hourly sitemap, would require 2,328 writes per day before deployments. To
@@ -844,46 +884,118 @@ of 100,000 row writes, 5 million row reads per UTC day, and 5 GB total storage.
 Build-isolated cache records consume storage across deployments. Include that
 growth in usage reviews. [Durable Object pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
 
-### Pending gates
+[PR #2](https://github.com/LouisDev314/popbox-studio-next/pull/2) merged this
+change into `main` as `603d3153`. `pnpm check` passed 806 tests, lint, the
+production build and TypeScript checks. The exact `pnpm check:ci` command also
+passed locally with the repository's loopback fixture. A real workerd fixture
+round-tripped a 1,750,043-byte cache entry and retained both the entry and its
+invalidation markers across a restart. The complete OpenNext fixture
+regenerated a stale homepage through the real queue, persisted the page and
+collections in SQLite, and served the last successful homepage during a
+simulated origin 503. Both fixtures recorded zero runtime KV writes or deletes.
 
-- [x] Build and test the Worker locally and deploy an isolated preview. Verify
-  public storefront, API rewrites, image delivery, SEO and redirects.
-- [ ] Verify cookie refresh, guest-order cookie handoffs, on-demand admin invalidation
-  and secure cache headers on a hosted candidate.
-  Use fixtures or an isolated test environment for authenticated and commerce
-  mutations, including checkout and inventory. Record coverage gaps.
-- [ ] Verify homepage ISR, taxonomy and sitemap freshness, stale fallback during
-  an upstream outage, and cache quotas. Prove account, cart, admin and checkout
-  data stay out of shared caches. Measure cold sitemap subrequests against the
-  Free limit. Monitor the shared KV allowance of 100,000 reads and 1,000 writes
-  per day. Confirm image optimization and fallback delivery when Free image
-  transformation quota is exhausted. R2 requires a subscription and is outside
-  the $0 deployment scope. [OpenNext caching](https://opennext.js.org/cloudflare/caching) ·
-  [Workers KV limits](https://developers.cloudflare.com/kv/platform/limits/) ·
-  [Images pricing](https://developers.cloudflare.com/images/pricing/) ·
-  [R2 setup](https://developers.cloudflare.com/r2/get-started/).
-- [ ] Pass the Free-tier CPU gate and measure Worker invocations per journey.
-  The direct adapters exceeded the 10 ms CPU requirement. Verify the final
-  Durable Object gateway separately and measure shared compute usage. Track
-  startup, memory, error rate and account usage. Workers Free documents
-  10 ms CPU, 128 MB memory and 50 subrequests per invocation, 100,000 dynamic
-  requests per day, 64 MiB uncompressed code, one second startup and 20,000
-  static asset files up to 25 MiB each. The size cap applies to the uncompressed
-  bundle. Record raw and gzip size and estimate traffic headroom from observed
-  journeys. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) ·
-  [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/).
-- [x] Verify an actual GitHub-triggered build and deploy from `main` and verify
-  access to build logs. The first run finished within two minutes from the
-  trigger to Worker upload. Free includes 3,000 build minutes per month,
-  one concurrent build and a 20-minute timeout per build. Branch preview
-  builds are disabled. [Workers Builds limits](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/).
-- [ ] Record the full current DNS zone, TTLs, Vercel domain mappings and rollback
-  targets. Compare the imported zone before changing delegation and preserve
-  backend, email and verification records. Keep Vercel serving until all gates
-  pass. Then attach the Worker to the active zone and verify HTTPS and apex-to-www
-  behavior. On a critical regression, detach the Worker domain routes and restore
-  the recorded Vercel targets and proxy state. Restore prior nameservers if
-  delegation itself is faulty. [Worker custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
-- [ ] Verify production functionality, SEO, DNS, TLS, backend and email DNS,
-  Sentry, and Workers usage and errors after cutover. Disconnect automatic Vercel
-  deployments only after successful verification and retain rollback information.
+An exact local workerd and OpenNext fixture refreshed an expired synthetic
+Supabase session on stale public HTML and RSC. Both rotated-cookie responses
+were `private, no-store`. Subsequent anonymous and independent-account cache
+hits returned no session cookies or account data, and both stored SQLite rows
+were free of session markers. The rotated cookie authenticated protected
+requests while anonymous requests redirected with `private, no-store`. The
+fixture ran with network access denied. The `workers.dev` gateway still strips
+credentials, so this isolated test complements hosted public checks.
+
+A mobile Chromium sample used a 393 × 851 viewport and a fresh context for
+each of three navigations per platform and route. Homepage median LCP was
+596 ms on Cloudflare and 396 ms on Vercel. Cloudflare's first homepage sample
+reached 3.47 s after an idle interval. Kuji detail medians were 876 ms on
+Cloudflare and 820 ms on Vercel. Cloudflare painted a product image as its
+largest element. Vercel painted a heading and returned six image errors across
+the three detail navigations. All 12 documents returned 200, and neither
+platform produced a browser page exception. This is a small lab comparison.
+
+Manual preview version `82664c64-1ad7-4452-9ce8-0164b150bc04` measured
+18,384 KiB uncompressed, 4,832 KiB gzip and 284 ms startup. It passed 70
+route samples and 24 image variant responses, and returned all 109 sitemap
+URLs. The 24-request six-client burst had 357 ms median and 1.01 s P90
+TTFB. A separate 24-request expiry window returned 200 on all three routes
+and observed a stale-to-hit cycle on each. The November 28 account snapshot
+recorded 451 Durable Object requests, 831 SQL rows read, 28 SQL rows written,
+and 46.9 GB-seconds. All three classes had zero errors in that daily view.
+Workers KV stayed at exactly the 45 seeded keys with zero deletes. The test
+used the isolated read-only hostname, and peak production demand is unverified.
+A live tail filtered to this version recorded 0–1 ms of stateless gateway CPU.
+Four matching renderer samples ranged from 116 to 707 ms, including first
+requests after an idle interval. The current Cloudflare Free limits are 10 ms
+for the gateway and 30 s for each renderer invocation.
+
+The native GitHub push event for `603d3153` reached Cloudflare. Native build
+`b029547c-d4da-40cb-860a-f8d3d9ba743d` terminated during initialization and
+reported that the linked repository was unavailable. The repository remained
+accessible through GitHub's site, and the installed Cloudflare app still showed
+active repository access. GitHub displayed an account restriction during OAuth
+authorization. The manual preview ran while access was restricted. The
+subsequent native builds passed before production DNS changed. [GitHub OAuth authorization](https://docs.github.com/en/apps/oauth-apps/using-oauth-apps/authorizing-oauth-apps) ·
+[GitHub appeal and reinstatement](https://docs.github.com/en/site-policy/acceptable-use-policies/github-appeal-and-reinstatement).
+
+### Production verification and operating limits
+
+- GitHub access was restored. Pushes `2995359`, `f8fd066` and `662bc92` built
+  automatically from `main`. Build `a6c519be-14d4-44cd-99ab-c348ba8a3325` deployed
+  Worker version `21bd3c67-b608-4e7e-92da-d76b7d31dd6e` and received 100% of traffic.
+  GitHub still reports successful Workers Builds and application CI checks on
+  `662bc92`. Cloudflare's `main` builds were enabled after Vercel was disconnected.
+- The exact release passed lint, TypeScript, the Next.js build, 807 unit tests
+  and both event browser tests. The hosted candidate returned 200 for all 70
+  representative route requests and all 24 image variants. A six-client burst
+  completed 24 requests at 407 ms median and 769 ms P90 TTFB. The build measured
+  18,691.66 KiB uncompressed, 4,880.21 KiB gzip and 293 ms startup.
+- Production passed all 41 anonymous HTTP checks through ordinary DNS, including
+  redirects, TLS, HSTS, SEO metadata, 109 sitemap URLs, two Kuji image types,
+  the same-origin catalog API, and private account and admin cache policies.
+  Desktop and mobile browser checks covered navigation, search, product detail,
+  and adding and removing an item from the browser-local cart. The mobile
+  product session reported zero browser errors or warnings.
+- Isolated fixtures tested Supabase cookie refresh, cross-session cache
+  isolation, standard and Kuji checkout, and event cookie and origin
+  enforcement. The checkout form also rendered in desktop and mobile fixtures
+  without contacting Stripe. In production, anonymous account routes redirected
+  to sign-in and private event and admin APIs returned 401. Production
+  customer sign-in, authenticated admin changes, order creation, live checkout,
+  and Kuji draws were outside the live test set.
+- The exact `662bc92` release delivered a controlled event to Sentry and
+  mapped the production stack to `components/layout/store-banner.tsx:46`.
+  In the first 8 hours 40 minutes sampled after cutover, Sentry recorded 2,048
+  frontend and 931 backend HTTP server root spans in `production` and zero
+  error events. The Worker recorded 1,882 requests and zero runtime errors in
+  the same window. Gateway CPU was 0.94 ms at P50 and 2.62 ms at P99. A
+  version-scoped tail on the canonical hostname measured 0–1 ms in its sample.
+- Cloudflare Billing showed active Workers Free and a Free zone plan. At the
+  November 30 morning snapshot, the Worker had about 2,050 invocations and zero
+  Worker errors over 24 hours. The account showed 1,873 of 100,000 Worker
+  requests for the UTC day. Durable Objects had used 3,850 of 100,000 requests
+  and 4,160 of 13,000 GB-seconds, with 4.98 MB of SQLite storage. Renderer P99
+  memory was 69.29 MB against 128 MB. Its invocation errors broke down as
+  11 client disconnects and zero CPU-limit, memory-limit, internal or exception
+  events. The request budget has substantial headroom at observed traffic.
+  Durable Object duration was the closest measured quota at 32% of its daily
+  allowance by the morning check. Peak demand still needs a longer sample.
+  Additional hosting cost is $0/month on Free. Exceeding a Free quota can
+  reject operations. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) ·
+  [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+- For follow-up deployments, review build minutes, external subrequests, SQLite
+  duration and rows, KV reads and build-seed writes, image transformations, and
+  the shared log allowance. Compare the live metrics with the historical
+  baselines above. Use Workers Metrics for request and CPU counters and the
+  Durable Objects error chart for renderer-specific outcomes. Keep provider
+  secrets masked in dashboard settings and keep the production frontend
+  release in Sentry's `production` environment.
+
+### Vercel decommissioning
+
+Vercel was disconnected from the GitHub repository on November 30 after
+production and budget verification. The project had zero deploy hooks and
+remains on the Hobby team. Production Cloudflare DNS has no Vercel origin.
+The previous READY deployment and both Vercel domain mappings are retained for
+rollback and for resolvers that cached the prior delegation. They were tested
+directly through valid TLS after disconnecting Git. Keep the project and its
+history until that rollback path is no longer needed. No Vercel billing or
+other project settings were changed.

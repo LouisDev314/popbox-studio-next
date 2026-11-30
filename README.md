@@ -29,8 +29,8 @@ PopBox Studio demonstrates frontend engineering for a real commerce surface:
 - **Admin workflows** for products, variants, images, collections, tags, orders, legal content, shipping settings,
   and store banner settings.
 
-Production serves [www.popboxstudio.com](https://www.popboxstudio.com/) on Vercel. The Cloudflare Worker is an isolated
-read-only preview. Deployment URLs are configured through environment variables.
+Production serves [www.popboxstudio.com](https://www.popboxstudio.com/) on Cloudflare Workers Free with OpenNext. The
+`workers.dev` hostname is a read-only preview. The Next.js frontend continues to use the existing Northflank API.
 
 ---
 
@@ -46,7 +46,7 @@ read-only preview. Deployment URLs are configured through environment variables.
 | Forms/validation   | React Hook Form, Zod, local validation helpers                                                     |
 | Auth               | Supabase SSR sessions, customer/admin classification, and Bearer-authenticated backend APIs        |
 | Payments           | Stripe Checkout handoff through backend API responses                                              |
-| Observability      | Sentry, consent-gated Google Analytics 4 ecommerce events, Vercel Analytics, Vercel Speed Insights |
+| Observability      | Sentry, Cloudflare Workers Metrics, consent-gated Google Analytics 4 ecommerce events              |
 | Testing            | Vitest, Testing Library, MSW, Playwright                                                           |
 
 Runtime: Node.js **24.x**.
@@ -207,8 +207,7 @@ Use `.env.local` locally. `.env.example` shows the required public configuration
 | `NEXT_PUBLIC_IS_SITE_OPEN`             | Set to `false` for maintenance-style storefront gating                                                                        |
 | `NEXT_PUBLIC_SENTRY_DSN`               | Public DSN for browser and server error reporting                                                                             |
 
-On Vercel, `VERCEL_PROJECT_PRODUCTION_URL` or `VERCEL_URL` can back `NEXT_PUBLIC_SITE_URL` when it is not explicitly
-set.
+Set `NEXT_PUBLIC_SITE_URL` to `https://www.popboxstudio.com` in the Cloudflare production build and runtime settings.
 
 Customer authentication also requires Supabase email confirmation, password recovery, and (when enabled) the Google
 provider. `NEXT_PUBLIC_GOOGLE_CLIENT_ID` must be the same web client ID configured on the Supabase Google provider;
@@ -246,7 +245,9 @@ reusing a normal dev server. Browser tests run separately from `pnpm check`. CI 
 The CI fixture supplies empty homepage, collection, tag, product, and FAQ responses without contacting
 the deployed backend. Its build output is for validation only; deployment builds use the real backend.
 
-## Cloudflare preview
+## Cloudflare deployment
+
+Cloudflare Workers Builds deploys pushes to `main` automatically. Use `pnpm check:ci` to verify a change before merge.
 
 Run `pnpm build:cloudflare` to build OpenNext and `pnpm preview:cloudflare` to start the local Workers runtime. Use local
 fixtures or a separate test backend for authenticated and checkout validation. Set the public build variables before
@@ -254,8 +255,8 @@ building. For local runtime overrides, use an ignored `.dev.vars` file and set
 `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` to exclude other dotenv settings. `POPBOX_PREVIEW_READ_ONLY=true` enables
 the preview request restrictions on localhost. The restrictions apply automatically on `workers.dev`.
 
-The [migration runbook](docs/production-reliability.md#cloudflare-workers-migration-verification--november-26-2026)
-records the deployed preview, Free-tier findings, environment setup and production cutover gates.
+The [migration runbook](docs/production-reliability.md#cloudflare-workers-migration) covers production deployment,
+environment setup, DNS, Free-tier limits, monitoring, and rollback.
 
 ---
 
