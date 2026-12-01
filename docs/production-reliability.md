@@ -724,14 +724,27 @@ The build credential deploys the Worker and seeds its KV cache. Manage the
 production Worker route in the dashboard. With the pinned Wrangler version,
 ordinary deploys without a routes entry leave dashboard-managed zone routes
 in place. Verify the dashboard route after changing the deploy tool or command.
-For an authorized manual deployment, provide the same build variables and
-run `pnpm build:cloudflare` followed by `pnpm deploy:cloudflare` from the repo root.
+For an authorized manual deployment, use a clean checkout and supply the same
+build variables in the process environment. Run `pnpm build:cloudflare` followed
+by `pnpm deploy:cloudflare` from the repo root. OpenNext packages local `.env*`
+files into the Worker. Keep ignored dotenv files and existing local build
+output out of production release workspaces.
 
 - Set the public `NEXT_PUBLIC_*` values from [the environment reference](../README.md#environment-variables)
   as build variables. Set `NEXT_PUBLIC_SITE_URL` explicitly to
   `https://www.popboxstudio.com`. Also set the backend URL, canonical URL,
   Supabase URL and publishable key, storage bucket, storefront flag and Sentry
   DSN as Worker runtime variables where used by server-side resolvers.
+- Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in **Settings → Build → Build variables and secrets**
+  for `popboxstudio-web`. Use the existing Google OAuth web client configured
+  in Supabase Auth, with `https://www.popboxstudio.com` as an authorized
+  JavaScript origin. Next.js embeds the ID in the browser assets at build time.
+  Native Workers Builds on `main` reject a missing or malformed ID and a
+  read-only preview flag. Keep the Google value empty in an isolated read-only
+  preview. After editing the production build variable, run a fresh `main`
+  build and verify Google’s button loads on sign-in and sign-up on the
+  canonical hostname. Use an operator-controlled account to confirm session
+  creation and persistence.
 - Set `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_ENABLE_BUILD=true` in the
   production build environment. Store `SENTRY_AUTH_TOKEN` as a Build Secret.
   `WORKERS_CI_COMMIT_SHA` identifies the release in native Builds. Set
@@ -792,6 +805,11 @@ same Durable Object class layout. The live cutover version is
 migration prevents version rollback to earlier class layouts. Check the
 resulting version, storefront, protected routes and metrics. Cloudflare allows
 rollback to the 100 newest versions. [Workers rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
+
+The Google client ID travels with each built version. If a Google configuration
+change regresses production, select a retained version whose Google button and
+authentication were verified, or restore the previous working build value and
+run a fresh production build. Verify sign-in again after recovery.
 
 If Cloudflare cannot serve the site, verify the retained Vercel deployment
 with TLS and the original hostnames before restoring traffic. Read the original

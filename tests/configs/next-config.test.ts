@@ -1,5 +1,65 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import nextConfig from '@/next.config';
+
+describe('Cloudflare production Google sign-in configuration', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv('WORKERS_CI', '1');
+    vi.stubEnv('WORKERS_CI_BRANCH', 'main');
+    vi.stubEnv('POPBOX_PREVIEW_READ_ONLY', undefined);
+    vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    { state: 'missing', clientId: undefined },
+    { state: 'empty', clientId: '' },
+    { state: 'whitespace-only', clientId: '   ' },
+    { state: 'malformed', clientId: 'example.invalid' },
+  ])('rejects a $state Google client ID on the native production branch', async ({ clientId }) => {
+    vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', clientId);
+
+    await expect(import('@/next.config')).rejects.toThrow(
+      new Error('Cloudflare production builds require a valid NEXT_PUBLIC_GOOGLE_CLIENT_ID in Workers Builds variables.'),
+    );
+  });
+
+  it('accepts a configured production Google client ID', async () => {
+    vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', 'test-only.apps.googleusercontent.com');
+
+    await expect(import('@/next.config')).resolves.toHaveProperty('default');
+  });
+
+  it('rejects a read-only preview flag on the native production branch', async () => {
+    vi.stubEnv('POPBOX_PREVIEW_READ_ONLY', 'true');
+    vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', 'test-only.apps.googleusercontent.com');
+
+    await expect(import('@/next.config')).rejects.toThrow(
+      'Cloudflare production builds must leave POPBOX_PREVIEW_READ_ONLY disabled.',
+    );
+  });
+
+  it('allows a native preview branch without a Google client ID', async () => {
+    vi.stubEnv('WORKERS_CI_BRANCH', 'preview');
+    vi.stubEnv('POPBOX_PREVIEW_READ_ONLY', 'true');
+
+    await expect(import('@/next.config')).resolves.toHaveProperty('default');
+  });
+
+  it.each([
+    { build: 'local', ci: undefined },
+    { build: 'GitHub CI', ci: 'true' },
+  ])('allows a $build build without a Google client ID', async ({ ci }) => {
+    vi.stubEnv('WORKERS_CI', undefined);
+    vi.stubEnv('WORKERS_CI_BRANCH', undefined);
+    vi.stubEnv('CI', ci);
+
+    await expect(import('@/next.config')).resolves.toHaveProperty('default');
+  });
+});
 
 describe('Next.js redirects', () => {
   it('permanently redirects the legacy home route before rendering', async () => {
