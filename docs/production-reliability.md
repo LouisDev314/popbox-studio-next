@@ -714,8 +714,13 @@ are disabled. The production build configuration uses
 repository root `/`, `NODE_VERSION=24.22.1`, `SKIP_DEPENDENCY_INSTALL=1`, and
 the repository pin `pnpm@10.30.2`. Its build command is
 `corepack pnpm install --frozen-lockfile && corepack pnpm build:cloudflare`,
-and its deploy command is `corepack pnpm deploy:cloudflare`. The masked Sentry
-upload token and the existing Vercel GA4 identifier were verified in the
+and its deploy command is
+`corepack pnpm deploy:cloudflare && corepack pnpm smoke:cloudflare`. The smoke
+check requests the canonical sign-in page and its referenced JavaScript, then
+checks that the bundle contains the configured Google client ID. If this step
+fails, check the active version immediately. The Worker upload can succeed
+before the smoke check fails. The masked Sentry upload token and the existing
+Vercel GA4 identifier were verified in the
 production build settings. In the runtime, 12 verified public settings include
 the production API and canonical URLs, Supabase, Stripe, Maps, GA4 and the Sentry
 DSNs. The existing bindings and cache prefix were verified before activation.
