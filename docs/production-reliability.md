@@ -796,11 +796,30 @@ before replacing the CNAME target in place, with no visit to the legacy origin
 in the final routing path. [Worker routes](https://developers.cloudflare.com/workers/configuration/routing/routes/) ·
 [Custom Domain restrictions](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
 
-### Rollback
+### Renderer updates and rollback
 
-Use `pnpm exec wrangler rollback <verified-version-id> --name popboxstudio-web`
-for an application-only rollback to a retained and verified version with the
-same Durable Object class layout. The live cutover version is
+On November 30, a Workers Builds retry promoted version `5ab95f55` to 100%
+of traffic. The homepage, sign-in and sign-up referenced the previous
+deployment's chunk `2oxwk3iipgavp.js`. The asset request returned an HTML 404,
+which prevented auth hydration. Restoring version `12ab5ed2` to 100% of traffic
+restored the email sign-in form.
+
+Cloudflare's default update mode lets an active Durable Object serve its
+previous code for up to 300 seconds after the gateway and static assets switch.
+Production now uses `durable_objects.code_update_strategy` with `mode: immediate`
+so the renderer and static assets update together. An immediate update can
+interrupt in-flight renderer or cache queue requests. After each deployment,
+check that the homepage and the account forms load their referenced JS and CSS
+assets from the canonical hostname. [Durable Objects code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/).
+
+Use this command for an application rollback to a retained and verified Worker
+version with the same Durable Object class layout.
+
+```sh
+pnpm exec wrangler rollback <verified-version-id> --name popboxstudio-web --durable-objects-code-update-mode immediate
+```
+
+The original cutover version was
 `21bd3c67-b608-4e7e-92da-d76b7d31dd6e` (`662bc92`). The `renderer-v2`
 migration prevents version rollback to earlier class layouts. Check the
 resulting version, storefront, protected routes and metrics. Cloudflare allows
