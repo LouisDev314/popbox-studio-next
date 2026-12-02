@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import nextConfig from '@/next.config';
 
-describe('Cloudflare production Google sign-in configuration', () => {
+describe('Cloudflare production build configuration', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.stubEnv('WORKERS_CI', '1');
     vi.stubEnv('WORKERS_CI_BRANCH', 'main');
     vi.stubEnv('POPBOX_PREVIEW_READ_ONLY', undefined);
-    vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', undefined);
+    vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', 'test-only.apps.googleusercontent.com');
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://www.popboxstudio.com');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://fixture.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_fixture');
   });
 
   afterEach(() => {
@@ -27,35 +30,68 @@ describe('Cloudflare production Google sign-in configuration', () => {
     );
   });
 
-  it('accepts a configured production Google client ID', async () => {
-    vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', 'test-only.apps.googleusercontent.com');
+  it('requires an explicit production site URL even when a Vercel fallback exists', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', ' ');
+    vi.stubEnv('VERCEL_PROJECT_PRODUCTION_URL', 'preview.example.vercel.app');
+
+    await expect(import('@/next.config')).rejects.toThrow(
+      'Cloudflare production builds require NEXT_PUBLIC_SITE_URL in Workers Builds variables.',
+    );
+  });
+
+  it.each([
+    {
+      variable: 'NEXT_PUBLIC_SUPABASE_URL',
+      value: undefined,
+      message: 'NEXT_PUBLIC_SUPABASE_URL is required for authentication.',
+    },
+    {
+      variable: 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+      value: ' ',
+      message: 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is required for authentication.',
+    },
+    {
+      variable: 'NEXT_PUBLIC_SUPABASE_URL',
+      value: 'malformed-supabase-url',
+      message: 'NEXT_PUBLIC_SUPABASE_URL must be a valid absolute URL.',
+    },
+  ])('rejects an invalid $variable on the native production branch', async ({ variable, value, message }) => {
+    vi.stubEnv(variable, value);
+
+    await expect(import('@/next.config')).rejects.toThrow(new Error(message));
+  });
+
+  it('accepts the required production configuration with optional public integrations unset', async () => {
+    vi.stubEnv('NEXT_PUBLIC_GOOGLE_MAPS_API_KEY', undefined);
+    vi.stubEnv('NEXT_PUBLIC_GA_MEASUREMENT_ID', undefined);
+    vi.stubEnv('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY', undefined);
 
     await expect(import('@/next.config')).resolves.toHaveProperty('default');
   });
 
   it('rejects a read-only preview flag on the native production branch', async () => {
     vi.stubEnv('POPBOX_PREVIEW_READ_ONLY', 'true');
-    vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', 'test-only.apps.googleusercontent.com');
 
     await expect(import('@/next.config')).rejects.toThrow(
       'Cloudflare production builds must leave POPBOX_PREVIEW_READ_ONLY disabled.',
     );
   });
 
-  it('allows a native preview branch without a Google client ID', async () => {
-    vi.stubEnv('WORKERS_CI_BRANCH', 'preview');
-    vi.stubEnv('POPBOX_PREVIEW_READ_ONLY', 'true');
-
-    await expect(import('@/next.config')).resolves.toHaveProperty('default');
-  });
-
   it.each([
-    { build: 'local', ci: undefined },
-    { build: 'GitHub CI', ci: 'true' },
-  ])('allows a $build build without a Google client ID', async ({ ci }) => {
-    vi.stubEnv('WORKERS_CI', undefined);
-    vi.stubEnv('WORKERS_CI_BRANCH', undefined);
+    { build: 'native preview', workersCi: '1', branch: 'preview', ci: 'true', preview: 'true' },
+    { build: 'local', workersCi: undefined, branch: undefined, ci: undefined, preview: undefined },
+    { build: 'GitHub CI', workersCi: undefined, branch: undefined, ci: 'true', preview: undefined },
+  ])('allows a $build build without production auth and site variables', async ({
+    workersCi, branch, ci, preview,
+  }) => {
+    vi.stubEnv('WORKERS_CI', workersCi);
+    vi.stubEnv('WORKERS_CI_BRANCH', branch);
     vi.stubEnv('CI', ci);
+    vi.stubEnv('POPBOX_PREVIEW_READ_ONLY', preview);
+    vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', undefined);
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', undefined);
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', undefined);
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', undefined);
 
     await expect(import('@/next.config')).resolves.toHaveProperty('default');
   });

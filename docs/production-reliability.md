@@ -738,9 +738,11 @@ output out of production release workspaces.
 
 - Set the public `NEXT_PUBLIC_*` values from [the environment reference](../README.md#environment-variables)
   as build variables. Set `NEXT_PUBLIC_SITE_URL` explicitly to
-  `https://www.popboxstudio.com`. Also set the backend URL, canonical URL,
-  Supabase URL and publishable key, storage bucket, storefront flag and Sentry
-  DSN as Worker runtime variables where used by server-side resolvers.
+  `https://www.popboxstudio.com`. Native `main` builds require the site URL,
+  Supabase URL and Supabase publishable key. Also set the backend URL,
+  canonical URL, Supabase URL and publishable key, storage bucket, storefront
+  flag and Sentry DSN as Worker runtime variables where used by server-side
+  resolvers.
 - Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in **Settings → Build → Build variables and secrets**
   for `popboxstudio-web`. Use the existing Google OAuth web client configured
   in Supabase Auth, with `https://www.popboxstudio.com` as an authorized

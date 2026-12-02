@@ -1,6 +1,6 @@
 import { withSentryConfig } from '@sentry/nextjs';
 import type { NextConfig } from 'next';
-import getPublicEnvConfig from '@/configs/public-env';
+import getPublicEnvConfig, { resolveSupabasePublicConfig } from '@/configs/public-env';
 
 const isCiBuild = process.env.CI === 'true' || process.env.CI === '1';
 const isVercelProductionBuild = process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'production';
@@ -18,10 +18,6 @@ const sentryRelease = process.env.VERCEL_GIT_COMMIT_SHA?.trim()
   || process.env.SENTRY_RELEASE?.trim();
 const hasRequiredSentryBuildEnv = Boolean(sentryOrg && sentryProject && sentryAuthToken);
 const shouldApplySentryConfig = shouldEnableSentryBuild && hasRequiredSentryBuildEnv;
-const configuredSupabaseHostname = process.env.NEXT_PUBLIC_SUPABASE_URL
-  ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
-  : undefined;
-const configuredSupabaseStorageBucket = getPublicEnvConfig().supabaseStorageBucket;
 
 if (isCloudflareProductionBuild) {
   if (process.env.POPBOX_PREVIEW_READ_ONLY === 'true') {
@@ -32,7 +28,18 @@ if (isCloudflareProductionBuild) {
   if (!/^[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(googleClientId)) {
     throw new Error('Cloudflare production builds require a valid NEXT_PUBLIC_GOOGLE_CLIENT_ID in Workers Builds variables.');
   }
+
+  if (!process.env.NEXT_PUBLIC_SITE_URL?.trim()) {
+    throw new Error('Cloudflare production builds require NEXT_PUBLIC_SITE_URL in Workers Builds variables.');
+  }
+
+  resolveSupabasePublicConfig();
 }
+
+const configuredSupabaseHostname = process.env.NEXT_PUBLIC_SUPABASE_URL
+  ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
+  : undefined;
+const configuredSupabaseStorageBucket = getPublicEnvConfig().supabaseStorageBucket;
 
 if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(configuredSupabaseStorageBucket)) {
   throw new Error('NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET must be a valid Supabase Storage bucket name.');
