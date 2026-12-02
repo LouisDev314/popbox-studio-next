@@ -717,10 +717,11 @@ the repository pin `pnpm@10.30.2`. Its build command is
 and its deploy command is
 `corepack pnpm deploy:cloudflare && corepack pnpm smoke:cloudflare`. The smoke
 check requests the canonical sign-in page and its referenced JavaScript, then
-checks that the bundle contains the configured Google client ID. If this step
-fails, check the active version immediately. The Worker upload can succeed
-before the smoke check fails. The masked Sentry upload token and the existing
-Vercel GA4 identifier were verified in the
+checks that the bundle contains the configured Google client ID. It retries for
+about a minute while the deployment reaches the edge. If the smoke check still
+fails, check the active version and the browser immediately. The Worker upload
+can finish before the smoke check runs. The masked Sentry upload token and the
+existing Vercel GA4 identifier were verified in the
 production build settings. In the runtime, 12 verified public settings include
 the production API and canonical URLs, Supabase, Stripe, Maps, GA4 and the Sentry
 DSNs. The existing bindings and cache prefix were verified before activation.
@@ -835,12 +836,26 @@ change regresses production, select a retained version whose Google button and
 authentication were verified, or restore the previous working build value and
 run a fresh production build. Verify sign-in again after recovery.
 
+On December 1, the GitHub merge of [PR #4](https://github.com/LouisDev314/popbox-studio-next/pull/4)
+passed application CI while the Cloudflare Builds settings endpoint returned
+HTTP 500. The existing Workers Builds connection accepted a manual build for
+the verified `main` commit `625e342`. Version `e59436a8-f085-4397-b93c-66e35c6e689a`
+went live and Google Identity Services initialized on sign-in and sign-up.
+The initial smoke check ended before the edge served the new sign-in bundle.
+The same command passed against the active version after propagation. If a
+future push leaves no build record, confirm the commit on `main` and trigger
+that exact revision with the supported Workers Builds CLI.
+`cf builds create <worker-tag> --branch main --commit-hash <commit-sha>`
+
 If Cloudflare cannot serve the site, verify the retained Vercel deployment
 with TLS and the original hostnames before restoring traffic. Read the original
 apex A and `www` CNAME targets from the local BIND export. Probe them with
 `curl --resolve` for the apex and `curl --connect-to` for `www`, preserving each
 public hostname for TLS validation. The expected status is 307 for the apex and
 200 for `www`. This succeeded before and after Vercel Git was disconnected.
+On December 1, both legacy origin probes returned HTTP 402
+`DEPLOYMENT_DISABLED` with valid TLS. Keep the Cloudflare version rollback as
+the available recovery path until the retained Vercel origin passes both probes.
 
 Restore those two records in Cloudflare with DNS-only proxy status and the
 original 30-minute TTL. The Worker route and edge rules stop matching visitors

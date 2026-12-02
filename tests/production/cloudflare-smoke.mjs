@@ -39,10 +39,10 @@ if (!clientId) {
   console.error('Set NEXT_PUBLIC_GOOGLE_CLIENT_ID before running the Cloudflare production smoke check.');
   process.exitCode = 1;
 } else {
-  // Allow a brief interval for the new Worker version and asset manifest to reach the edge.
+  // The upload can finish before the new Worker and its asset manifest reach this edge.
   let failure;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) await wait(2_000);
+  for (const delay of [0, 3_000, 8_000, 15_000, 25_000]) {
+    if (delay > 0) await wait(delay);
     failure = await checkSignIn().catch(() => 'Production sign-in or its assets could not be reached.');
     if (!failure) break;
   }
