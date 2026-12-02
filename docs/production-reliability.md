@@ -714,8 +714,13 @@ are disabled. The production build configuration uses
 repository root `/`, `NODE_VERSION=24.22.1`, `SKIP_DEPENDENCY_INSTALL=1`, and
 the repository pin `pnpm@10.30.2`. Its build command is
 `corepack pnpm install --frozen-lockfile && corepack pnpm build:cloudflare`,
-and its deploy command is `corepack pnpm deploy:cloudflare`. The masked Sentry
-upload token and the existing Vercel GA4 identifier were verified in the
+and its deploy command is
+`corepack pnpm deploy:cloudflare && corepack pnpm smoke:cloudflare`. The smoke
+check requests the canonical sign-in page and its referenced JavaScript, then
+checks that the bundle contains the configured Google client ID. If this step
+fails, check the active version immediately. The Worker upload can succeed
+before the smoke check fails. The masked Sentry upload token and the existing
+Vercel GA4 identifier were verified in the
 production build settings. In the runtime, 12 verified public settings include
 the production API and canonical URLs, Supabase, Stripe, Maps, GA4 and the Sentry
 DSNs. The existing bindings and cache prefix were verified before activation.
@@ -724,14 +729,27 @@ The build credential deploys the Worker and seeds its KV cache. Manage the
 production Worker route in the dashboard. With the pinned Wrangler version,
 ordinary deploys without a routes entry leave dashboard-managed zone routes
 in place. Verify the dashboard route after changing the deploy tool or command.
-For an authorized manual deployment, provide the same build variables and
-run `pnpm build:cloudflare` followed by `pnpm deploy:cloudflare` from the repo root.
+For an authorized manual deployment, use a clean checkout and supply the same
+build variables in the process environment. Run `pnpm build:cloudflare` followed
+by `pnpm deploy:cloudflare` from the repo root. OpenNext packages local `.env*`
+files into the Worker. Keep ignored dotenv files and existing local build
+output out of production release workspaces.
 
 - Set the public `NEXT_PUBLIC_*` values from [the environment reference](../README.md#environment-variables)
   as build variables. Set `NEXT_PUBLIC_SITE_URL` explicitly to
   `https://www.popboxstudio.com`. Also set the backend URL, canonical URL,
   Supabase URL and publishable key, storage bucket, storefront flag and Sentry
   DSN as Worker runtime variables where used by server-side resolvers.
+- Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in **Settings → Build → Build variables and secrets**
+  for `popboxstudio-web`. Use the existing Google OAuth web client configured
+  in Supabase Auth, with `https://www.popboxstudio.com` as an authorized
+  JavaScript origin. Next.js embeds the ID in the browser assets at build time.
+  Native Workers Builds on `main` reject a missing or malformed ID and a
+  read-only preview flag. Keep the Google value empty in an isolated read-only
+  preview. After editing the production build variable, run a fresh `main`
+  build and verify Google’s button loads on sign-in and sign-up on the
+  canonical hostname. Use an operator-controlled account to confirm session
+  creation and persistence.
 - Set `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_ENABLE_BUILD=true` in the
   production build environment. Store `SENTRY_AUTH_TOKEN` as a Build Secret.
   `WORKERS_CI_COMMIT_SHA` identifies the release in native Builds. Set
@@ -783,15 +801,39 @@ before replacing the CNAME target in place, with no visit to the legacy origin
 in the final routing path. [Worker routes](https://developers.cloudflare.com/workers/configuration/routing/routes/) ·
 [Custom Domain restrictions](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
 
-### Rollback
+### Renderer updates and rollback
 
-Use `pnpm exec wrangler rollback <verified-version-id> --name popboxstudio-web`
-for an application-only rollback to a retained and verified version with the
-same Durable Object class layout. The live cutover version is
+On November 30, a Workers Builds retry promoted version `5ab95f55` to 100%
+of traffic. The homepage, sign-in and sign-up referenced the previous
+deployment's chunk `2oxwk3iipgavp.js`. The asset request returned an HTML 404,
+which prevented auth hydration. Restoring version `12ab5ed2` to 100% of traffic
+restored the email sign-in form.
+
+Cloudflare's default update mode lets an active Durable Object serve its
+previous code for up to 300 seconds after the gateway and static assets switch.
+Production now uses `durable_objects.code_update_strategy` with `mode: immediate`
+so the renderer and static assets update together. An immediate update can
+interrupt in-flight renderer or cache queue requests. After each deployment,
+check that the homepage and the account forms load their referenced JS and CSS
+assets from the canonical hostname. [Durable Objects code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/).
+
+Use this command for an application rollback to a retained and verified Worker
+version with the same Durable Object class layout.
+
+```sh
+pnpm exec wrangler rollback <verified-version-id> --name popboxstudio-web --durable-objects-code-update-mode immediate
+```
+
+The original cutover version was
 `21bd3c67-b608-4e7e-92da-d76b7d31dd6e` (`662bc92`). The `renderer-v2`
 migration prevents version rollback to earlier class layouts. Check the
 resulting version, storefront, protected routes and metrics. Cloudflare allows
 rollback to the 100 newest versions. [Workers rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
+
+The Google client ID travels with each built version. If a Google configuration
+change regresses production, select a retained version whose Google button and
+authentication were verified, or restore the previous working build value and
+run a fresh production build. Verify sign-in again after recovery.
 
 If Cloudflare cannot serve the site, verify the retained Vercel deployment
 with TLS and the original hostnames before restoring traffic. Read the original

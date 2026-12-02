@@ -208,6 +208,8 @@ Use `.env.local` locally. `.env.example` shows the required public configuration
 | `NEXT_PUBLIC_SENTRY_DSN`               | Public DSN for browser and server error reporting                                                                             |
 
 Set `NEXT_PUBLIC_SITE_URL` to `https://www.popboxstudio.com` in the Cloudflare production build and runtime settings.
+Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in Cloudflare Workers Builds. A fresh production build on `main` embeds the ID
+in the browser assets and fails when the ID is missing or has the wrong format.
 
 Customer authentication also requires Supabase email confirmation, password recovery, and (when enabled) the Google
 provider. `NEXT_PUBLIC_GOOGLE_CLIENT_ID` must be the same web client ID configured on the Supabase Google provider;

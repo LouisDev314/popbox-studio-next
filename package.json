@@ -11,6 +11,7 @@
     "build:cloudflare": "opennextjs-cloudflare build",
     "preview:cloudflare": "opennextjs-cloudflare preview",
     "deploy:cloudflare": "opennextjs-cloudflare deploy",
+    "smoke:cloudflare": "node tests/production/cloudflare-smoke.mjs",
     "start": "next start",
     "lint": "eslint . --fix",
     "test": "vitest run",

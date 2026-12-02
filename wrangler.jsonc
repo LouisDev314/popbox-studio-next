@@ -21,7 +21,8 @@
       { "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" },
       { "name": "NEXT_TAG_CACHE_DO_SHARDED", "class_name": "DOShardedTagCache" },
       { "name": "POPBOX_NEXT_RENDERER", "class_name": "PopBoxNextRenderer" }
-    ]
+    ],
+    "code_update_strategy": { "mode": "immediate" }
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["DOQueueHandler", "DOShardedTagCache"] },
