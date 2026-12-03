@@ -38,14 +38,14 @@ test('the open mobile menu follows a wrapping announcement as the viewport chang
   await page.getByRole('button', { name: 'Open menu' }).click();
   await expectPanelBelowHeader(page, 'Store navigation menu');
   const header = page.getByRole('banner');
-  const heightBeforeResize = await header.evaluate((element) => element.offsetHeight);
+  const heightBeforeResize = await header.evaluate((element) => element.getBoundingClientRect().height);
 
   await page.setViewportSize({ width: 900, height: 750 });
-  await expect.poll(() => header.evaluate((element) => element.offsetHeight)).toBeLessThan(heightBeforeResize);
+  await expect.poll(() => header.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThan(heightBeforeResize);
   await expectPanelBelowHeader(page, 'Store navigation menu');
 
   await page.setViewportSize({ width: 320, height: 600 });
-  await expect.poll(() => header.evaluate((element) => element.offsetHeight)).toBeGreaterThan(heightBeforeResize);
+  await expect.poll(() => header.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThan(heightBeforeResize);
   await expectPanelBelowHeader(page, 'Store navigation menu');
   const showAll = page.getByRole('dialog', { name: 'Store navigation menu' }).getByRole('link', { name: 'Show All' });
   await expect(showAll).toBeInViewport();
