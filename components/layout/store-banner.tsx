@@ -27,10 +27,6 @@ interface IStoreBannerRowProps {
   showControls?: boolean;
 }
 
-interface IStorefrontBannerProps {
-  onVisibilityChange?: (isVisible: boolean) => void;
-}
-
 export function isVisibleStoreBanner(banner: IStoreBannerSettings | null | undefined): banner is IStoreBannerSettings {
   return getActiveStoreBannerItems(banner).length > 0;
 }
@@ -242,8 +238,7 @@ function StoreBannerCarousel(props: {
   );
 }
 
-export function StorefrontBanner(props: IStorefrontBannerProps) {
-  const { onVisibilityChange } = props;
+export function StorefrontBanner() {
   const { data: bannerResponse } = useCustomizeQuery<IStoreBannerSettings>({
     queryKey: PUBLIC_STORE_BANNER_QUERY_KEY,
     queryFn: QueryConfigs.fetchPublicStoreBanner,
@@ -253,13 +248,7 @@ export function StorefrontBanner(props: IStorefrontBannerProps) {
   });
 
   const banner = bannerResponse?.data.data ?? null;
-  const isVisible = isVisibleStoreBanner(banner);
-
-  useEffect(() => {
-    onVisibilityChange?.(isVisible);
-  }, [isVisible, onVisibilityChange]);
-
-  if (!isVisible) {
+  if (!isVisibleStoreBanner(banner)) {
     return null;
   }
 
