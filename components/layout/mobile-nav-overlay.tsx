@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 interface IMobileNavOverlayProps {
   ariaLabel: string;
   children: ReactNode;
+  headerHeight: number;
   initialFocusId?: string;
   isOpen: boolean;
   onClose: () => void;
@@ -73,10 +74,11 @@ export function MobileNavOverlay(props: IMobileNavOverlayProps) {
   return (
     <div
       className={cn(
-        'fixed inset-x-0 top-25 sm:top-26 bottom-0 z-40',
+        'fixed inset-x-0 bottom-0 z-40',
         isOpen ? 'pointer-events-auto' : 'pointer-events-none',
         containerClassName,
       )}
+      style={{ top: props.headerHeight }}
       aria-hidden={!isOpen}
       inert={!isOpen}
     >

@@ -48,6 +48,13 @@ const MOBILE_SEARCH_BUTTON_ID = 'store-mobile-search-trigger';
 const MOBILE_SEARCH_INPUT_ID = 'store-mobile-search-input';
 const COLLECTIONS_MENU_TRIGGER_ID = 'store-collections-menu-trigger';
 const FLY_TARGET_HEADER_REVEAL_MS = 900;
+const INITIAL_HEADER_HEIGHT = 65;
+const HEADER_CONTROL_CLASS_NAME =
+  'relative inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+const HEADER_ACTION_CLASS_NAME = cn(
+  HEADER_CONTROL_CLASS_NAME,
+  'text-muted-foreground xl:size-auto xl:border xl:border-transparent xl:p-2',
+);
 
 interface IStoreHeaderActionsProps {
   hasCartHydrated: boolean;
@@ -90,7 +97,7 @@ function StoreHeaderActions(props: IStoreHeaderActionsProps) {
         aria-expanded={props.isSearchOpen}
         aria-label={props.isSearchOpen ? 'Close search' : 'Open search'}
         className={cn(
-          'cursor-pointer rounded-full border border-transparent p-2 text-muted-foreground transition-all duration-200 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+          HEADER_ACTION_CLASS_NAME,
           props.isSearchOpen ? 'bg-accent text-foreground' : 'bg-background',
         )}
         onClick={props.onSearchToggle}
@@ -102,7 +109,7 @@ function StoreHeaderActions(props: IStoreHeaderActionsProps) {
         id={WISHLIST_BUTTON_ID}
         type="button"
         data-fly-target="wishlist"
-        className="cursor-pointer relative rounded-full border border-transparent bg-background p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className={cn(HEADER_ACTION_CLASS_NAME, 'bg-background')}
         onClick={props.onWishlistOpen}
       >
         <span className="sr-only">Open wishlist</span>
@@ -118,7 +125,7 @@ function StoreHeaderActions(props: IStoreHeaderActionsProps) {
         id={MOBILE_CART_BUTTON_ID}
         type="button"
         data-fly-target="cart"
-        className="cursor-pointer relative rounded-full border border-transparent bg-background p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className={cn(HEADER_ACTION_CLASS_NAME, 'bg-background')}
         onClick={props.onCartOpen}
       >
         <span className="sr-only">Open cart</span>
@@ -141,8 +148,9 @@ function StoreHeaderActions(props: IStoreHeaderActionsProps) {
         aria-expanded={props.isMenuOpen}
         aria-label={props.isMenuOpen ? 'Close menu' : 'Open menu'}
         className={cn(
-          'relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border p-2 text-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 xl:hidden',
-          props.isMenuOpen ? 'border-primary/30 bg-accent' : 'border-border/60 bg-background',
+          HEADER_CONTROL_CLASS_NAME,
+          'text-foreground xl:hidden',
+          props.isMenuOpen ? 'bg-accent' : 'bg-background',
         )}
         onClick={props.onMenuToggle}
       >
@@ -184,7 +192,7 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCollectionsMenuOpen, setIsCollectionsMenuOpen] = useState(false);
   const [isFlyTargetHeaderVisible, setIsFlyTargetHeaderVisible] = useState(false);
-  const [hasStoreBanner, setHasStoreBanner] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(INITIAL_HEADER_HEIGHT);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const flyTargetHeaderRevealTimeoutRef = useRef<number | null>(null);
@@ -295,13 +303,13 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
     };
   }, [flyTargetHeaderRevealTimeoutRef]);
 
-  const closeMobilePanel = () => {
+  const closeMobilePanel = useCallback(() => {
     if (activeMobilePanel === 'search') {
       setSearchQuery('');
     }
 
     setActiveMobilePanel(null);
-  };
+  }, [activeMobilePanel]);
 
   const navigateWithMobileClose = (href: string) => {
     setActiveMobilePanel(null);
@@ -359,8 +367,17 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
     setIsWishlistOpen(true);
   };
 
-  const handleBannerVisibilityChange = useCallback((isVisible: boolean) => {
-    setHasStoreBanner(isVisible);
+  const measureHeader = useCallback((header: HTMLElement | null) => {
+    if (!header) return;
+
+    const updateHeight = () => setHeaderHeight(header.offsetHeight || INITIAL_HEADER_HEIGHT);
+    updateHeight();
+
+    if (typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(header);
+    return () => observer.disconnect();
   }, []);
 
   if (shouldHideForCheckoutSuccessCleanup) {
@@ -370,13 +387,14 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
   return (
     <>
       <header
+        ref={measureHeader}
         className={cn(
           'fixed inset-x-0 top-0 z-50 w-full border-b border-border/60 bg-background transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
           shouldShowMobileNavbar ? 'translate-y-0' : '-translate-y-full',
           'shadow-sm',
         )}
       >
-        <StorefrontBanner onVisibilityChange={handleBannerVisibilityChange} />
+        <StorefrontBanner />
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-5 xl:gap-8">
@@ -385,7 +403,7 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
                 aria-label="PopBox Studio"
                 className="inline-flex h-10 min-w-0 shrink-0 items-center justify-center gap-1 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                <BrandLogo variant="nav" />
+                <BrandLogo variant="nav" className="max-sm:size-16" />
                 <span
                   aria-hidden="true"
                   className="hidden min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-base font-bold tracking-tight text-primary sm:inline-block sm:text-lg"
@@ -467,10 +485,11 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
         </div>
       </header>
 
-      <div className={cn(hasStoreBanner ? 'h-25 sm:h-26' : 'h-16')} aria-hidden="true" />
+      <div style={{ height: headerHeight }} aria-hidden="true" />
 
       <MobileNavOverlay
         ariaLabel="Search PopBox Studio products"
+        headerHeight={headerHeight}
         initialFocusId={MOBILE_SEARCH_INPUT_ID}
         isOpen={isSearchOpen}
         onClose={closeMobilePanel}
@@ -492,6 +511,7 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
 
       <MobileNavOverlay
         ariaLabel="Store navigation menu"
+        headerHeight={headerHeight}
         isOpen={isMenuOpen}
         onClose={closeMobilePanel}
         containerClassName="xl:hidden"

@@ -41,10 +41,10 @@ export function MobileMenuPanel(props: IMobileMenuPanelProps) {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden border border-border/70 bg-background shadow-sm">
-      <nav className="flex-1 overflow-y-auto px-4 py-4 mb-4">
-        <div className="space-y-6">
-          <div className="space-y-3">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
+      <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-4">
+        <div className="space-y-5">
+          <div className="space-y-1">
             {MOBILE_PRIMARY_NAV_ITEMS.map((item, index) => {
               const isActive = activeTopLevelNavKey === item.key;
               const itemStyle: CSSProperties = {
@@ -57,7 +57,7 @@ export function MobileMenuPanel(props: IMobileMenuPanelProps) {
                   href={item.href}
                   style={itemStyle}
                   className={cn(
-                    'flex items-center justify-between gap-3 rounded-2xl px-4 py-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                    'flex min-h-11 items-center justify-between gap-3 rounded-2xl px-3 py-2.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                     props.isOpen ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0',
                     isActive
                       ? 'bg-accent text-primary'
@@ -94,7 +94,7 @@ export function MobileMenuPanel(props: IMobileMenuPanelProps) {
                       href={item.href}
                       style={itemStyle}
                       className={cn(
-                        'flex items-center justify-between gap-3 rounded-2xl px-4 py-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                        'flex min-h-11 items-center justify-between gap-3 rounded-2xl px-3 py-2.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                         props.isOpen ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0',
                         isActive
                           ? 'bg-accent text-primary'
