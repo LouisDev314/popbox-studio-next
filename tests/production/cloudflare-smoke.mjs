@@ -53,27 +53,34 @@ export async function checkSignIn(client, { clientId, commit }) {
 }
 
 async function checkBrowserHydration(commit) {
-  const { chromium } = await import('@playwright/test');
+  const { chromium, expect } = await import('@playwright/test');
   const browser = await chromium.launch().catch(() => null);
   if (!browser) return 'Production browser smoke could not launch Chromium.';
   try {
     const page = await browser.newPage({ locale: 'en-CA', viewport: { width: 1440, height: 1000 } });
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error));
-    await page.goto(new URL(signInPath, origin).href, { waitUntil: 'domcontentloaded', timeout: 15_000 });
-    if (commit && await page.locator('html').getAttribute('data-popbox-build') !== commit) {
+    const response = await page.goto(new URL(signInPath, origin).href, { waitUntil: 'commit', timeout: 20_000 });
+    if (response?.status() !== 200) return 'Production browser smoke did not receive HTTP 200 for sign-in.';
+    if (commit && await page.locator('html').getAttribute('data-popbox-build', { timeout: 8_000 }) !== commit) {
       return 'The browser did not receive the expected production build commit.';
     }
 
     try {
       const decline = page.getByRole('button', { name: 'Decline', exact: true });
-      if (await decline.isVisible()) await decline.click({ timeout: 5_000 });
+      const showPassword = page.getByRole('button', { name: 'Show password', exact: true });
+      const visiblePassword = page.locator('#sign-in-password[type="text"]');
 
-      const password = page.locator('#sign-in-password');
-      await page.getByRole('button', { name: 'Show password', exact: true }).click({ timeout: 5_000 });
-      if (await password.getAttribute('type') !== 'text' || pageErrors.length > 0) {
-        return 'Production sign-in did not hydrate its password control cleanly.';
-      }
+      // SSR makes the control visible before React can respond to a click.
+      // Retry until the password field changes to text.
+      await expect(async () => {
+        if (await visiblePassword.isVisible()) return;
+        if (await decline.isVisible()) await decline.click({ timeout: 2_500 });
+        await showPassword.click({ timeout: 2_500 });
+        await visiblePassword.waitFor({ state: 'visible', timeout: 750 });
+      }).toPass({ timeout: 10_000, intervals: [250, 500, 1_000] });
+
+      if (pageErrors.length > 0) return 'Production sign-in raised a browser error during hydration.';
     } catch {
       return 'Production sign-in did not hydrate its password control cleanly.';
     }
