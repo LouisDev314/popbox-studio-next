@@ -16,10 +16,11 @@ test('stale admin shell can always log out and authenticate again', async ({ pag
   await page.getByLabel('Password').fill('admin-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/admin\/products$/);
-  if (await page.getByRole('button', { name: 'Open navigation' }).isVisible()) {
-    await page.getByRole('button', { name: 'Open navigation' }).click();
-  }
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  const openNavigation = page.getByRole('button', { name: 'Open navigation' });
+  const signOut = page.getByRole('button', { name: 'Sign out' });
+  await expect(openNavigation.or(signOut)).toBeVisible();
+  if (await openNavigation.isVisible()) await openNavigation.click();
+  await expect(signOut).toBeVisible();
 
   await page.context().addCookies([{
     name: 'sb-127-auth-token',

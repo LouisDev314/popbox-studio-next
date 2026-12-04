@@ -1,7 +1,9 @@
 # Production reliability release and measurement
 
-This change is local until an approved release. Passing tests does not demonstrate
-lower production CPU usage or remove the Hobby plan's availability risk.
+Use [Deployment and environment](#deployment-and-environment) for current release
+settings and [Renderer updates and rollback](#renderer-updates-and-rollback) for
+application recovery. The November 16 release checkpoint and Vercel readings
+below are pre-migration evidence.
 
 ## Behavior and freshness
 
@@ -28,7 +30,7 @@ lower production CPU usage or remove the Hobby plan's availability risk.
   visitors still refresh sessions, and admin requests always verify claims. Refreshed
   `Set-Cookie` and private/no-store headers must never be removed to increase hits.
 
-## Release prerequisites
+## Historical pre-migration release prerequisites
 
 1. Use Node 24 and pnpm 10.30.2 (`corepack pnpm`). Run `corepack pnpm check` and
    `corepack pnpm exec tsc --noEmit --incremental false`.
@@ -84,7 +86,7 @@ Webhook locks, transaction retries, pool sizes, rate limits and schema are uncha
   performed. Production source-map attribution and resource improvement remain
   release verification steps, not claims established by local tests.
 
-## Production smoke checks
+## Historical pre-migration smoke checklist
 
 - Confirm the intended SHA, domain and environment before release.
 - Check anonymous and signed-in browsing, collection URL filters/sorting, mobile and
@@ -95,7 +97,7 @@ Webhook locks, transaction retries, pool sizes, rate limits and schema are uncha
 - Use approved test data for payment/inventory smoke tests. Do not manufacture live
   orders, payments, Kuji draws or database writes as a deployment health probe.
 
-## Before/after measurements
+## Historical pre-migration measurements
 
 The November 16 audit observed about 3h38m of the 4h Hobby CPU allowance, roughly
 2.8K/5K image transformations, 106K function invocations and 17.8GB-hours memory.
@@ -152,7 +154,7 @@ References: [Vercel Fluid accounting](https://vercel.com/docs/functions/usage-an
 [Vercel terms](https://vercel.com/legal/terms),
 [Supabase SSR caching](https://supabase.com/docs/guides/auth/server-side/nextjs).
 
-## Release checkpoint — November 16, 2026 (America/Edmonton)
+## Historical release checkpoint — November 16, 2026 (America/Edmonton)
 
 Inspected authenticated Vercel, Sentry and Northflank during November 17,
 04:18–04:35 UTC (November 16 in Edmonton). **No release has been approved or
@@ -714,32 +716,48 @@ are disabled. The production build configuration uses
 repository root `/`, `NODE_VERSION=24.22.1`, `SKIP_DEPENDENCY_INSTALL=1`, and
 the repository pin `pnpm@10.30.2`. Its build command is
 `corepack pnpm install --frozen-lockfile && corepack pnpm build:cloudflare`,
-and its deploy command is
-`corepack pnpm deploy:cloudflare && corepack pnpm smoke:cloudflare`. The smoke
-check requests the canonical sign-in page and its referenced JavaScript, then
-checks that the bundle contains the configured Google client ID. It retries for
-about a minute while the deployment reaches the edge. If the smoke check still
-fails, check the active version and the browser immediately. The Worker upload
-can finish before the smoke check runs. The masked Sentry upload token and the
-existing Vercel GA4 identifier were verified in the
-production build settings. In the runtime, 12 verified public settings include
-the production API and canonical URLs, Supabase, Stripe, Maps, GA4 and the Sentry
-DSNs. The existing bindings and cache prefix were verified before activation.
+and its deploy command invokes `corepack pnpm deploy:cloudflare`. The optional
+post-upload addition `&& corepack pnpm smoke:cloudflare` verifies the expected
+commit, private sign-in response, referenced JavaScript and CSS, and the
+configured public Google client ID. Check the active command in Workers Builds
+settings. The upload can finish before the smoke check runs, and the smoke
+retries for about a minute while the deployment reaches the edge.
+
+The GitHub main-push browser job also waits for the expected commit to reach
+the canonical hostname, then verifies that sign-in hydrates and Google Identity
+Services renders an enabled sign-in button. It toggles password visibility
+without submitting credentials. The browser job uses no production credentials and does not run
+on pull requests. To rerun it locally from the appropriate checkout, install
+the repository's Chromium with `pnpm exec playwright install chromium` and
+run `WORKERS_CI_COMMIT_SHA=<expected-sha> pnpm smoke:cloudflare --browser`.
+Use historical smoke evidence and the dashboard deployment identity for
+versions published before the HTML build commit was introduced.
+
+Production build variables and Worker runtime variables have separate settings.
+The configured API and canonical origins, Supabase, Maps, GA4 and Sentry account
+for the runtime consumers described below.
 [Build image](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/).
 The build credential deploys the Worker and seeds its KV cache. Manage the
 production Worker route in the dashboard. With the pinned Wrangler version,
 ordinary deploys without a routes entry leave dashboard-managed zone routes
 in place. Verify the dashboard route after changing the deploy tool or command.
-For an authorized manual deployment, use a clean checkout and supply the same
-build variables in the process environment. Run `pnpm build:cloudflare` followed
-by `pnpm deploy:cloudflare` from the repo root. OpenNext packages local `.env*`
-files into the Worker. Keep ignored dotenv files and existing local build
-output out of production release workspaces.
+For a manual production release, trigger Workers Builds for the reviewed
+`main` revision so the regular checks and production settings apply. If an
+authorized local production build is necessary, use a clean checkout, the same
+production build settings and the checked-out commit SHA. Set `WORKERS_CI=1`,
+`WORKERS_CI_BRANCH=main` and `WORKERS_CI_COMMIT_SHA` for
+`pnpm build:cloudflare` to apply the native guard. Review the artifact before
+`pnpm deploy:cloudflare`. OpenNext packages local `.env*` files into the Worker.
+Keep ignored dotenv files and existing local build output out of production
+release workspaces.
 
 - Set the public `NEXT_PUBLIC_*` values from [the environment reference](../README.md#environment-variables)
   as build variables. Set `NEXT_PUBLIC_SITE_URL` explicitly to
-  `https://www.popboxstudio.com`. Native `main` builds require the site URL,
-  Supabase URL and Supabase publishable key. Also set the backend URL,
+  `https://www.popboxstudio.com`. Native `main` builds require that exact canonical
+  origin, an HTTPS backend origin, an HTTPS Supabase origin and a Supabase
+  publishable key. The build records the native commit in the HTML for smoke
+  verification. When configured, provide a valid GA4 measurement ID. Google
+  Places suggestions may be disabled. Also set the backend URL,
   canonical URL, Supabase URL and publishable key, storage bucket, storefront
   flag and Sentry DSN as Worker runtime variables where used by server-side
   resolvers.
@@ -827,11 +845,17 @@ version with the same Durable Object class layout.
 pnpm exec wrangler rollback <verified-version-id> --name popboxstudio-web --durable-objects-code-update-mode immediate
 ```
 
-The original cutover version was
-`21bd3c67-b608-4e7e-92da-d76b7d31dd6e` (`662bc92`). The `renderer-v2`
-migration prevents version rollback to earlier class layouts. Check the
-resulting version, storefront, protected routes and metrics. Cloudflare allows
-rollback to the 100 newest versions. [Workers rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
+The December 2 rollback candidate was
+`14d4ce71-2e29-4555-b48b-869b74c9c7aa`. Reconfirm the retained version's identity,
+renderer and queue class layout, SQLite schema expectations, cache prefix and
+KV bindings before activation. The `renderer-v2` migration prevents version
+rollback to earlier class layouts. A version rollback changes code, assets and
+version-scoped configuration. Current SQLite and KV data, Supabase data and
+schema, Build variables, and external provider state need their own recovery
+if affected. Check the active version and browser after propagation. Verify
+private cache controls, current product pages and one known image, and watch
+renderer and queue errors. Cloudflare allows rollback to the 100 newest
+versions. [Workers rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
 
 The Google client ID travels with each built version. If a Google configuration
 change regresses production, select a retained version whose Google button and
@@ -849,26 +873,14 @@ future push leaves no build record, confirm the commit on `main` and trigger
 that exact revision with the supported Workers Builds CLI.
 `cf builds create <worker-tag> --branch main --commit-hash <commit-sha>`
 
-If Cloudflare cannot serve the site, verify the retained Vercel deployment
-with TLS and the original hostnames before restoring traffic. Read the original
-apex A and `www` CNAME targets from the local BIND export. Probe them with
-`curl --resolve` for the apex and `curl --connect-to` for `www`, preserving each
-public hostname for TLS validation. The expected status is 307 for the apex and
-200 for `www`. This succeeded before and after Vercel Git was disconnected.
-On December 1, both legacy origin probes returned HTTP 402
-`DEPLOYMENT_DISABLED` with valid TLS. Keep the Cloudflare version rollback as
-the available recovery path until the retained Vercel origin passes both probes.
-
-Restore those two records in Cloudflare with DNS-only proxy status and the
-original 30-minute TTL. The Worker route and edge rules stop matching visitors
-once their resolvers pick up DNS-only answers. Keep the eight other records in
-place. Verify both Cloudflare nameservers, public resolvers, TLS, canonical
-redirects and the main storefront paths. Leave the Namecheap delegation in place
-during an application rollback. If the delegation itself fails, restore the
-saved BasicDNS delegation and DNS inventory through Namecheap and recheck the
-`.com` parent. Existing caches can hold the previous parent delegation for up to
-48 hours. Keep the two Vercel domain mappings and latest deployment available
-through propagation and while DNS rollback relies on them.
+Keep the Cloudflare records, Worker routes and registrar delegation in place
+during application recovery. If a retained version cannot run safely against
+current bindings or persistent data, restore the last known-good application
+change through GitHub and deploy a newly built `main` revision. Correct
+incompatible configuration or storage changes before promoting the build.
+Domain delegation repair is a distinct outage procedure. Compare the saved
+zone export, Cloudflare's assigned nameservers and public resolution if the
+DNS path itself fails.
 
 ### Verification of the GitHub deployment
 
@@ -1048,13 +1060,9 @@ subsequent native builds passed before production DNS changed. [GitHub OAuth aut
   secrets masked in dashboard settings and keep the production frontend
   release in Sentry's `production` environment.
 
-### Vercel decommissioning
+### Historical Vercel decommissioning
 
-Vercel was disconnected from the GitHub repository on November 30 after
-production and budget verification. The project had zero deploy hooks and
-remains on the Hobby team. Production Cloudflare DNS has no Vercel origin.
-The previous READY deployment and both Vercel domain mappings are retained for
-rollback and for resolvers that cached the prior delegation. They were tested
-directly through valid TLS after disconnecting Git. Keep the project and its
-history until that rollback path is no longer needed. No Vercel billing or
-other project settings were changed.
+Vercel was disconnected from GitHub on November 30. The project had zero
+deploy hooks and production Cloudflare DNS had no Vercel origin. December 1
+probes of the retained deployment returned HTTP 402 `DEPLOYMENT_DISABLED`.
+Use Cloudflare version rollback or GitHub redeployment for application recovery.

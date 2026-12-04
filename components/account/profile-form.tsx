@@ -67,9 +67,15 @@ export function ProfileForm({ initialProfile }: { initialProfile: IAccountProfil
   const sendPasswordReset = async () => {
     setIsSendingReset(true);
     const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/account/reset-password')}`;
-    await createClient().auth.resetPasswordForEmail(profile.account.email, { redirectTo });
-    setIsSendingReset(false);
-    toast.success('Check your email for a password reset link.');
+    try {
+      const { error } = await createClient().auth.resetPasswordForEmail(profile.account.email, { redirectTo });
+      if (error) throw error;
+      toast.success('Check your email for a password reset link.');
+    } catch {
+      toast.error('We could not send a password reset link. Please try again.');
+    } finally {
+      setIsSendingReset(false);
+    }
   };
 
   const signOut = async () => {

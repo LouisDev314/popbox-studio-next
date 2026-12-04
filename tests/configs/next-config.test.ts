@@ -6,6 +6,8 @@ describe('Cloudflare production build configuration', () => {
     vi.resetModules();
     vi.stubEnv('WORKERS_CI', '1');
     vi.stubEnv('WORKERS_CI_BRANCH', 'main');
+    vi.stubEnv('WORKERS_CI_COMMIT_SHA', 'a'.repeat(40));
+    vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'https://backend.example.com');
     vi.stubEnv('POPBOX_PREVIEW_READ_ONLY', undefined);
     vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', 'test-only.apps.googleusercontent.com');
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://www.popboxstudio.com');
@@ -59,6 +61,57 @@ describe('Cloudflare production build configuration', () => {
     vi.stubEnv(variable, value);
 
     await expect(import('@/next.config')).rejects.toThrow(new Error(message));
+  });
+
+  it.each(['https://preview.example.com', 'https://www.popboxstudio.com/staging', 'http://www.popboxstudio.com'])(
+    'rejects an incorrect deployment canonical URL (%s)',
+    async (siteUrl) => {
+      vi.stubEnv('NEXT_PUBLIC_SITE_URL', siteUrl);
+
+      await expect(import('@/next.config')).rejects.toThrow(
+        'Cloudflare production builds require NEXT_PUBLIC_SITE_URL to be https://www.popboxstudio.com.',
+      );
+    },
+  );
+
+  it.each(['http://localhost:3000', 'https://backend.example.com/api', 'https://www.popboxstudio.com'])(
+    'rejects an unsuitable production API origin (%s)',
+    async (apiUrl) => {
+      vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', apiUrl);
+
+      await expect(import('@/next.config')).rejects.toThrow('NEXT_PUBLIC_API_BASE_URL');
+    },
+  );
+
+  it('rejects an insecure production Supabase origin', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://fixture.supabase.co');
+
+    await expect(import('@/next.config')).rejects.toThrow('NEXT_PUBLIC_SUPABASE_URL must be an HTTPS origin');
+  });
+
+  it('rejects a server-only key in the browser auth setting', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_secret_fixture');
+
+    await expect(import('@/next.config')).rejects.toThrow(
+      'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be a Supabase publishable key.',
+    );
+  });
+
+  it('rejects a populated but malformed optional analytics configuration', async () => {
+    vi.stubEnv('NEXT_PUBLIC_GA_MEASUREMENT_ID', 'UA-12345');
+
+    await expect(import('@/next.config')).rejects.toThrow('NEXT_PUBLIC_GA_MEASUREMENT_ID');
+  });
+
+  it('requires the native release commit for the deployment smoke check', async () => {
+    vi.stubEnv('WORKERS_CI_COMMIT_SHA', '');
+
+    await expect(import('@/next.config')).rejects.toThrow('WORKERS_CI_COMMIT_SHA');
+  });
+
+  it('exposes the non-secret native commit in the production build', async () => {
+    const { default: config } = await import('@/next.config');
+    expect(config.env).toHaveProperty('POPBOX_BUILD_COMMIT', 'a'.repeat(40));
   });
 
   it('accepts the required production configuration with optional public integrations unset', async () => {
