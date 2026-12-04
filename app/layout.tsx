@@ -59,7 +59,7 @@ export default function RootLayout(props: Readonly<IRootLayoutProps>) {
   const publicEnv = getPublicEnvConfig();
 
   return (
-    <html lang="en-CA" suppressHydrationWarning>
+    <html lang="en-CA" data-popbox-build={process.env.POPBOX_BUILD_COMMIT} suppressHydrationWarning>
       <body className="min-h-screen flex flex-col antialiased">
         <AppProviders>
           {props.children}
