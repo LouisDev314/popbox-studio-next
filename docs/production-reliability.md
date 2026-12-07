@@ -601,12 +601,16 @@ because warm objects can run the preceding version for up to five minutes.
 
 Workers Free quotas are shared across renderer, queue and tag classes. These
 include 100,000 Durable Object requests and 13,000 GB-seconds per UTC day.
-Duration is billed at 128 MB of allocated memory per active object. Compare
-the account's change in usage with a quiet baseline after representative
+Duration is billed at 128 MB of allocated memory while an object runs or stays
+idle and cannot hibernate. An idle object that is eligible to hibernate stops
+accruing duration before its actual transition. Pending I/O can hold the
+renderer after the client disconnects under the current compatibility date.
+Compare the account's change in usage with a quiet baseline after representative
 journeys, including time spent active after responses. Measure with production
 Sentry configuration present. Confirm headroom against expected live traffic
 and both Worker and Durable Object budgets before cutover. [Durable Object pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) ·
-[Durable Object telemetry](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/).
+[Durable Object telemetry](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/) ·
+[Pending I/O compatibility flag](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#durable-object-io-tasks-prevent-eviction).
 
 The Free dashboard showed 13.1 GB-seconds across the account after the
 single-renderer probe. A later dashboard sample showed 228 GB-seconds and 119
@@ -837,6 +841,23 @@ so the renderer and static assets update together. An immediate update can
 interrupt in-flight renderer or cache queue requests. After each deployment,
 check that the homepage and the account forms load their referenced JS and CSS
 assets from the canonical hostname. [Durable Objects code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/).
+
+An interrupted checkout creation can leave the origin's result unknown to the
+browser. Retry the same checkout details with the original idempotency key so
+the backend can recover the existing reservation and Session. During cache
+recovery, check the last successful page and then verify that a later refresh
+publishes new data. An unfinished in-memory refresh can disappear on reset.
+The pinned queue restores persisted failures for the same build and discards
+entries from a different build.
+
+An isolated December 7 workerd run on storefront `921b949` confirmed that a
+checkout retry returned the same fixture Session after an abrupt restart. A
+persisted failed refresh resumed through its alarm. An unfinished refresh left
+the last successful page available through restart, and resubmission rebuilt
+the page. The fixture held the synthetic origin open to interrupt real gateway
+forwarding and verified one recorded checkout receipt. Cloudflare applies its
+own shutdown rules to in-flight HTTP and RPC during a hosted code update.
+[Cloudflare shutdown behavior](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/#shutdown-behavior).
 
 Use this command for an application rollback to a retained and verified Worker
 version with the same Durable Object class layout.
