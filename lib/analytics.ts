@@ -15,8 +15,11 @@ const MAX_STORED_PURCHASE_IDS = 100;
 const SENSITIVE_SEARCH_PATTERN = /(?:@|\b(?:token|session|password|secret|stripe|access[_-]?key)\b|https?:\/\/|[A-Za-z0-9_-]{32,})/i;
 const recordedPurchaseIds = new Set<string>();
 
-type GtagCommand = 'config' | 'event' | 'js';
-type Gtag = (...args: [GtagCommand, string | Date, Record<string, unknown>?]) => void;
+type Gtag = (...args:
+  | [command: 'js', timestamp: Date]
+  | [command: 'set', params: Record<string, unknown>]
+  | [command: 'config' | 'event', name: string, params: Record<string, unknown>]
+) => void;
 
 declare global {
   interface Window {
@@ -179,7 +182,38 @@ function getGtag(): Gtag | null {
   return window.gtag;
 }
 
-function sendEvent(eventName: string, params: Record<string, unknown>): boolean {
+function getAnalyticsPath(pathname: string): string {
+  const path = pathname.split(/[?#]/, 1)[0] ?? '/';
+  return path.replace(/^(\/(?:account\/|admin\/)?orders)\/[^/]+(?=\/|$)/, '$1/:order');
+}
+
+function getAnalyticsReferrer(): string {
+  let referrer: URL;
+  try {
+    referrer = new URL(document.referrer);
+  } catch {
+    return '';
+  }
+
+  if (referrer.origin === window.location.origin) {
+    return `${referrer.origin}${getAnalyticsPath(referrer.pathname)}`;
+  }
+
+  return ['http:', 'https:'].includes(referrer.protocol) ? referrer.origin : '';
+}
+
+function getAnalyticsUrlDefaults(pathname: string) {
+  return {
+    page_location: `${window.location.origin}${pathname}`,
+    page_referrer: getAnalyticsReferrer(),
+  };
+}
+
+function sendEvent(
+  eventName: string,
+  params: Record<string, unknown>,
+  urlDefaults?: ReturnType<typeof getAnalyticsUrlDefaults>,
+): boolean {
   try {
     const gtag = getGtag();
 
@@ -187,7 +221,10 @@ function sendEvent(eventName: string, params: Record<string, unknown>): boolean 
       return false;
     }
 
-    gtag('event', eventName, params);
+    if (urlDefaults) {
+      gtag('set', urlDefaults);
+    }
+    gtag('event', eventName, { ...params, ...urlDefaults });
     return true;
   } catch {
     return false;
@@ -218,6 +255,7 @@ export function initializeGoogleAnalytics(measurementId: string, debugMode: bool
   window.__popboxGaInitialized = true;
   window.__popboxGaReady = true;
   window.gtag('js', new Date());
+  window.gtag('set', getAnalyticsUrlDefaults(getAnalyticsPath(window.location.pathname)));
   window.gtag('config', measurementId, {
     allow_ad_personalization_signals: false,
     allow_google_signals: false,
@@ -247,11 +285,11 @@ export function trackPageView(pathname: string): boolean {
     return false;
   }
 
+  const pagePath = getAnalyticsPath(pathname);
   return sendEvent('page_view', {
-    page_location: `${window.location.origin}${pathname}`,
-    page_path: pathname,
+    page_path: pagePath,
     page_title: document.title,
-  });
+  }, getAnalyticsUrlDefaults(pagePath));
 }
 
 export function trackViewItem(product: AnalyticsProduct): boolean {

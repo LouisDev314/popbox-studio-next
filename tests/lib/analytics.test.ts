@@ -129,16 +129,27 @@ describe('GA4 analytics helpers', () => {
     expect(getEventCalls()[0]?.[2]).toEqual({ search_term: 'dragon ball' });
   });
 
-  it('queues configuration once with automatic page views and advertising signals disabled', () => {
+  it('sets safe URL defaults before queuing configuration once', () => {
     delete window.__popboxGaReady;
     delete window.gtag;
+    const referrer = vi.spyOn(document, 'referrer', 'get')
+      .mockReturnValue(`${window.location.origin}/cart?token=private-referrer`);
 
-    initializeGoogleAnalytics('G-N3TZG44VCT', true);
-    initializeGoogleAnalytics('G-N3TZG44VCT', true);
+    try {
+      initializeGoogleAnalytics('G-N3TZG44VCT', true);
+      initializeGoogleAnalytics('G-N3TZG44VCT', true);
+    } finally {
+      referrer.mockRestore();
+    }
 
-    expect(window.dataLayer).toHaveLength(2);
+    const commands = (window.dataLayer ?? []).map((entry) => Array.from(entry as ArrayLike<unknown>));
+    expect(commands).toHaveLength(3);
     expect(Object.prototype.toString.call(window.dataLayer?.[0])).toBe('[object Arguments]');
-    expect(Array.from((window.dataLayer?.[1] ?? []) as ArrayLike<unknown>)).toEqual([
+    expect(commands[1]).toEqual(['set', {
+      page_location: `${window.location.origin}${window.location.pathname}`,
+      page_referrer: `${window.location.origin}/cart`,
+    }]);
+    expect(commands[2]).toEqual([
       'config',
       'G-N3TZG44VCT',
       expect.objectContaining({
@@ -148,6 +159,27 @@ describe('GA4 analytics helpers', () => {
         send_page_view: false,
       }),
     ]);
+  });
+
+  it('refreshes URL defaults on navigation and removes order references from page views', () => {
+    const referrer = vi.spyOn(document, 'referrer', 'get')
+      .mockReturnValue('https://example.com/private-referrer?token=private-token');
+
+    try {
+      expect(trackPageView('/orders/private-order/tickets')).toBe(true);
+    } finally {
+      referrer.mockRestore();
+    }
+
+    const pageLocation = `${window.location.origin}/orders/:order/tickets`;
+    expect(window.gtag).toHaveBeenNthCalledWith(1, 'set', {
+      page_location: pageLocation,
+      page_referrer: 'https://example.com',
+    });
+    expect(window.gtag).toHaveBeenNthCalledWith(2, 'event', 'page_view', expect.objectContaining({
+      page_location: pageLocation,
+      page_path: '/orders/:order/tickets',
+    }));
   });
 
   it('blocks admin page views and ecommerce events after the storefront layout deactivates GA4', () => {
