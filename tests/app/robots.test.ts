@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import robots from '@/app/robots';
 
 describe('robots', () => {
-  it('allows public storefront routes and disallows private or thin crawl targets', () => {
+  it('allows public pages and only the exact Merchant Center path within API routes', () => {
     const config = robots();
     const rules = config.rules as Exclude<typeof config.rules, undefined>;
 
     expect(rules).toMatchObject({
       userAgent: '*',
-      allow: '/',
+      allow: ['/', '/api/v1/merchant-center/products.xml$'],
       disallow: expect.arrayContaining([
         '/admin',
         '/api',

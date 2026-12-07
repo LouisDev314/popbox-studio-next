@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: '/',
+      allow: ['/', '/api/v1/merchant-center/products.xml$'],
       disallow: [
         '/admin',
         '/event',
