@@ -36,12 +36,15 @@ export function MobileNavOverlay(props: IMobileNavOverlayProps) {
     const previousBodyOverflow = document.body.style.overflow;
     const previousBodyTouchAction = document.body.style.touchAction;
     const previousHtmlOverflow = document.documentElement.style.overflow;
+    const trigger = restoreFocusId ? document.getElementById(restoreFocusId) : null;
+    const header = trigger?.closest('header');
+    let restoreTriggerFocus = true;
 
     document.body.style.overflow = 'hidden';
     document.body.style.touchAction = 'none';
     document.documentElement.style.overflow = 'hidden';
 
-    window.requestAnimationFrame(() => {
+    const initialFocusFrame = window.requestAnimationFrame(() => {
       const focusTarget =
         (initialFocusId ? document.getElementById(initialFocusId) : null) ?? panelRef.current;
       focusTarget?.focus();
@@ -53,21 +56,35 @@ export function MobileNavOverlay(props: IMobileNavOverlayProps) {
         onClose();
       }
     };
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node) || panelRef.current?.contains(target) || header?.contains(target)) {
+        return;
+      }
+
+      restoreTriggerFocus = false;
+      onClose();
+    };
 
     window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('focusin', handleFocusIn);
 
     return () => {
+      window.cancelAnimationFrame(initialFocusFrame);
       document.body.style.overflow = previousBodyOverflow;
       document.body.style.touchAction = previousBodyTouchAction;
       document.documentElement.style.overflow = previousHtmlOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('focusin', handleFocusIn);
 
-      window.requestAnimationFrame(() => {
-        const focusTarget =
-          (restoreFocusId ? document.getElementById(restoreFocusId) : null) ??
-          previouslyFocusedElement;
-        focusTarget?.focus();
-      });
+      if (restoreTriggerFocus) {
+        window.requestAnimationFrame(() => {
+          const focusTarget =
+            (restoreFocusId ? document.getElementById(restoreFocusId) : null) ??
+            previouslyFocusedElement;
+          focusTarget?.focus();
+        });
+      }
     };
   }, [initialFocusId, isOpen, onClose, restoreFocusId]);
 
@@ -82,21 +99,18 @@ export function MobileNavOverlay(props: IMobileNavOverlayProps) {
       aria-hidden={!isOpen}
       inert={!isOpen}
     >
-      <button
-        type="button"
+      <div
         className={cn(
           'absolute inset-0 bg-black/20 backdrop-blur-sm backdrop-saturate-150 transition-opacity duration-300',
           isOpen ? 'opacity-100' : 'opacity-0',
         )}
-        aria-label="Close navigation overlay"
-        tabIndex={isOpen ? 0 : -1}
+        aria-hidden="true"
         onClick={onClose}
       />
 
       <div
         ref={panelRef}
         role="dialog"
-        aria-modal={true}
         aria-label={ariaLabel}
         tabIndex={-1}
         className={cn(
