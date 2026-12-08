@@ -97,7 +97,7 @@ function AnalyticsConsentBanner(props: { onConsent: (consent: TAnalyticsConsentD
       aria-label="Analytics cookie preferences"
     >
       <p className="text-sm leading-6 text-foreground">
-        We use optional analytics to improve our website and shopping experience. No personal information will be collected.
+        If you choose Accept, Google Analytics uses cookies to help us understand how visitors use our storefront.
         {' '}
         <Link href="/legal/privacy" className="underline underline-offset-4">
           Privacy policy
