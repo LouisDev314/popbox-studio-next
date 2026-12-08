@@ -58,7 +58,9 @@ describe('GoogleAnalytics', () => {
 
     render(<GoogleAnalytics debugMode={false} measurementId="G-N3TZG44VCT" />);
 
-    expect(screen.getByRole('dialog', { name: 'Analytics cookie preferences' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Analytics cookie preferences' })).toHaveTextContent(
+      'If you choose Accept, Google Analytics uses cookies to help us understand how visitors use our storefront.',
+    );
   });
 
   it('persists accepted consent, hides the banner immediately, and enables analytics', () => {
