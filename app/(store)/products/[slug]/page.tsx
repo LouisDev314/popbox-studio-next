@@ -24,6 +24,7 @@ import {
   buildBreadcrumbListJsonLd,
   buildProductJsonLd,
   createPageMetadata,
+  serializeJsonLd,
   truncateMetaDescription,
 } from '@/lib/seo';
 import {
@@ -188,7 +189,7 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
       <ProductViewTracker product={product} />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }}
       />
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-16">
         <div className="lg:sticky lg:top-24 lg:self-start">

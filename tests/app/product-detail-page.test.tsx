@@ -11,6 +11,7 @@ import {
 import type { IProduct } from '@/interfaces/product';
 
 const PRODUCT_ID = '11111111-1111-4111-8111-111111111111';
+const PRODUCT_DESCRIPTION = 'Premium collectible figure, height < 15 cm';
 const navigationMocks = vi.hoisted(() => ({
   notFound: vi.fn(() => {
     throw new Error('NEXT_NOT_FOUND');
@@ -26,7 +27,7 @@ vi.mock('@/lib/api/public-storefront', () => ({
     id: PRODUCT_ID,
     name: 'Ichiban Figure',
     slug: 'ichiban-figure',
-    description: 'Premium collectible figure',
+    description: PRODUCT_DESCRIPTION,
     productType: 'standard',
     status: 'active',
     priceCents: 4999,
@@ -220,7 +221,7 @@ describe('ProductDetailPage', () => {
     expect(screen.getByRole('link', { name: 'Ichiban Kuji' })).toHaveAttribute('href', '/collections/ichiban-kuji');
   });
 
-  it('renders Product JSON-LD with real store fields and sorted images only', async () => {
+  it('renders Product JSON-LD with escaped text, real store fields, and sorted images', async () => {
     const { container } = render(
       await ProductDetailPage({
         params: Promise.resolve({ slug: 'ichiban-figure' }),
@@ -231,7 +232,10 @@ describe('ProductDetailPage', () => {
 
     expect(jsonLdScript).not.toBeNull();
 
-    const jsonLd = JSON.parse(jsonLdScript?.textContent ?? '[]') as Record<string, unknown>[];
+    const scriptText = jsonLdScript?.textContent ?? '[]';
+    expect(scriptText).not.toContain('<');
+
+    const jsonLd = JSON.parse(scriptText) as Record<string, unknown>[];
     const productJsonLd = jsonLd.find((entry) => entry['@type'] === 'Product') ?? {};
     const breadcrumbJsonLd = jsonLd.find((entry) => entry['@type'] === 'BreadcrumbList') ?? {};
     const offers = productJsonLd.offers as Record<string, unknown>;
@@ -239,6 +243,7 @@ describe('ProductDetailPage', () => {
     const shippingDetails = offers.shippingDetails as Record<string, unknown>;
 
     expect(productJsonLd['@type']).toBe('Product');
+    expect(productJsonLd.description).toBe(PRODUCT_DESCRIPTION);
     expect(productJsonLd.image).toEqual([
       `http://localhost:3001/media/product-images/products/${PRODUCT_ID}/front.jpg`,
       `http://localhost:3001/media/product-images/products/${PRODUCT_ID}/figure.jpg`,

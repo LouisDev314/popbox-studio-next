@@ -23,6 +23,7 @@ import {
   buildProductItemListJsonLd,
   createPageMetadata,
   getCollectionListingSeoState,
+  serializeJsonLd,
   truncateMetaDescription,
 } from '@/lib/seo';
 
@@ -166,7 +167,7 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
       {collectionJsonLd ? (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(collectionJsonLd) }}
         />
       ) : null}
       <ProductsPageClient
