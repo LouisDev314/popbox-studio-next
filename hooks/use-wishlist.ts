@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
+import { persist, type StorageValue } from 'zustand/middleware';
 import { type IWishlistItem } from '@/interfaces/wishlist';
+import { createLocalStoragePersistence } from '@/utils/local-storage-persistence';
 import { WISHLIST_STORAGE_KEY } from '@/utils/wishlist';
 
 interface IWishlistStore {
@@ -68,39 +69,7 @@ function parseWishlistStorageValue(storedValue: string): StorageValue<IWishlistP
   };
 }
 
-const wishlistStorage: PersistStorage<IWishlistPersistedState> = {
-  getItem: (name) => {
-    if (typeof window === 'undefined') {
-      return null;
-    }
-
-    const storedValue = window.localStorage.getItem(name);
-    if (!storedValue) {
-      return null;
-    }
-
-    try {
-      return parseWishlistStorageValue(storedValue);
-    } catch {
-      window.localStorage.removeItem(name);
-      return null;
-    }
-  },
-  setItem: (name, value) => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    window.localStorage.setItem(name, JSON.stringify(value));
-  },
-  removeItem: (name) => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    window.localStorage.removeItem(name);
-  },
-};
+const wishlistStorage = createLocalStoragePersistence(parseWishlistStorageValue);
 
 export const useWishlistStore = create<IWishlistStore>()(
   persist(
