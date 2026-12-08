@@ -16,6 +16,7 @@ import {
   buildProductItemListJsonLd,
   createPageMetadata,
   getProductsListingSeoState,
+  serializeJsonLd,
   truncateMetaDescription,
 } from '@/lib/seo';
 
@@ -145,7 +146,7 @@ export default async function ProductsPage(props: ProductsPageProps) {
       {listingJsonLd ? (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(listingJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(listingJsonLd) }}
         />
       ) : null}
       <ProductsPageClient

@@ -30,6 +30,10 @@ type JsonLdObject = {
   [key: string]: JsonLdValue | undefined;
 };
 
+export function serializeJsonLd(value: JsonLdObject | JsonLdObject[]): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
 export type TRouteSearchParams = Record<string, SearchParamValue>;
 
 export type TBreadcrumbJsonLdItem = {

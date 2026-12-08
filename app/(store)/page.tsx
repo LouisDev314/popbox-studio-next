@@ -5,6 +5,7 @@ import {
   buildOrganizationJsonLd,
   buildWebsiteJsonLd,
   createPageMetadata,
+  serializeJsonLd,
   truncateMetaDescription,
 } from '@/lib/seo';
 
@@ -35,7 +36,7 @@ export default async function StoreRootPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(siteJsonLd) }}
       />
       <StorefrontHome homeData={homeData} />
     </>

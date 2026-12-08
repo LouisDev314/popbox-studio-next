@@ -5,6 +5,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import type { IPublicFaqItem } from '@/interfaces/legal';
+import { serializeJsonLd } from '@/lib/seo';
 
 const FALLBACK_CATEGORY = 'General';
 
@@ -91,7 +92,7 @@ export function PublicFaqPage({ items }: { items: IPublicFaqItem[] }) {
       {faqJsonLd ? (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqJsonLd) }}
         />
       ) : null}
       <div className="container mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
