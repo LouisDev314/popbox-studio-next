@@ -25,6 +25,23 @@ async function importFreshCartStore() {
 }
 
 describe('useCartStore', () => {
+  it('hydrates and updates in memory when browser storage is unavailable', async () => {
+    const denied = () => { throw new DOMException('Storage unavailable', 'SecurityError'); };
+    const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(denied);
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(denied);
+    try {
+      const store = await importFreshCartStore();
+
+      expect(store.getState().hasHydrated).toBe(true);
+      expect(read).toHaveBeenCalledWith(CART_STORAGE_KEY);
+      expect(() => store.getState().addItem(createCartProduct(), 1, DEFAULT_VARIANT)).not.toThrow();
+      expect(store.getState().items).toHaveLength(1);
+    } finally {
+      read.mockRestore();
+      write.mockRestore();
+    }
+  });
+
   it('fires add_to_cart only after the cart confirms a successful add', async () => {
     window.__popboxGaReady = true;
     window.__popboxGaStorefrontActive = true;

@@ -12,6 +12,7 @@ import {
   type ICartProduct,
 } from '@/interfaces/cart';
 import { getCartItemKey } from '@/utils/cart';
+import { createLocalStoragePersistence } from '@/utils/local-storage-persistence';
 
 const CART_STORAGE_VERSION = 3;
 
@@ -379,35 +380,9 @@ export function createCartStorage<
     migrationNotice: unknown;
   },
 >(_storageKey: string): PersistStorage<State> {
-  return {
-    getItem: (name) => {
-      if (typeof window === 'undefined') {
-        return null;
-      }
-
-      const storedValue = window.localStorage.getItem(name);
-      if (!storedValue) {
-        return null;
-      }
-
-      try {
-        return parseCartStorageValue(storedValue) as StorageValue<State> | null;
-      } catch {
-        window.localStorage.removeItem(name);
-        return null;
-      }
-    },
-    setItem: (name, value) => {
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(name, JSON.stringify(value));
-      }
-    },
-    removeItem: (name) => {
-      if (typeof window !== 'undefined') {
-        window.localStorage.removeItem(name);
-      }
-    },
-  };
+  return createLocalStoragePersistence((storedValue) => (
+    parseCartStorageValue(storedValue) as StorageValue<State> | null
+  ));
 }
 
 export const CART_STORAGE_KEY = 'popbox-cart-storage';
