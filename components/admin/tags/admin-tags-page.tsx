@@ -10,23 +10,23 @@ import useCustomizeMutation from '@/hooks/use-customize-mutation';
 import { ITag } from '@/interfaces/product';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { getTagTypeLabel, isTagType, TAG_TYPE_OPTIONS, TagType } from '@/lib/tag-types';
 import { adminTagKeys } from '@/lib/admin-query-keys';
 
 type FormState = {
   id?: string;
   name: string;
-  slug: string;
   tagType: TagType | '';
 };
 
-const DEFAULT_FORM: FormState = { name: '', slug: '', tagType: '' };
+const DEFAULT_FORM: FormState = { name: '', tagType: '' };
 
 export default function AdminTagsPageClient() {
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState<FormState>(DEFAULT_FORM);
+  const dialogTitle = formData.id ? 'Edit Tag' : 'Create Tag';
 
   const { data: fetchRes, isPending } = useCustomizeQuery<ITag[]>({
     queryKey: adminTagKeys.list(),
@@ -61,7 +61,6 @@ export default function AdminTagsPageClient() {
     setFormData({
       id: tag.id,
       name: tag.name,
-      slug: tag.slug,
       tagType: isTagType(tag.tagType) ? tag.tagType : '',
     });
     setIsDialogOpen(true);
@@ -76,7 +75,6 @@ export default function AdminTagsPageClient() {
 
     const payload = {
       name: formData.name,
-      slug: formData.slug || formData.name.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^\w-]/g, ''),
       tagType: formData.tagType,
     };
 
@@ -172,16 +170,16 @@ export default function AdminTagsPageClient() {
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border-border/50 bg-card p-4 sm:max-w-md sm:p-6">
+        <DialogContent title={dialogTitle} className="max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border-border/50 bg-card p-4 sm:max-w-md sm:p-6">
           <DialogHeader className="mb-4">
-            <DialogTitle className="text-xl text-foreground font-semibold">
-              {formData.id ? 'Edit Tag' : 'Create Tag'}
-            </DialogTitle>
+            <div className="text-xl font-semibold text-foreground">{dialogTitle}</div>
+            <DialogDescription>The store generates the tag slug from its name.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">Tag Type</label>
+              <label htmlFor="admin-tag-type" className="mb-1.5 block text-sm font-medium text-foreground">Tag Type</label>
               <select
+                id="admin-tag-type"
                 required
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 value={formData.tagType}
@@ -196,15 +194,15 @@ export default function AdminTagsPageClient() {
               </select>
               <p className="mt-1 text-xs text-muted-foreground">Only supported storefront tag groups can be assigned here.</p>
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-foreground">Name</label>
-                <Input required value={formData.name} onChange={e => setFormData(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Holographic" />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-foreground">Slug <span className="text-muted-foreground font-normal">(Optional)</span></label>
-                <Input value={formData.slug} onChange={e => setFormData(p => ({ ...p, slug: e.target.value }))} placeholder="Auto-generated" />
-              </div>
+            <div>
+              <label htmlFor="admin-tag-name" className="mb-1.5 block text-sm font-medium text-foreground">Name</label>
+              <Input
+                id="admin-tag-name"
+                required
+                value={formData.name}
+                onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+                placeholder="e.g. Holographic"
+              />
             </div>
             <DialogFooter className="mt-6 flex-col-reverse gap-2 border-t border-border/20 pt-4 sm:flex-row">
               <Button
