@@ -1,7 +1,7 @@
 'use client';
 
-import { type ReactNode, useState } from 'react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { type ReactNode, useRef, useState } from 'react';
+import { Dialog, DialogContent, DialogDescription } from '@/components/ui/dialog';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 import {
   cn,
@@ -37,7 +37,7 @@ interface IKujiPrizeTileCardProps {
   imageSizes: string;
   interactive: boolean;
   item: IKujiPrizeTileItem;
-  onSelect: () => void;
+  onSelect: (trigger: HTMLButtonElement) => void;
 }
 
 const COMPACT_PRIZE_IMAGE_SIZES = '(max-width: 639px) 46vw, (max-width: 1023px) 31vw, (max-width: 1279px) 23vw, 214px';
@@ -177,7 +177,7 @@ function KujiPrizeTileCard(props: IKujiPrizeTileCardProps) {
       type="button"
       aria-haspopup="dialog"
       className={className}
-      onClick={props.onSelect}
+      onClick={(event) => props.onSelect(event.currentTarget)}
     >
       {content}
     </button>
@@ -185,25 +185,19 @@ function KujiPrizeTileCard(props: IKujiPrizeTileCardProps) {
 }
 
 function KujiPrizeDialog(props: {
-  item: IKujiPrizeTileItem | null;
+  item: IKujiPrizeTileItem;
   modal?: boolean;
+  onCloseAutoFocus: (event: Event) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
 }) {
-  if (!props.item) {
-    return (
-      <Dialog modal={props.modal} open={props.open} onOpenChange={props.onOpenChange}>
-        <DialogContent aria-describedby={undefined} className="max-w-5xl p-0" />
-      </Dialog>
-    );
-  }
-
   const badgeLabel = getPrizeBadgeLabel(props.item.prizeTier);
 
   return (
     <Dialog modal={props.modal} open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent
-        key={props.item.id}
+        title={props.item.name}
+        onCloseAutoFocus={props.onCloseAutoFocus}
         className="max-w-5xl p-0"
       >
         <div className="grid max-h-[min(88vh,960px)] overflow-y-auto lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
@@ -242,7 +236,9 @@ function KujiPrizeDialog(props: {
               ) : null}
             </div>
 
-            <DialogTitle className="mt-5 text-3xl sm:text-4xl">{props.item.name}</DialogTitle>
+            <div className="mt-5 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+              {props.item.name}
+            </div>
 
             <DialogDescription className={cn(
               'mt-4 max-w-2xl text-base leading-7',
@@ -260,6 +256,8 @@ function KujiPrizeDialog(props: {
 
 export function KujiPrizeTiles(props: IKujiPrizeTilesProps) {
   const [selectedPrize, setSelectedPrize] = useState<IKujiPrizeTileItem | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const interactive = props.enableDialog ?? true;
   const imageSizes = props.imageSizes
     ?? (props.compact ? COMPACT_PRIZE_IMAGE_SIZES : PRIZE_GRID_IMAGE_SIZES);
@@ -286,20 +284,28 @@ export function KujiPrizeTiles(props: IKujiPrizeTilesProps) {
             imageSizes={imageSizes}
             interactive={interactive}
             item={item}
-            onSelect={() => setSelectedPrize(item)}
+            onSelect={(trigger) => {
+              triggerRef.current = trigger;
+              setSelectedPrize(item);
+              setIsDialogOpen(true);
+            }}
           />
         ))}
       </div>
 
-      {interactive ? (
+      {interactive && selectedPrize ? (
         <KujiPrizeDialog
           modal={props.dialogModal}
-          open={selectedPrize !== null}
+          open={isDialogOpen}
           item={selectedPrize}
-          onOpenChange={(open) => {
-            if (!open) {
-              setSelectedPrize(null);
-            }
+          onOpenChange={setIsDialogOpen}
+          onCloseAutoFocus={(event) => {
+            const trigger = triggerRef.current;
+            if (!trigger?.isConnected) return;
+            if (props.dialogModal === false && document.activeElement !== document.body) return;
+
+            event.preventDefault();
+            trigger.focus({ preventScroll: true });
           }}
         />
       ) : null}
