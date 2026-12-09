@@ -21,19 +21,21 @@ function trimOptionalString(value: string | undefined): string | undefined {
 export function normalizeContactRequestBody(
   values: IContactFormSubmitValues,
 ): IContactRequestBody {
+  const lastName = trimOptionalString(values.lastName);
+  const orderNumber = values.inquiryType.endsWith('-support')
+    ? trimOptionalString(values.orderNumber)
+    : undefined;
+  const requestedSeries = values.inquiryType === 'product-request'
+    ? trimOptionalString(values.requestedSeries)
+    : undefined;
+
   return {
     firstName: values.firstName.trim(),
     email: values.email.trim(),
     inquiryType: values.inquiryType,
     message: values.message.trim(),
-    ...(trimOptionalString(values.lastName)
-      ? { lastName: trimOptionalString(values.lastName) }
-      : {}),
-    ...(trimOptionalString(values.orderNumber)
-      ? { orderNumber: trimOptionalString(values.orderNumber) }
-      : {}),
-    ...(trimOptionalString(values.requestedSeries)
-      ? { requestedSeries: trimOptionalString(values.requestedSeries) }
-      : {}),
+    ...(lastName ? { lastName } : {}),
+    ...(orderNumber ? { orderNumber } : {}),
+    ...(requestedSeries ? { requestedSeries } : {}),
   };
 }
