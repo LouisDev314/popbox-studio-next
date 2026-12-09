@@ -325,7 +325,6 @@ export interface IAdminCollectionReorderRequest {
 
 export interface IAdminTagCreateRequest {
   name: string;
-  slug: string;
   tagType: string;
 }
 

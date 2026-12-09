@@ -1,0 +1,61 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { AxiosResponse } from 'axios';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import AdminTagsPageClient from '@/components/admin/tags/admin-tags-page';
+import MutationConfigs from '@/configs/api/mutation-config';
+import QueryConfigs from '@/configs/api/query-config';
+import type { IBaseApiResponse } from '@/interfaces/api-response';
+import type { ITag } from '@/interfaces/product';
+import { renderWithProviders } from '../test-utils';
+
+const tag: ITag = { id: 'tag-audit', name: 'Audit Series', slug: 'audit-series', tagType: 'series' };
+
+function response<T>(data: T): AxiosResponse<IBaseApiResponse<T>> {
+  return { data: { data } } as AxiosResponse<IBaseApiResponse<T>>;
+}
+
+describe('AdminTagsPageClient', () => {
+  beforeEach(() => {
+    vi.spyOn(QueryConfigs, 'fetchAdminTags').mockResolvedValue(response([tag]));
+  });
+
+  it('names the create dialog and submits the labeled fields for backend slug generation', async () => {
+    const create = vi.spyOn(MutationConfigs, 'createAdminTag').mockResolvedValue(response(tag));
+    const user = userEvent.setup();
+    renderWithProviders(<AdminTagsPageClient />);
+
+    await user.click(screen.getByRole('button', { name: 'New Tag' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Create Tag' }));
+    await user.selectOptions(dialog.getByRole('combobox', { name: 'Tag Type' }), 'series');
+    await user.type(dialog.getByRole('textbox', { name: 'Name' }), 'Audit Series');
+    expect(dialog.getAllByRole('textbox')).toHaveLength(1);
+    await user.click(dialog.getByRole('button', { name: 'Save Tag' }));
+
+    await waitFor(() => expect(create).toHaveBeenCalledOnce());
+    expect(create.mock.calls[0]?.[0]).toEqual({
+      name: 'Audit Series', tagType: 'series',
+    });
+  });
+
+  it('names the edit dialog and submits the changed name and tag type', async () => {
+    const update = vi.spyOn(MutationConfigs, 'updateAdminTag').mockResolvedValue(response(tag));
+    const user = userEvent.setup();
+    renderWithProviders(<AdminTagsPageClient />);
+
+    const row = await screen.findByRole('row', { name: /Audit Series/ });
+    await user.click(within(row).getByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Tag' }));
+    const name = dialog.getByRole('textbox', { name: 'Name' });
+    expect(name).toHaveValue('Audit Series');
+    await user.clear(name);
+    await user.type(name, 'Audit Category');
+    await user.selectOptions(dialog.getByRole('combobox', { name: 'Tag Type' }), 'category');
+    await user.click(dialog.getByRole('button', { name: 'Save Tag' }));
+
+    await waitFor(() => expect(update).toHaveBeenCalledOnce());
+    expect(update.mock.calls[0]?.[0]).toEqual({
+      id: tag.id, data: { name: 'Audit Category', tagType: 'category' },
+    });
+  });
+});
