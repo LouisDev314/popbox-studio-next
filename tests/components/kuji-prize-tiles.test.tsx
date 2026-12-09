@@ -33,7 +33,7 @@ vi.mock('next/image', () => ({
 }));
 
 describe('KujiPrizeTiles', () => {
-  it('renders compact revealed-prize metadata and keeps the detail dialog interactive', async () => {
+  it('labels the prize details and restores focus to the tile after closing', async () => {
     const user = userEvent.setup();
 
     render(
@@ -66,11 +66,24 @@ describe('KujiPrizeTiles', () => {
 
     expect(within(prizeTile).queryByTestId('storefront-image-skeleton')).not.toBeInTheDocument();
 
-    await user.click(prizeTile);
+    prizeTile.focus();
+    await user.keyboard('{Enter}');
 
-    await waitFor(() => {
-      expect(screen.getByRole('dialog')).toHaveTextContent('Premium prize details');
-    });
+    const dialog = await screen.findByRole('dialog', { name: 'Prize One' });
+    expect(dialog).toHaveAccessibleDescription('Premium prize details');
+    const titleId = dialog.getAttribute('aria-labelledby');
+    const titleTargets = [...dialog.querySelectorAll('[id]')].filter((element) => element.id === titleId);
+    expect(titleTargets).toHaveLength(1);
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(prizeTile).toHaveFocus());
+
+    await user.keyboard('{Enter}');
+    const reopened = await screen.findByRole('dialog', { name: 'Prize One' });
+    await user.click(within(reopened).getByRole('button', { name: 'Close dialog' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(prizeTile).toHaveFocus());
   });
 
   it('sizes regular prize image frames from the loaded image ratio instead of a fixed square crop', () => {
