@@ -15,7 +15,7 @@ import { formatPrice } from '@/lib/utils';
 import { getAdminPrizeTierLabel } from '@/lib/kuji-prize-codes';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import {
   IAdminOrderDetail,
   IAdminPaymentRecoveryError,
@@ -269,11 +269,13 @@ interface IPaymentRecoveryDialogProps {
 }
 
 function PaymentRecoveryDialog({ isOpen, isPending, onOpenChange, onConfirm }: IPaymentRecoveryDialogProps) {
+  const title = 'Reconcile payment?';
+
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-2xl border-border/50 bg-card p-4 sm:max-w-md sm:p-6">
+      <DialogContent title={title} className="rounded-2xl border-border/50 bg-card p-4 sm:max-w-md sm:p-6">
         <DialogHeader>
-          <DialogTitle className="text-xl font-semibold text-foreground">Reconcile payment?</DialogTitle>
+          <div className="text-xl font-semibold text-foreground">{title}</div>
         </DialogHeader>
         <DialogDescription className="text-sm leading-6 text-muted-foreground">
           This verifies the payment with Stripe and completes any missing order finalization. Continue only after reviewing the attention details.
@@ -545,30 +547,37 @@ function ShipmentDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border-border/50 bg-card p-4 sm:max-w-md sm:p-6">
+      <DialogContent
+        title={title}
+        aria-describedby={undefined}
+        className="max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border-border/50 bg-card p-4 sm:max-w-md sm:p-6"
+      >
         <DialogHeader className="mb-4">
-          <DialogTitle className="text-xl font-semibold text-foreground">{title}</DialogTitle>
+          <div className="text-xl font-semibold text-foreground">{title}</div>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">Carrier</label>
+            <label htmlFor="shipment-carrier" className="mb-1.5 block text-sm font-medium text-foreground">Carrier</label>
             <Input
+              id="shipment-carrier"
               placeholder="e.g. UPS, FedEx, Canada Post"
               value={shipmentForm.carrierName}
               onChange={(e) => onShipmentFormChange({ ...shipmentForm, carrierName: e.target.value })}
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">Tracking Number</label>
+            <label htmlFor="shipment-tracking-number" className="mb-1.5 block text-sm font-medium text-foreground">Tracking Number</label>
             <Input
+              id="shipment-tracking-number"
               placeholder="e.g. 1Z9999999999999999"
               value={shipmentForm.trackingNumber}
               onChange={(e) => onShipmentFormChange({ ...shipmentForm, trackingNumber: e.target.value })}
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">Tracking URL (Optional)</label>
+            <label htmlFor="shipment-tracking-url" className="mb-1.5 block text-sm font-medium text-foreground">Tracking URL (Optional)</label>
             <Input
+              id="shipment-tracking-url"
               placeholder="https://..."
               value={shipmentForm.trackingUrl}
               onChange={(e) => onShipmentFormChange({ ...shipmentForm, trackingUrl: e.target.value })}

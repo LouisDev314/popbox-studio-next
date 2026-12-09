@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -152,6 +152,21 @@ describe('AdminOrderDetailPageClient', () => {
     expect(screen.queryByRole('heading', { name: 'Needs attention' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    { status: 'packed', name: 'Ship Order' },
+    { status: 'shipped', name: 'Edit Shipment' },
+  ] as const)('names the $name dialog and labels its tracking inputs', async ({ status, name }) => {
+    const user = userEvent.setup();
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createOrder({ status })));
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    await user.click(await screen.findByRole('button', { name }));
+    const dialog = within(await screen.findByRole('dialog', { name }));
+    expect(dialog.getByRole('textbox', { name: 'Carrier' })).toBeInTheDocument();
+    expect(dialog.getByRole('textbox', { name: 'Tracking Number' })).toBeInTheDocument();
+    expect(dialog.getByRole('textbox', { name: 'Tracking URL (Optional)' })).toBeInTheDocument();
+  });
+
   it('shows payment reconciliation only for paid_needs_attention orders', async () => {
     vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createAttentionOrder()));
     const { unmount } = renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
@@ -179,8 +194,10 @@ describe('AdminOrderDetailPageClient', () => {
     await user.click(await screen.findByRole('button', { name: 'Reconcile payment' }));
     expect(recoverySpy).not.toHaveBeenCalled();
     expect(screen.getByText('Review this warning before reconciling the payment.')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Reconcile payment?' });
+    expect(dialog).toHaveAccessibleDescription(/This verifies the payment with Stripe/);
 
-    await user.click(screen.getByRole('button', { name: 'Confirm reconciliation' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm reconciliation' }));
     expect(recoverySpy).toHaveBeenCalledWith('order-1', expect.any(Object));
     expect(screen.getByRole('button', { name: 'Reconciling...' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
