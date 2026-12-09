@@ -6,7 +6,7 @@ describe('normalizeContactRequestBody', () => {
     expect(normalizeContactRequestBody({
       email: ' customer@example.com ',
       firstName: ' Louis ',
-      inquiryType: 'general',
+      inquiryType: 'product-request',
       lastName: ' ',
       message: ' Hello from the storefront ',
       orderNumber: '',
@@ -14,9 +14,34 @@ describe('normalizeContactRequestBody', () => {
     })).toEqual({
       email: 'customer@example.com',
       firstName: 'Louis',
-      inquiryType: 'general',
+      inquiryType: 'product-request',
       message: 'Hello from the storefront',
       requestedSeries: 'Naruto',
+    });
+  });
+
+  it.each([
+    ['order-support', { orderNumber: 'PBX-AUDIT' }],
+    ['shipping-support', { orderNumber: 'PBX-AUDIT' }],
+    ['ticket-support', { orderNumber: 'PBX-AUDIT' }],
+    ['product-request', { requestedSeries: 'Audit collection' }],
+    ['general', {}],
+  ] as const)('sends only relevant details for %s after the inquiry changes', (inquiryType, details) => {
+    expect(normalizeContactRequestBody({
+      email: 'customer@example.com',
+      firstName: 'Louis',
+      inquiryType,
+      lastName: ' Example ',
+      message: 'Hello from the storefront',
+      orderNumber: ' PBX-AUDIT ',
+      requestedSeries: ' Audit collection ',
+    })).toEqual({
+      email: 'customer@example.com',
+      firstName: 'Louis',
+      inquiryType,
+      lastName: 'Example',
+      message: 'Hello from the storefront',
+      ...details,
     });
   });
 });
