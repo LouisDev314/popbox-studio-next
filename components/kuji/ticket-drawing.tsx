@@ -13,9 +13,11 @@ import {
   type TKujiRevealOverlayPhase,
 } from '@/components/kuji/kuji-reveal-overlay';
 import { KujiPrizeTiles, type IKujiPrizeTileItem } from '@/components/kuji/kuji-prize-tiles';
+import { KUJI_REVEAL_SOURCES } from '@/components/kuji/kuji-reveal-player';
 import { TicketRevealCard } from '@/components/kuji/ticket-reveal-card';
 import { Button } from '@/components/ui/button';
 import { useStorefrontAlert } from '@/hooks/use-storefront-alert';
+import { prefersReducedMotion, useRevealViewport } from '@/hooks/use-reveal-viewport';
 
 interface TicketDrawingProps {
   initialViewData: IGuestTicketView;
@@ -36,15 +38,24 @@ interface IGroupedTicketsSection {
   unrevealed: IOrderTicket[];
 }
 
+// Warms the browser cache with only the film this viewport will play. Renders nothing on the server
+// and during hydration; follows rotation so the next draw starts from cache.
 function KujiRevealVideoWarmup() {
+  const variant = useRevealViewport();
+
+  if (!variant || prefersReducedMotion()) {
+    return null;
+  }
+
   return (
     <video
+      key={variant}
       aria-hidden="true"
       className="pointer-events-none absolute h-px w-px overflow-hidden opacity-0"
       muted
       playsInline
       preload="auto"
-      src="/kuji-reveal.mp4"
+      src={KUJI_REVEAL_SOURCES[variant].src}
       tabIndex={-1}
     />
   );

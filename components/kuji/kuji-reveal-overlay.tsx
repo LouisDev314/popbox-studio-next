@@ -1,18 +1,15 @@
 'use client';
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 import { KujiPrizeTiles, type IKujiPrizeTileItem } from '@/components/kuji/kuji-prize-tiles';
+import { KujiRevealPlayer } from '@/components/kuji/kuji-reveal-player';
 import { getPrizeTierLabel } from '@/lib/kuji-prize-codes';
 import { cn } from '@/lib/utils';
 import type { IOrderTicket } from '@/interfaces/order';
-
-const KUJI_REVEAL_VIDEO_SRC = '/kuji-reveal.mp4';
-const REVEAL_VIDEO_STALL_TIMEOUT_MS = 9000;
-const REVEAL_VIDEO_PLAY_FAILURE_SKIP_MS = 150;
 
 export type TKujiRevealOverlayPhase =
   | 'playingRevealVideo'
@@ -72,115 +69,14 @@ function buildSummaryPrizeTiles(tickets: IOrderTicket[]): IKujiPrizeTileItem[] {
 }
 
 function KujiRevealVideoView(props: {
-  mode: TKujiRevealOverlayMode | null;
   onVideoComplete: () => void;
 }) {
-  const { onVideoComplete } = props;
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const hasCompletedRef = useRef(false);
-  const stallTimeoutRef = useRef<number | null>(null);
-  const playFailureTimeoutRef = useRef<number | null>(null);
-  const playAttemptIdRef = useRef(0);
-
-  const clearVideoTimeouts = useCallback(() => {
-    if (stallTimeoutRef.current !== null) {
-      window.clearTimeout(stallTimeoutRef.current);
-      stallTimeoutRef.current = null;
-    }
-
-    if (playFailureTimeoutRef.current !== null) {
-      window.clearTimeout(playFailureTimeoutRef.current);
-      playFailureTimeoutRef.current = null;
-    }
-  }, []);
-
-  const completeVideoGate = useCallback(() => {
-    if (hasCompletedRef.current) {
-      return;
-    }
-
-    hasCompletedRef.current = true;
-    clearVideoTimeouts();
-    onVideoComplete();
-  }, [clearVideoTimeouts, onVideoComplete]);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    const playAttemptId = playAttemptIdRef.current + 1;
-
-    playAttemptIdRef.current = playAttemptId;
-
-    if (!video) {
-      completeVideoGate();
-      return;
-    }
-
-    stallTimeoutRef.current = window.setTimeout(completeVideoGate, REVEAL_VIDEO_STALL_TIMEOUT_MS);
-
-    const schedulePlaybackFailureFallback = () => {
-      if (playAttemptIdRef.current !== playAttemptId || hasCompletedRef.current) {
-        return;
-      }
-
-      playFailureTimeoutRef.current = window.setTimeout(
-        completeVideoGate,
-        REVEAL_VIDEO_PLAY_FAILURE_SKIP_MS,
-      );
-    };
-
-    try {
-      video.load();
-      const playResult = video.play();
-
-      if (playResult && typeof playResult.catch === 'function') {
-        playResult.catch(schedulePlaybackFailureFallback);
-      }
-    } catch {
-      schedulePlaybackFailureFallback();
-    }
-
-    return () => {
-      playAttemptIdRef.current += 1;
-      clearVideoTimeouts();
-    };
-  }, [clearVideoTimeouts, completeVideoGate]);
-
+  // The film opens in a warm greige studio and ends on this overlay's cream gradient, so the
+  // background matches the first frame while the video loads and the result view continues the last.
   return (
-    <OverlayAtmosphere className="bg-[#08111f] text-white before:bg-sky-500/18 after:bg-cyan-400/14">
-      <div className="relative flex h-full min-h-0 flex-1 items-center justify-center">
-        <video
-          ref={videoRef}
-          controls={false}
-          muted
-          onEnded={completeVideoGate}
-          onError={completeVideoGate}
-          playsInline
-          preload="auto"
-          src={KUJI_REVEAL_VIDEO_SRC}
-          className="absolute inset-0 h-full w-full object-cover"
-          data-testid="kuji-reveal-video"
-        />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(2,6,23,0.18)_0%,rgba(2,6,23,0.02)_32%,rgba(2,6,23,0.48)_100%)]" />
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/50 via-black/16 to-transparent"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
-        />
-      </div>
-
-      <div
-        className="absolute inset-x-0 bottom-0 z-20 flex justify-center px-5"
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)' }}
-      >
-        <Button
-          type="button"
-          variant="outline"
-          onClick={props.onVideoComplete}
-          className="h-11 min-w-28 rounded-full border-white/24 bg-white/12 px-6 text-sm font-semibold text-white backdrop-blur-md hover:bg-white/18 hover:text-white"
-        >
-          Skip
-        </Button>
-      </div>
-    </OverlayAtmosphere>
+    <div className="relative h-dvh w-full overflow-hidden bg-[#b49d90]">
+      <KujiRevealPlayer onComplete={props.onVideoComplete} />
+    </div>
   );
 }
 
@@ -353,10 +249,7 @@ export function KujiRevealOverlay(props: IKujiRevealOverlayProps) {
           </DialogPrimitive.Title>
 
           {props.phase === 'playingRevealVideo' ? (
-            <KujiRevealVideoView
-              mode={props.mode}
-              onVideoComplete={props.onVideoComplete}
-            />
+            <KujiRevealVideoView onVideoComplete={props.onVideoComplete} />
           ) : null}
 
           {props.phase === 'waitingForRevealResult' ? (

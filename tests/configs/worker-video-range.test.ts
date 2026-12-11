@@ -1,8 +1,12 @@
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { serveKujiVideo } from '../../worker-video-range.mjs';
+import { KUJI_REVEAL_SOURCES } from '@/components/kuji/kuji-reveal-player';
+import manifest from '../../worker-video-manifest.mjs';
+import { kujiVideoPaths, serveKujiVideo } from '../../worker-video-range.mjs';
 
-const videoUrl = 'https://www.popboxstudio.com/kuji-reveal.mp4';
+const origin = 'https://www.popboxstudio.com';
+const videoUrl = `${origin}/kuji-reveal-desktop.mp4`;
 
 function mockAsset() {
   return {
@@ -54,18 +58,52 @@ describe('Kuji video byte-range delivery', () => {
     expect(await response?.text()).toBe('');
   });
 
-  it('uses the bundled video length when the binding omits Content-Length', async () => {
-    const size = statSync('public/kuji-reveal.mp4').size;
-    const assets = { fetch: vi.fn(async () => new Response('0', { headers: { 'Content-Type': 'video/mp4' } })) };
-    const response = await serveKujiVideo(new Request(videoUrl, { headers: { Range: 'bytes=0-0' } }), assets);
-    expect(response?.status).toBe(206);
-    expect(response?.headers.get('Content-Range')).toBe(`bytes 0-0/${size}`);
-    expect(await response?.text()).toBe('0');
-    const head = await serveKujiVideo(new Request(videoUrl, { method: 'HEAD' }), assets);
-    expect(head?.headers.get('Content-Length')).toBe(String(size));
-    expect(head?.headers.get('Accept-Ranges')).toBe('bytes');
-    expect(await head?.text()).toBe('');
+  it('serves both reveal films and nothing else', () => {
+    expect(kujiVideoPaths).toEqual(['/kuji-reveal-desktop.mp4', '/kuji-reveal-mobile.mp4']);
+    expect(serveKujiVideo(new Request(`${origin}/kuji-reveal.mp4`), mockAsset())).toBeUndefined();
+    expect(serveKujiVideo(new Request(`${origin}/store-logo.png`), mockAsset())).toBeUndefined();
+    expect(serveKujiVideo(new Request(videoUrl, { method: 'POST' }), mockAsset())).toBeUndefined();
   });
+
+  it('routes every reveal film the player uses through the worker', () => {
+    const wrangler = JSON.parse(readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, '')) as {
+      assets: { run_worker_first: string[] };
+    };
+    const previewPolicy = readFileSync('worker-preview-policy.mjs', 'utf8');
+    const playerPaths = Object.values(KUJI_REVEAL_SOURCES).map((source) => source.src).sort();
+    expect(playerPaths).toEqual([...kujiVideoPaths].sort());
+    expect([...wrangler.assets.run_worker_first].sort()).toEqual([...kujiVideoPaths].sort());
+    expect(Object.keys(manifest).sort()).toEqual([...kujiVideoPaths].sort());
+    for (const source of Object.values(KUJI_REVEAL_SOURCES)) {
+      expect(previewPolicy).toContain(`'${source.src}'`);
+      expect(previewPolicy).toContain(`'${source.poster}'`);
+    }
+  });
+
+  it('keeps the generated manifest in step with the shipped files', () => {
+    for (const path of kujiVideoPaths) {
+      const bytes = readFileSync(`public${path}`);
+      expect(manifest[path as keyof typeof manifest].size).toBe(statSync(`public${path}`).size);
+      expect(manifest[path as keyof typeof manifest].sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
+    }
+  });
+
+  it.each(['/kuji-reveal-desktop.mp4', '/kuji-reveal-mobile.mp4'])(
+    'uses the manifest length for %s when the binding omits Content-Length',
+    async (path) => {
+      const size = statSync(`public${path}`).size;
+      const url = `${origin}${path}`;
+      const assets = { fetch: vi.fn(async () => new Response('0', { headers: { 'Content-Type': 'video/mp4' } })) };
+      const response = await serveKujiVideo(new Request(url, { headers: { Range: 'bytes=0-0' } }), assets);
+      expect(response?.status).toBe(206);
+      expect(response?.headers.get('Content-Range')).toBe(`bytes 0-0/${size}`);
+      expect(await response?.text()).toBe('0');
+      const head = await serveKujiVideo(new Request(url, { method: 'HEAD' }), assets);
+      expect(head?.headers.get('Content-Length')).toBe(String(size));
+      expect(head?.headers.get('Accept-Ranges')).toBe('bytes');
+      expect(await head?.text()).toBe('');
+    },
+  );
 
   it('keeps HEAD, full GET, and a stale If-Range on the full asset', async () => {
     const assets = mockAsset();

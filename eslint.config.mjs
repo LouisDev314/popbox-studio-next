@@ -45,6 +45,7 @@ const eslintConfig = defineConfig([
     'test-results/**',
     'next-env.d.ts',
     'components/ui/**',
+    'motion/**',
   ]),
 ]);
 

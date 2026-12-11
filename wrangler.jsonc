@@ -11,7 +11,7 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/kuji-reveal.mp4"]
+    "run_worker_first": ["/kuji-reveal-desktop.mp4", "/kuji-reveal-mobile.mp4"]
   },
   "images": { "binding": "IMAGES" },
   "kv_namespaces": [{ "binding": "NEXT_INC_CACHE_KV", "id": "1b3c1197001f4ea69b58f4ea1361de93" }],

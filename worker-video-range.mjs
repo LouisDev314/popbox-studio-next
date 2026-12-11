@@ -1,6 +1,8 @@
-// The Assets binding can omit Content-Length even when the edge returns it.
-// The range tests verify this fallback against the deployed source file.
-const kujiVideoSize = 8_909_718;
+import kujiRevealVideos from './worker-video-manifest.mjs';
+
+// The Assets binding can omit Content-Length even when the edge returns it, so byte sizes come from
+// the generated manifest (motion/kuji-reveal/write-manifest.mjs). Tests verify it against public/.
+const kujiVideoSizes = new Map(Object.entries(kujiRevealVideos).map(([path, video]) => [path, video.size]));
 
 function streamByteRange(body, start, end) {
   const reader = body.getReader();
@@ -53,13 +55,13 @@ function matchesIfRange(validator, headers) {
   return Number.isFinite(Date.parse(validator)) && validator === headers.get('Last-Modified');
 }
 
-async function serveVideoRange(request, assets, [, first, last]) {
+async function serveVideoRange(request, assets, [, first, last], knownSize) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete('Range');
   requestHeaders.delete('If-Range');
   const full = await assets.fetch(new Request(request, { headers: requestHeaders }));
   const contentLength = full.headers.get('Content-Length');
-  const size = contentLength === null ? kujiVideoSize : Number(contentLength);
+  const size = contentLength === null ? knownSize : Number(contentLength);
   if (
     full.status !== 200 || !full.body || !Number.isSafeInteger(size)
     || full.headers.has('Content-Encoding') || !matchesIfRange(request.headers.get('If-Range'), full.headers)
@@ -85,7 +87,7 @@ async function serveVideoRange(request, assets, [, first, last]) {
   return new Response(streamByteRange(full.body, start, end), { status: 206, headers });
 }
 
-async function serveVideoHead(request, assets) {
+async function serveVideoHead(request, assets, knownSize) {
   const asset = await assets.fetch(request);
   if (asset.status !== 200) {
     return asset;
@@ -94,25 +96,25 @@ async function serveVideoHead(request, assets) {
   const head = new Response(null, asset);
   head.headers.set('Accept-Ranges', 'bytes');
   if (!head.headers.has('Content-Length') && !head.headers.has('Content-Encoding')) {
-    head.headers.set('Content-Length', String(kujiVideoSize));
+    head.headers.set('Content-Length', String(knownSize));
   }
   return head;
 }
 
+export const kujiVideoPaths = [...kujiVideoSizes.keys()];
+
 export function serveKujiVideo(request, assets) {
-  if (
-    !assets || (request.method !== 'GET' && request.method !== 'HEAD')
-    || new URL(request.url).pathname !== '/kuji-reveal.mp4'
-  ) {
+  const knownSize = kujiVideoSizes.get(new URL(request.url).pathname);
+  if (!assets || (request.method !== 'GET' && request.method !== 'HEAD') || knownSize === undefined) {
     return undefined;
   }
 
   if (request.method === 'HEAD') {
-    return serveVideoHead(request, assets);
+    return serveVideoHead(request, assets, knownSize);
   }
 
   const range = /^bytes=(\d*)-(\d*)$/i.exec(request.headers.get('Range')?.trim() ?? '');
   return range && (range[1] || range[2])
-    ? serveVideoRange(request, assets, range)
+    ? serveVideoRange(request, assets, range, knownSize)
     : assets.fetch(request);
 }

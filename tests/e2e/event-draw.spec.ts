@@ -94,7 +94,11 @@ for (const viewport of [{ width: 820, height: 1180 }, { width: 1180, height: 820
     await expect(page.getByRole('heading', { name: 'Your Tickets' })).toBeVisible();
     await expect(page.getByText('Holiday prize')).toHaveCount(0);
     await page.getByRole('button', { name: singleTicket ? 'Reveal ticket for Holiday Kuji' : 'Reveal All' }).click();
-    await page.getByTestId('kuji-reveal-video').dispatchEvent('ended');
+    const revealVideo = page.getByTestId('kuji-reveal-video');
+    const variant = singleTicket ? 'mobile' : 'desktop';
+    await expect(revealVideo).toHaveAttribute('data-reveal-variant', variant);
+    await expect(revealVideo).toHaveAttribute('src', `/kuji-reveal-${variant}.mp4`);
+    await revealVideo.dispatchEvent('ended');
     await expect(page.getByText(singleTicket ? 'Preparing your result' : 'Preparing your results', { exact: true })).toBeVisible();
     reveal.resolve();
     await expect(page.getByText('Holiday prize')).toBeVisible();
