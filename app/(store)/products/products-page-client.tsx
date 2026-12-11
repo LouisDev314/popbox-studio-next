@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useState, useSyncExternalStore, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { IProductListPage, ITag, productType } from '@/interfaces/product';
 import { getStorefrontSortHref } from '@/components/layout/store-navigation';
@@ -14,6 +14,7 @@ import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from '
 import {
   Pagination,
   PaginationContent,
+  PaginationFirst,
   PaginationItem,
   PaginationNext,
   PaginationPrevious,
@@ -29,6 +30,13 @@ import {
   storefrontProductSort,
 } from '@/lib/storefront-product-filters';
 import { cn } from '@/lib/utils';
+import {
+  getPreviousProductCursor,
+  getProductCursorTrailServerSnapshot,
+  getProductCursorTrailSnapshot,
+  rememberPreviousProductCursor,
+  subscribeProductCursorTrail,
+} from '@/utils/product-cursor-trail';
 
 interface IProductsPageClientProps {
   availableTags: ITag[];
@@ -51,13 +59,14 @@ interface IProductsResultsProps {
 
 interface IProductsListingSectionProps extends IProductsResultsProps {
   buildPaginationHref: (nextCursorValue?: string) => string;
-  hasPreviousPage: boolean;
+  isFirstPage: boolean;
   isRoutePending: boolean;
   nextCursor: string | null;
+  onFirstPage: () => void;
   onNextPage: () => void;
   onPreviousPage: () => void;
   pendingSkeletonCount: number;
-  previousCursors: string[];
+  previousCursor?: string;
 }
 
 interface IDesktopOptimisticFilters {
@@ -155,12 +164,22 @@ function ProductsListingSection(props: IProductsListingSectionProps) {
         />
       )}
 
-      {props.hasPreviousPage || props.nextCursor ? (
+      {!props.isFirstPage || props.nextCursor ? (
         <Pagination className="mt-12 justify-center">
           <PaginationContent>
-            {props.hasPreviousPage ? (
+            {!props.isFirstPage ? (
               <PaginationItem>
-                <PaginationPrevious href={props.buildPaginationHref(props.previousCursors[props.previousCursors.length - 1] || undefined)} onClick={(event) => {
+                <PaginationFirst href={props.buildPaginationHref()} onClick={(event) => {
+                  event.preventDefault();
+                  props.onFirstPage();
+                }}
+                />
+              </PaginationItem>
+            ) : null}
+
+            {props.previousCursor !== undefined ? (
+              <PaginationItem>
+                <PaginationPrevious href={props.buildPaginationHref(props.previousCursor || undefined)} onClick={(event) => {
                   event.preventDefault();
                   props.onPreviousPage();
                 }}
@@ -194,7 +213,11 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const [desktopOptimisticFilters, setDesktopOptimisticFilters] = useState<IDesktopOptimisticFilters | null>(null);
   const [draftType, setDraftType] = useState<productType | undefined>(props.initialType);
   const [draftTags, setDraftTags] = useState<string[]>(props.initialTags);
-  const [previousCursors, setPreviousCursors] = useState<string[]>([]);
+  const cursorTrailSnapshot = useSyncExternalStore(
+    subscribeProductCursorTrail,
+    getProductCursorTrailSnapshot,
+    getProductCursorTrailServerSnapshot,
+  );
   const serializedSelectedTags = serializeTagSearchParam(props.initialTags) ?? '';
   const serializedDraftTags = serializeTagSearchParam(draftTags);
   const shouldUseDesktopOptimisticFilters = desktopOptimisticFilters !== null
@@ -211,7 +234,10 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const hasDraftChanges = draftType !== props.initialType || serializedDraftTags !== serializedSelectedTags;
   const products = props.initialPage?.items ?? [];
   const nextCursor = props.initialPage?.nextCursor ?? null;
-  const hasPreviousPage = previousCursors.length > 0;
+  const currentCursor = props.initialCursor || undefined;
+  const isFirstPage = currentCursor === undefined;
+  const paginationListKey = buildPaginationHref();
+  const previousCursor = getPreviousProductCursor(cursorTrailSnapshot, paginationListKey, currentCursor);
   const pendingSkeletonCount = products.length > 0 ? products.length : 12;
 
   useEffect(() => {
@@ -241,7 +267,6 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
     const params = new URLSearchParams(searchParams.toString());
     mutator(params);
     params.delete('cursor');
-    setPreviousCursors([]);
 
     const nextQueryString = params.toString();
     const nextUrl = nextQueryString
@@ -296,7 +321,6 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
       return;
     }
 
-    setPreviousCursors([]);
     startRouteTransition(() => {
       router.replace(getStorefrontSortHref({
         pathname,
@@ -376,7 +400,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
     });
   };
 
-  const buildPaginationHref = (nextCursorValue?: string) => {
+  function buildPaginationHref(nextCursorValue?: string) {
     const params = new URLSearchParams(searchParams.toString());
 
     if (nextCursorValue) {
@@ -389,6 +413,10 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
     return nextQueryString
       ? `${props.basePath ?? '/products'}?${nextQueryString}`
       : (props.basePath ?? '/products');
+  }
+
+  const handleFirstPage = () => {
+    handlePaginationNavigate();
   };
 
   const handleNextPage = () => {
@@ -396,17 +424,15 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
       return;
     }
 
-    setPreviousCursors((current) => [...current, props.initialCursor ?? '']);
+    rememberPreviousProductCursor(paginationListKey, nextCursor, currentCursor);
     handlePaginationNavigate(nextCursor);
   };
 
   const handlePreviousPage = () => {
-    const previousCursor = previousCursors[previousCursors.length - 1];
     if (previousCursor === undefined) {
       return;
     }
 
-    setPreviousCursors((current) => current.slice(0, -1));
     handlePaginationNavigate(previousCursor || undefined);
   };
 
@@ -486,16 +512,17 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
 
         <ProductsListingSection
           buildPaginationHref={buildPaginationHref}
-          hasPreviousPage={hasPreviousPage}
+          isFirstPage={isFirstPage}
           isInitialError={isInitialError}
           isRoutePending={isRoutePending}
           listId={listId}
           listName={pageTitle}
           nextCursor={nextCursor}
+          onFirstPage={handleFirstPage}
           onNextPage={handleNextPage}
           onPreviousPage={handlePreviousPage}
           pendingSkeletonCount={pendingSkeletonCount}
-          previousCursors={previousCursors}
+          previousCursor={previousCursor}
           products={products}
         />
       </div>
