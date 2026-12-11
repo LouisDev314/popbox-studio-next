@@ -2,7 +2,7 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, MoreHorizontalIcon } from "lucide-react"
+import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon, MoreHorizontalIcon } from "lucide-react"
 
 function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
   return (
@@ -63,18 +63,11 @@ function PaginationLink({
 
 function PaginationFirst({
   className,
-  text = "First",
   ...props
-}: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
+}: React.ComponentProps<typeof PaginationLink>) {
   return (
-    <PaginationLink
-      aria-label="Go to first page"
-      size="default"
-      className={cn("pl-1.5!", className)}
-      {...props}
-    >
-      <ChevronsLeftIcon data-icon="inline-start" />
-      <span className="hidden sm:block">{text}</span>
+    <PaginationLink aria-label="Go to first page" className={className} {...props}>
+      <ChevronsLeftIcon />
     </PaginationLink>
   )
 }
@@ -115,6 +108,17 @@ function PaginationNext({
   )
 }
 
+function PaginationLast({
+  className,
+  ...props
+}: React.ComponentProps<typeof PaginationLink>) {
+  return (
+    <PaginationLink aria-label="Go to last page" className={className} {...props}>
+      <ChevronsRightIcon />
+    </PaginationLink>
+  )
+}
+
 function PaginationEllipsis({
   className,
   ...props
@@ -142,6 +146,7 @@ export {
   PaginationEllipsis,
   PaginationFirst,
   PaginationItem,
+  PaginationLast,
   PaginationLink,
   PaginationNext,
   PaginationPrevious,

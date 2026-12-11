@@ -16,6 +16,7 @@ import {
   PaginationContent,
   PaginationFirst,
   PaginationItem,
+  PaginationLast,
   PaginationNext,
   PaginationPrevious,
 } from '@/components/ui/pagination';
@@ -58,11 +59,14 @@ interface IProductsResultsProps {
 }
 
 interface IProductsListingSectionProps extends IProductsResultsProps {
+  totalCount?: number;
   buildPaginationHref: (nextCursorValue?: string) => string;
   isFirstPage: boolean;
   isRoutePending: boolean;
+  lastPageCursor: string | null;
   nextCursor: string | null;
   onFirstPage: () => void;
+  onLastPage: () => void;
   onNextPage: () => void;
   onPreviousPage: () => void;
   pendingSkeletonCount: number;
@@ -109,6 +113,19 @@ function resolveProductsListId(props: Pick<IProductsPageClientProps, 'initialCol
   return 'catalog_all_products';
 }
 
+function readProductListPage(page: IProductListPage | null) {
+  return {
+    lastPageCursor: page?.lastPageCursor ?? null,
+    nextCursor: page?.nextCursor ?? null,
+    products: page?.items ?? [],
+    totalCount: page?.totalCount,
+  };
+}
+
+function formatProductCount(count: number) {
+  return `${count} product${count === 1 ? '' : 's'}`;
+}
+
 function ProductsResults(props: IProductsResultsProps) {
   if (props.isInitialError) {
     return (
@@ -143,7 +160,7 @@ function ProductsListingSection(props: IProductsListingSectionProps) {
         <p className="text-sm text-muted-foreground">
           {props.isInitialError
             ? 'Catalog unavailable'
-            : `${props.products.length} product${props.products.length === 1 ? '' : 's'}`}
+            : formatProductCount(props.totalCount ?? props.products.length)}
         </p>
       </div>
 
@@ -196,6 +213,16 @@ function ProductsListingSection(props: IProductsListingSectionProps) {
                 />
               </PaginationItem>
             ) : null}
+
+            {props.nextCursor && props.lastPageCursor ? (
+              <PaginationItem>
+                <PaginationLast href={props.buildPaginationHref(props.lastPageCursor)} onClick={(event) => {
+                  event.preventDefault();
+                  props.onLastPage();
+                }}
+                />
+              </PaginationItem>
+            ) : null}
           </PaginationContent>
         </Pagination>
       ) : null}
@@ -232,8 +259,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const appliedFilterCount = props.initialTags.length;
   const hasDraftFilters = draftTags.length > 0;
   const hasDraftChanges = draftType !== props.initialType || serializedDraftTags !== serializedSelectedTags;
-  const products = props.initialPage?.items ?? [];
-  const nextCursor = props.initialPage?.nextCursor ?? null;
+  const { lastPageCursor, nextCursor, products, totalCount } = readProductListPage(props.initialPage);
   const currentCursor = props.initialCursor || undefined;
   const isFirstPage = currentCursor === undefined;
   const paginationListKey = buildPaginationHref();
@@ -419,6 +445,14 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
     handlePaginationNavigate();
   };
 
+  const handleLastPage = () => {
+    if (!lastPageCursor) {
+      return;
+    }
+
+    handlePaginationNavigate(lastPageCursor);
+  };
+
   const handleNextPage = () => {
     if (!nextCursor) {
       return;
@@ -515,15 +549,18 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
           isFirstPage={isFirstPage}
           isInitialError={isInitialError}
           isRoutePending={isRoutePending}
+          lastPageCursor={lastPageCursor}
           listId={listId}
           listName={pageTitle}
           nextCursor={nextCursor}
           onFirstPage={handleFirstPage}
+          onLastPage={handleLastPage}
           onNextPage={handleNextPage}
           onPreviousPage={handlePreviousPage}
           pendingSkeletonCount={pendingSkeletonCount}
           previousCursor={previousCursor}
           products={products}
+          totalCount={totalCount}
         />
       </div>
 

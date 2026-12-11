@@ -121,6 +121,9 @@ export interface IProduct extends IProductCard {
 export interface IProductListPage {
   items: IProductCard[];
   nextCursor: string | null;
+  // Catalog listings only; absent on search results.
+  totalCount?: number;
+  lastPageCursor?: string | null;
 }
 
 export interface IProductRecommendationsResponse {
