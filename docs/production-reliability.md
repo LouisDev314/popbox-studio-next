@@ -601,12 +601,16 @@ because warm objects can run the preceding version for up to five minutes.
 
 Workers Free quotas are shared across renderer, queue and tag classes. These
 include 100,000 Durable Object requests and 13,000 GB-seconds per UTC day.
-Duration is billed at 128 MB of allocated memory per active object. Compare
-the account's change in usage with a quiet baseline after representative
+Duration is billed at 128 MB of allocated memory while an object runs or stays
+idle and cannot hibernate. An idle object that is eligible to hibernate stops
+accruing duration before its actual transition. Pending I/O can hold the
+renderer after the client disconnects under the current compatibility date.
+Compare the account's change in usage with a quiet baseline after representative
 journeys, including time spent active after responses. Measure with production
 Sentry configuration present. Confirm headroom against expected live traffic
 and both Worker and Durable Object budgets before cutover. [Durable Object pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) ·
-[Durable Object telemetry](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/).
+[Durable Object telemetry](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/) ·
+[Pending I/O compatibility flag](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#durable-object-io-tasks-prevent-eviction).
 
 The Free dashboard showed 13.1 GB-seconds across the account after the
 single-renderer probe. A later dashboard sample showed 228 GB-seconds and 119
@@ -838,24 +842,76 @@ interrupt in-flight renderer or cache queue requests. After each deployment,
 check that the homepage and the account forms load their referenced JS and CSS
 assets from the canonical hostname. [Durable Objects code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/).
 
-Use this command for an application rollback to a retained and verified Worker
-version with the same Durable Object class layout.
+An interrupted checkout creation can leave the origin's result unknown to the
+browser. Retry the same checkout details with the original idempotency key so
+the backend can recover the existing reservation and Session. During cache
+recovery, check the last successful page and then verify that a later refresh
+publishes new data. An unfinished in-memory refresh can disappear on reset.
+The pinned queue restores persisted failures for the same build and discards
+entries from a different build.
+
+An isolated December 7 workerd run on storefront `921b949` confirmed that a
+checkout retry returned the same fixture Session after an abrupt restart. A
+persisted failed refresh resumed through its alarm. An unfinished refresh left
+the last successful page available through restart, and resubmission rebuilt
+the page. The fixture held the synthetic origin open to interrupt real gateway
+forwarding and verified one recorded checkout receipt. Cloudflare applies its
+own shutdown rules to in-flight HTTP and RPC during a hosted code update.
+[Cloudflare shutdown behavior](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/#shutdown-behavior).
+
+Use Wrangler to identify the live deployment and a retained candidate before
+changing traffic. Match each version to its Git SHA in Workers Builds. Set
+`ACTIVE_WORKER_VERSION` and `ROLLBACK_WORKER_VERSION` to the matching IDs from
+the deployment history before inspecting each version.
 
 ```sh
-pnpm exec wrangler rollback <verified-version-id> --name popboxstudio-web --durable-objects-code-update-mode immediate
+pnpm exec wrangler deployments status --name popboxstudio-web --json
+pnpm exec wrangler deployments list --name popboxstudio-web --json
+pnpm exec wrangler versions view "$ACTIVE_WORKER_VERSION" --name popboxstudio-web --json
+pnpm exec wrangler versions view "$ROLLBACK_WORKER_VERSION" --name popboxstudio-web --json
 ```
 
-The December 2 rollback candidate was
-`14d4ce71-2e29-4555-b48b-869b74c9c7aa`. Reconfirm the retained version's identity,
-renderer and queue class layout, SQLite schema expectations, cache prefix and
-KV bindings before activation. The `renderer-v2` migration prevents version
-rollback to earlier class layouts. A version rollback changes code, assets and
-version-scoped configuration. Current SQLite and KV data, Supabase data and
-schema, Build variables, and external provider state need their own recovery
-if affected. Check the active version and browser after propagation. Verify
-private cache controls, current product pages and one known image, and watch
-renderer and queue errors. Cloudflare allows rollback to the 100 newest
-versions. [Workers rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
+Compare the renderer, queue and tag-cache classes, SQLite schema expectations,
+KV namespace and cache prefix, self-reference, assets and image bindings.
+Review the Git diff for changes to storage, environment, cache keys and
+storefront behavior. Select a version from the current `renderer-v2` class
+layout.
+
+The December 7 preflight compared version 25
+(`974022c2-5f71-4ef7-9d55-98ec4a723ffb`, Git `921b949`) with the previous
+production version 24 (`3a2b51ba-06cb-44fd-8b37-ad9621dab584`, Git `ed3dcd0`).
+Their persistent bindings and runtime settings matched. The source delta was
+the mobile overlay keyboard focus fix and its test. Rolling back to version 24
+would restore the older keyboard behavior. Use the deployment history to
+repeat the comparison when selecting a candidate.
+
+Once the candidate and its compatibility are confirmed, activate it with the
+same immediate update mode used by the production deploy.
+
+```sh
+pnpm exec wrangler rollback "$ROLLBACK_WORKER_VERSION" --name popboxstudio-web --durable-objects-code-update-mode immediate
+```
+
+A rollback puts the chosen version at 100% traffic. It changes code, assets and
+version-scoped configuration. SQLite and KV data, Supabase data and schema,
+Workers Builds variables and external provider state need their own recovery
+if affected. Cloudflare retains the 100 newest versions for rollback. Pages
+loaded before the change may still request assets from the replaced build.
+[Workers rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
+
+Afterward, confirm the chosen version is at 100% in Wrangler. Set
+`ROLLBACK_COMMIT_SHA` to that version's built Git SHA and run the existing
+smoke with Chromium installed.
+
+```sh
+WORKERS_CI_COMMIT_SHA="$ROLLBACK_COMMIT_SHA" pnpm smoke:cloudflare --browser --wait-for-deploy
+```
+
+Check private cache controls, a current product page and one known image.
+Watch renderer and queue errors after traffic moves. The smoke checks the
+expected release, referenced assets, sign-in hydration and Google button
+initialization. Complete an operator Google sign-in separately if recovery
+involved authentication.
 
 The Google client ID travels with each built version. If a Google configuration
 change regresses production, select a retained version whose Google button and
