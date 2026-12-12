@@ -99,7 +99,7 @@ interface ISortablePrizeRowProps {
   prize: IKujiPrize;
   isDeleting: boolean;
   isReordering: boolean;
-  onDelete: (prizeId: string) => void;
+  onDelete: (prize: IKujiPrize) => void;
   onEdit: (prize: IKujiPrize) => void;
 }
 
@@ -242,7 +242,7 @@ function SortablePrizeRow({
             variant="ghost"
             size="icon"
             disabled={isInteractionDisabled}
-            onClick={() => onDelete(prize.id)}
+            onClick={() => onDelete(prize)}
             className="h-8 w-8 rounded-md text-red-500 hover:bg-red-50 hover:text-red-600"
             title="Delete Prize"
             aria-label={`Delete prize ${prize.prizeCode}`}
@@ -350,6 +350,10 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
       setOptimisticPrizeIds(null);
       void queryClient.invalidateQueries({ queryKey: adminProductKeys.detail(product.id) });
       void queryClient.invalidateQueries({ queryKey: adminPrizeKeys.byProduct(product.id) });
+      showToast('success', 'Prize deleted.');
+    },
+    onError: (error: AxiosError<IBaseApiResponse>) => {
+      showToast('error', getFriendlyErrorMessage(error, 'Failed to delete prize.'));
     },
   });
 
@@ -530,9 +534,13 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
     });
   };
 
-  const handlePrizeDelete = (prizeId: string) => {
+  const handlePrizeDelete = (prize: IKujiPrize) => {
+    if (!window.confirm(`Delete prize ${prize.prizeCode} “${prize.name}”? This cannot be undone.`)) {
+      return;
+    }
+
     setOptimisticPrizeIds(null);
-    deletePrize({ productId: product.id, prizeId });
+    deletePrize({ productId: product.id, prizeId: prize.id });
   };
 
   const handlePrizeEdit = (prize: IKujiPrize) => {
