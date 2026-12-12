@@ -193,7 +193,7 @@ function SortablePrizeRow({
       ref={setNodeRef}
       style={style}
       className={cn(
-        'group transition-[background-color,box-shadow] hover:bg-muted/50',
+        'transition-[background-color,box-shadow] hover:bg-muted/50',
         isDragging && 'bg-card shadow-[0_10px_24px_rgba(25,28,30,0.12)]',
       )}
     >
@@ -224,7 +224,7 @@ function SortablePrizeRow({
         {prize.initialQuantity - prize.remainingQuantity}
       </td>
       <td className="px-3 py-2 text-right">
-        <div className="flex justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+        <div className="flex justify-end gap-1">
           <Button
             type="button"
             variant="ghost"
@@ -233,6 +233,7 @@ function SortablePrizeRow({
             onClick={() => onEdit(prize)}
             className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground"
             title="Edit Prize"
+            aria-label={`Edit prize ${prize.prizeCode}`}
           >
             <Pencil className="h-4 w-4" />
           </Button>
@@ -242,8 +243,9 @@ function SortablePrizeRow({
             size="icon"
             disabled={isInteractionDisabled}
             onClick={() => onDelete(prize.id)}
-            className="h-8 w-8 rounded-md text-red-500 hover:text-red-600"
+            className="h-8 w-8 rounded-md text-red-500 hover:bg-red-50 hover:text-red-600"
             title="Delete Prize"
+            aria-label={`Delete prize ${prize.prizeCode}`}
           >
             <Trash className="h-4 w-4" />
           </Button>
@@ -622,7 +624,9 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
                       <th className="px-3 py-2 font-medium text-right">Initial Qty</th>
                       <th className="px-3 py-2 font-medium text-right">Remaining</th>
                       <th className="px-3 py-2 font-medium text-right">Sold</th>
-                      <th className="px-3 py-2"></th>
+                      <th className="px-3 py-2">
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <SortableContext
