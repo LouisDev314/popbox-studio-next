@@ -678,7 +678,21 @@ intact payload through the real Next.js rewrite to a synthetic backend. The
 guest handoff now resolves the destination from the original order or ticket
 path if a rewrite preserves the browser URL. Regression checks cover both
 guest URLs and explicit handoff URLs. Local tests verified a same-origin 307,
-separate cookies and `private, no-store`. Hosted validation remains pending.
+separate cookies and `private, no-store`.
+
+The December 12 isolated rehearsal found that Axios can return a string for a
+single `Set-Cookie` header. The prior storefront handler dropped that cookie
+and the fresh browser could not open the emailed order. [PR #23](https://github.com/LouisDev314/popbox-studio-next/pull/23)
+normalizes that response and preserves separate headers. The exact build
+opened the emailed order and a ticket link in two fresh Chromium sessions.
+Both sessions received an HTTP-only cookie and landed on private pages with
+clean URLs. An unsigned order API request returned 401.
+
+After changing order access or the HTTP adapter, replay the emailed link with
+the exact OpenNext build, a disposable database, a signed test webhook and a
+local mail sink. Check that the exchange sends the cookie, the token is removed
+from the URL and an independent anonymous order request stays private. Use a
+dedicated authorized account for hosted authentication and delivery checks.
 
 The OpenNext cache queue uses a private Worker loopback to send trusted
 revalidation headers to Next.js. Public requests have these headers stripped.
@@ -882,8 +896,15 @@ The December 7 preflight compared version 25
 production version 24 (`3a2b51ba-06cb-44fd-8b37-ad9621dab584`, Git `ed3dcd0`).
 Their persistent bindings and runtime settings matched. The source delta was
 the mobile overlay keyboard focus fix and its test. Rolling back to version 24
-would restore the older keyboard behavior. Use the deployment history to
-repeat the comparison when selecting a candidate.
+would restore the older keyboard behavior.
+
+On December 12 Edmonton time, Worker 37 (Git `f8cdd56`) was verified at
+100% traffic. It shares the runtime settings and persistent bindings of
+retained Worker 36 (Git `f916f91`). Returning to Worker 36 restores the
+guest email link defect. Use the verified GitHub fix to retain that behavior
+during redeployment. Check the deployment history and Git diff before
+selecting any older version. Older pages can still request assets from the
+version they loaded.
 
 Once the candidate and its compatibility are confirmed, activate it with the
 same immediate update mode used by the production deploy.
