@@ -1,4 +1,4 @@
-import axios, { AxiosHeaders } from 'axios';
+import axios from 'axios';
 import { NextRequest, NextResponse } from 'next/server';
 import getPublicEnvConfig from '@/configs/public-env';
 import {
@@ -57,7 +57,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
       new URL(isSuccessfulAccess ? destinationPath : failurePath, request.url),
     );
 
-    for (const cookie of AxiosHeaders.from(upstreamResponse.headers).getSetCookie()) {
+    const setCookie = upstreamResponse.headers['set-cookie'];
+    // The fetch adapter can return a string when the upstream sets one cookie.
+    const cookies = typeof setCookie === 'string' ? [setCookie] : setCookie ?? [];
+    for (const cookie of cookies) {
       response.headers.append('Set-Cookie', cookie);
     }
 
