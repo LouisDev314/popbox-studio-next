@@ -906,6 +906,13 @@ link access. Check the deployment history and Git diff before
 selecting any older version. Older pages can still request assets from the
 version they loaded.
 
+On December 13, Worker 39 (`af2588a3-daf7-45ba-b811-2008b995aa92`, Git
+`d06cbde`) served 100% of traffic. Its persistent bindings and script runtime
+settings matched retained Worker 38 (`e55f921c-b850-4d0d-8886-cfc409b99a29`,
+Git `df8a992`). The single changed source file adds a staff order item's link
+to its product page. Worker 38 keeps the responsive admin layout and the guest
+email link fix. Recheck live versions and bindings before choosing this pair.
+
 Once the candidate and its compatibility are confirmed, activate it with the
 same immediate update mode used by the production deploy.
 
