@@ -331,7 +331,11 @@ function OrderItemsSection({ order }: { order: IAdminOrderDetail }) {
       </div>
       <div className="divide-y divide-border/30">
         {order.items.map((item) => (
-          <div key={item.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:p-6">
+          <Link
+            key={item.id}
+            href={`/admin/products/${item.productId}`}
+            className="group flex flex-col gap-4 p-4 transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none sm:flex-row sm:p-6"
+          >
             <OrderItemImage
               imageUrl={item.imageUrl}
               altText={item.imageAltText}
@@ -339,7 +343,7 @@ function OrderItemsSection({ order }: { order: IAdminOrderDetail }) {
             />
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <p className="min-w-0 break-words font-medium text-foreground">{item.productName}</p>
+                <p className="min-w-0 break-words font-medium text-foreground group-hover:text-primary group-hover:underline">{item.productName}</p>
                 {item.variantName ? (
                   <p className="min-w-0 break-all text-sm text-muted-foreground">
                     {item.variantName}{item.variantSku ? ` · ${item.variantSku}` : ''}
@@ -353,7 +357,7 @@ function OrderItemsSection({ order }: { order: IAdminOrderDetail }) {
                 <p className="font-medium text-muted-foreground">Qty: {item.quantity}</p>
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
       <div className="space-y-2 border-t border-border/30 bg-muted/30 p-4 text-sm text-muted-foreground sm:p-6">
