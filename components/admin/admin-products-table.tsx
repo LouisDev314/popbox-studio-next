@@ -278,7 +278,7 @@ function ProductTagsCell({ tags }: { tags: ITag[] }) {
   const remainingCount = sortedTags.length - visibleTags.length;
 
   return (
-    <div className="flex max-w-[220px] flex-wrap items-center gap-1.5">
+    <div className="flex max-w-[180px] flex-wrap items-center gap-1.5">
       {visibleTags.map((tag) => (
         <span
           key={tag.id}
@@ -305,7 +305,7 @@ function ProductCollectionsCell({ collections }: { collections: IProductCollecti
   const remainingCount = collections.length - visibleCollections.length;
 
   return (
-    <div className="flex max-w-[220px] flex-wrap items-center gap-1.5">
+    <div className="flex max-w-[180px] flex-wrap items-center gap-1.5">
       {visibleCollections.map((collection) => (
         <span
           key={collection.id}
@@ -468,7 +468,7 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
 
   return (
     <>
-      <div className="space-y-3 md:hidden" data-testid="admin-products-mobile-list">
+      <div className="space-y-3 xl:hidden" data-testid="admin-products-mobile-list">
         {props.products.map((product) => {
           const collectionState = getCollectionState(product);
           const tagsState = getTagsState(product);
@@ -516,18 +516,18 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
         })}
       </div>
 
-      <div className="hidden overflow-x-auto rounded-[20px] border border-[#ece4d8] bg-white shadow-[0_18px_44px_-40px_rgba(17,24,39,0.45)] md:block">
-        <table className="w-full min-w-[1040px] text-left text-sm">
+      <div className="hidden overflow-x-auto rounded-[20px] border border-[#ece4d8] bg-white shadow-[0_18px_44px_-40px_rgba(17,24,39,0.45)] xl:block">
+        <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-[#f1e8dc] text-[10px] font-semibold uppercase tracking-[0.22em] text-[#8f8577]">
               <th className="px-5 py-3">Product</th>
-              <th className="px-3.5 py-3">Type</th>
+              <th className="hidden px-3.5 py-3 2xl:table-cell">Type</th>
               <th className="px-3.5 py-3">Status</th>
               <th className="px-3.5 py-3">Price</th>
               <th className="px-3.5 py-3">Collections</th>
               <th className="px-3.5 py-3">Tags</th>
               <th className="px-3.5 py-3">Inventory</th>
-              <th className="px-3.5 py-3">Updated</th>
+              <th className="hidden px-3.5 py-3 2xl:table-cell">Updated</th>
               <th className="px-5 py-3 text-right">
                 <span className="sr-only">Actions</span>
               </th>
@@ -547,7 +547,7 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
                   onClick={() => props.onRowClick(product.id)}
                 >
                   <td className="px-5 py-3">
-                    <div className="flex min-w-[240px] items-center gap-3">
+                    <div className="flex min-w-[200px] items-center gap-3">
                       <ProductThumbnail imageState={imageState} productName={product.name} />
                       <div className="min-w-0 space-y-0.5">
                         <p className="line-clamp-1 text-[14px] font-medium text-[#111827]">{product.name}</p>
@@ -556,7 +556,7 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
                     </div>
                   </td>
 
-                  <td className="px-3.5 py-3 text-[#6b7280]">
+                  <td className="hidden px-3.5 py-3 text-[#6b7280] 2xl:table-cell">
                     <span className="inline-flex items-center gap-1 text-sm">
                       {product.productType === 'kuji' ? 'Kuji' : 'Standard'}
                     </span>
@@ -566,7 +566,7 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
                     <AdminProductStatusBadge status={product.status} />
                   </td>
 
-                  <td className="px-3.5 py-3 tabular-nums text-sm text-[#111827]">
+                  <td className="whitespace-nowrap px-3.5 py-3 tabular-nums text-sm text-[#111827]">
                     {formatPrice(product.priceCents, product.currency)}
                   </td>
 
@@ -596,7 +596,7 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
                     )}
                   </td>
 
-                  <td className="px-3.5 py-3 text-sm text-[#6b7280]">
+                  <td className="hidden px-3.5 py-3 text-sm text-[#6b7280] 2xl:table-cell">
                     {formatRelativeDate(product.updatedAt)}
                   </td>
 

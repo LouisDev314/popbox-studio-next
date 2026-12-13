@@ -183,7 +183,7 @@ function AdminLegalDocumentEditor({ type }: { type: LegalDocumentType }) {
             Version History
           </h2>
           <div className="overflow-x-auto rounded-xl border border-border/40 bg-card shadow-sm">
-            <table className="w-full min-w-[28rem] text-left text-sm">
+            <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border/20 bg-muted/30 text-muted-foreground">
                   <th className="px-4 py-3 font-medium">Version</th>

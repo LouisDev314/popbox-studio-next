@@ -495,7 +495,7 @@ function CollectionProductsSection({
         </div>
       ) : (
         <>
-          <div className="space-y-3 p-4 sm:hidden">
+          <div className="space-y-3 p-4 xl:hidden">
             {assignedProducts.map((product) => (
               <article key={product.id} className="rounded-xl border border-border/40 bg-background p-4">
                 <div className="flex gap-3">
@@ -537,7 +537,7 @@ function CollectionProductsSection({
             ))}
           </div>
 
-          <div className="hidden overflow-x-auto sm:block">
+          <div className="hidden overflow-x-auto xl:block">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border/30 bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">

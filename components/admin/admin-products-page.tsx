@@ -220,7 +220,7 @@ export default function AdminProductsPage() {
           isPageBusy && 'pointer-events-none select-none opacity-80',
         )}
       >
-        <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h1 className="text-3xl font-semibold tracking-tight text-[#111827]">Products</h1>
             <p
@@ -231,7 +231,7 @@ export default function AdminProductsPage() {
               {productCountLabel}
             </p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {featuredCollection ? (
               <Button asChild variant="outline" className="h-10 rounded-xl px-4 text-sm font-semibold">
                 <Link href={`/admin/collections/${featuredCollection.id}`}>

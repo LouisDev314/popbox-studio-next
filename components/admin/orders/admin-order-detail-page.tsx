@@ -188,7 +188,7 @@ function OrderActionButtons({
       : null;
 
   return (
-    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+    <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:w-auto lg:justify-end">
       {order.status === 'pending_payment' && (
         <Button
           type="button"
@@ -326,26 +326,26 @@ function OrderItemImage({
 function OrderItemsSection({ order }: { order: IAdminOrderDetail }) {
   return (
     <div className="overflow-hidden rounded-xl border border-border/30 bg-card shadow-sm">
-      <div className="border-b border-border/30 bg-muted/30 px-6 py-4">
+      <div className="border-b border-border/30 bg-muted/30 px-4 py-4 sm:px-6">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-foreground">Order Items ({order.items.length})</h2>
       </div>
       <div className="divide-y divide-border/30">
         {order.items.map((item) => (
-          <div key={item.id} className="flex flex-col gap-4 p-6 sm:flex-row">
+          <div key={item.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:p-6">
             <OrderItemImage
               imageUrl={item.imageUrl}
               altText={item.imageAltText}
               productName={item.productName}
             />
-            <div className="flex flex-1 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <p className="font-medium text-foreground">{item.productName}</p>
+                <p className="min-w-0 break-words font-medium text-foreground">{item.productName}</p>
                 {item.variantName ? (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="min-w-0 break-all text-sm text-muted-foreground">
                     {item.variantName}{item.variantSku ? ` · ${item.variantSku}` : ''}
                   </p>
                 ) : null}
-                <p className="font-medium text-foreground">{formatPrice(item.lineTotalCents, order.currency)}</p>
+                <p className="shrink-0 font-medium text-foreground">{formatPrice(item.lineTotalCents, order.currency)}</p>
               </div>
               <p className="mt-1 text-sm capitalize text-muted-foreground">{item.productType} Product</p>
               <div className="mt-auto flex flex-col gap-2 text-sm sm:flex-row sm:justify-between">
@@ -356,7 +356,7 @@ function OrderItemsSection({ order }: { order: IAdminOrderDetail }) {
           </div>
         ))}
       </div>
-      <div className="space-y-2 border-t border-border/30 bg-muted/30 p-6 text-sm text-muted-foreground">
+      <div className="space-y-2 border-t border-border/30 bg-muted/30 p-4 text-sm text-muted-foreground sm:p-6">
         {!order.event && <>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <p>Subtotal</p>
@@ -387,17 +387,17 @@ function OrderTicketsSection({ order }: { order: IAdminOrderDetail }) {
 
   return (
     <div className="overflow-hidden rounded-xl border border-border/30 bg-card shadow-sm">
-      <div className="border-b border-border/30 bg-muted/30 px-6 py-4">
+      <div className="border-b border-border/30 bg-muted/30 px-4 py-4 sm:px-6">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-foreground">Kuji Tickets ({order.tickets.length})</h2>
       </div>
       <div className="divide-y divide-border/30">
         {order.tickets.map((ticket) => (
-          <div key={ticket.id} className="flex flex-col gap-3 p-4 px-6 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <div key={ticket.id} className="flex flex-col gap-3 p-4 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="font-mono font-medium text-muted-foreground">#{ticket.ticketNumber}</span>
+              <span className="shrink-0 font-mono font-medium text-muted-foreground">#{ticket.ticketNumber}</span>
               <span className="min-w-0 truncate text-foreground">{ticket.kujiProduct.name}</span>
             </div>
-            <div className="text-left sm:text-right">
+            <div className="min-w-0 break-words text-left sm:text-right">
               {ticket.prize ? (
                 <span className="font-semibold text-primary">
                   {ticket.prize.prizeCode} · {getAdminPrizeTierLabel(ticket.prize.prizeTier)}: {ticket.prize.name}
@@ -430,10 +430,10 @@ function OrderAttentionSection({ order }: { order: IAdminOrderDetail }) {
           <h2 className="text-sm font-semibold uppercase tracking-wider text-[#9a4f16]">Needs attention</h2>
           <p className="mt-2 font-medium text-[#7a3b12]">{order.attention.message}</p>
           <p className="mt-2 text-[#8a4b1f]">{order.attention.actionHint}</p>
-          <dl className="mt-4 grid gap-3 border-t border-[#f6cdb8] pt-4 sm:grid-cols-2">
-            <div>
+          <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-[#f6cdb8] pt-4 sm:grid-cols-2">
+            <div className="min-w-0">
               <dt className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a6a43]">Reason code</dt>
-              <dd className="mt-1 break-words font-mono text-xs text-[#7a3b12]">{order.attention.reasonCode}</dd>
+              <dd className="mt-1 break-all font-mono text-xs text-[#7a3b12]">{order.attention.reasonCode}</dd>
             </div>
             {order.attention.createdAt ? (
               <div>
@@ -467,26 +467,26 @@ function OrderSidebar({
 
   return (
     <div className="min-w-0 space-y-6">
-      <div className="rounded-xl border border-border/30 bg-card p-6 shadow-sm">
+      <div className="rounded-xl border border-border/30 bg-card p-4 shadow-sm sm:p-6">
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Customer</h2>
-        <p className="font-medium text-foreground">{order.shippingAddress?.fullName}</p>
+        <p className="break-words font-medium text-foreground">{order.shippingAddress?.fullName}</p>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          <a href={`mailto:${order.customer?.email}`} className="text-primary hover:underline">{order.customer?.email}</a>
+          <a href={`mailto:${order.customer?.email}`} className="break-all text-primary hover:underline">{order.customer?.email}</a>
         </p>
         {order.customer?.phone && <p className="mt-0.5 text-sm text-muted-foreground">{order.customer?.phone}</p>}
       </div>
 
       {order.customerNote ? (
-        <div className="rounded-xl border border-border/30 bg-card p-6 shadow-sm">
+        <div className="rounded-xl border border-border/30 bg-card p-4 shadow-sm sm:p-6">
           <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Customer note</h2>
-          <p className="whitespace-pre-wrap break-words text-sm leading-6 text-foreground">{order.customerNote}</p>
+          <p className="whitespace-pre-wrap text-sm leading-6 text-foreground wrap-anywhere">{order.customerNote}</p>
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-border/30 bg-card p-6 shadow-sm">
+      <div className="rounded-xl border border-border/30 bg-card p-4 shadow-sm sm:p-6">
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Shipping Address</h2>
         {order.shippingAddress ? (
-          <div className="space-y-0.5 text-sm text-foreground">
+          <div className="space-y-0.5 break-words text-sm text-foreground">
             <p>{order.shippingAddress.name}</p>
             <p>{order.shippingAddress.line1}</p>
             {order.shippingAddress.line2 && <p>{order.shippingAddress.line2}</p>}
@@ -498,7 +498,7 @@ function OrderSidebar({
         )}
       </div>
 
-      <div className="rounded-xl border border-border/30 bg-card p-6 shadow-sm">
+      <div className="rounded-xl border border-border/30 bg-card p-4 shadow-sm sm:p-6">
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Shipment Details</h2>
         {order.shipment?.carrierName && order.shipment?.trackingNumber ? (
           <div className="space-y-2 text-sm">
@@ -509,9 +509,9 @@ function OrderSidebar({
             <div>
               <span className="block text-xs text-muted-foreground">Tracking Number</span>
               {normalizedTrackingUrl ? (
-                <a href={normalizedTrackingUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">{order.shipment.trackingNumber}</a>
+                <a href={normalizedTrackingUrl} target="_blank" rel="noopener noreferrer" className="break-all font-medium text-primary hover:underline">{order.shipment.trackingNumber}</a>
               ) : (
-                <span className="font-medium text-foreground">{order.shipment.trackingNumber}</span>
+                <span className="break-all font-medium text-foreground">{order.shipment.trackingNumber}</span>
               )}
             </div>
           </div>
@@ -793,21 +793,21 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Link href="/admin/orders" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border/50 bg-card text-muted-foreground transition-colors hover:bg-muted">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <Link href="/admin/orders" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/50 bg-card text-muted-foreground transition-colors hover:bg-muted">
             <ArrowLeft className="h-4 w-4" />
           </Link>
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-semibold tracking-tight text-foreground">Order #{order.publicId}</h1>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="break-all text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Order #{order.publicId}</h1>
               <StatusBadge status={order.status} event={order.event} />
             </div>
             <p className="mt-1 text-sm text-muted-foreground">{order.placedAt ? new Date(order.placedAt).toLocaleString() : '—'}</p>
           </div>
         </div>
 
-        <div className="flex max-w-full flex-col items-stretch gap-3 sm:items-end">
+        <div className="flex min-w-0 max-w-full flex-col items-stretch gap-3 lg:items-end">
           <OrderActionButtons
             order={order}
             addressReviewRequired={addressReviewRequired}
@@ -833,13 +833,13 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
         </div>
       ) : null}
 
-      <div className="grid gap-8 lg:grid-cols-3">
-        <div className="space-y-8 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        <div className="min-w-0 space-y-8 lg:col-span-2">
           <OrderItemsSection order={order} />
           <OrderTicketsSection order={order} />
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <OrderSidebar order={order} />
           {addressReview?.validationStatus === 'unverified' ? (
             <section className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm">

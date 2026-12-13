@@ -206,24 +206,27 @@ function SortablePrizeRow({
         />
       </td>
       <td className="px-3 py-2">
-        <div className="min-w-48">
-          <p className="font-semibold text-primary">
+        <div className="min-w-0">
+          <p className="break-all font-semibold text-primary">
             {prize.prizeCode} <span className="text-muted-foreground">·</span> {getAdminPrizeTierLabel(prize.prizeTier)}
           </p>
-          <p className="mt-0.5 truncate font-medium text-foreground">{prize.name}</p>
+          <p className="mt-0.5 line-clamp-2 break-words font-medium text-foreground">{prize.name}</p>
+          <p className="mt-1 text-xs text-muted-foreground xl:hidden">
+            {formatQuantity(prize.remainingQuantity)} of {prize.initialQuantity} left · {prize.initialQuantity - prize.remainingQuantity} sold · Sort {prize.sortOrder}
+          </p>
         </div>
       </td>
-      <td className="px-3 py-2 text-right text-muted-foreground">{prize.sortOrder}</td>
-      <td className="px-3 py-2 text-right text-muted-foreground">{prize.initialQuantity}</td>
-      <td className="px-3 py-2 text-right">
+      <td className="hidden px-3 py-2 text-right text-muted-foreground xl:table-cell">{prize.sortOrder}</td>
+      <td className="hidden px-3 py-2 text-right text-muted-foreground xl:table-cell">{prize.initialQuantity}</td>
+      <td className="hidden px-3 py-2 text-right xl:table-cell">
         <span className={`inline-flex items-center justify-center rounded-sm px-1.5 py-0.5 font-medium ${prize.remainingQuantity === 0 ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary'}`}>
           {formatQuantity(prize.remainingQuantity)}
         </span>
       </td>
-      <td className="px-3 py-2 text-right text-muted-foreground">
+      <td className="hidden px-3 py-2 text-right text-muted-foreground xl:table-cell">
         {prize.initialQuantity - prize.remainingQuantity}
       </td>
-      <td className="px-3 py-2 text-right">
+      <td className="w-px px-3 py-2 text-right">
         <div className="flex justify-end gap-1">
           <Button
             type="button"
@@ -615,24 +618,24 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
               <p className="text-sm text-muted-foreground">No prizes added to this pull list yet.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border/50">
+            <div className="overflow-hidden rounded-lg border border-border/50">
               <DndContext
                 sensors={sensors}
                 collisionDetection={closestCenter}
                 onDragEnd={handlePrizeDragEnd}
               >
-                <table className="w-full text-left text-sm">
+                <table className="w-full table-fixed text-left text-sm xl:table-auto">
                   <thead>
                     <tr className="bg-muted/40 text-muted-foreground">
                       <th className="w-11 px-2 py-2">
                         <span className="sr-only">Reorder</span>
                       </th>
                       <th className="px-3 py-2 font-medium">Prize</th>
-                      <th className="px-3 py-2 font-medium text-right">Sort</th>
-                      <th className="px-3 py-2 font-medium text-right">Initial Qty</th>
-                      <th className="px-3 py-2 font-medium text-right">Remaining</th>
-                      <th className="px-3 py-2 font-medium text-right">Sold</th>
-                      <th className="px-3 py-2">
+                      <th className="hidden px-3 py-2 text-right font-medium xl:table-cell">Sort</th>
+                      <th className="hidden px-3 py-2 text-right font-medium xl:table-cell">Initial Qty</th>
+                      <th className="hidden px-3 py-2 text-right font-medium xl:table-cell">Remaining</th>
+                      <th className="hidden px-3 py-2 text-right font-medium xl:table-cell">Sold</th>
+                      <th className="w-24 px-3 py-2">
                         <span className="sr-only">Actions</span>
                       </th>
                     </tr>

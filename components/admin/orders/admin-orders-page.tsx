@@ -306,37 +306,35 @@ export default function AdminOrdersPageClient() {
       <h1 className="text-3xl font-semibold tracking-tight text-[#111827]">Orders</h1>
 
       <section className="rounded-3xl border border-[#e4dccf] bg-[#fbfaf7] p-4 shadow-[0_20px_50px_-44px_rgba(17,24,39,0.4)] lg:p-5">
-        <div className="-mx-1 overflow-x-auto pb-1">
-          <div className="flex min-w-max gap-2 px-1">
-            {ADMIN_ORDER_STATUS_OPTIONS.map((option) => {
-              const isActive = !pendingAddressReview && activeStatus === option.value;
+        <div className="flex flex-wrap gap-2">
+          {ADMIN_ORDER_STATUS_OPTIONS.map((option) => {
+            const isActive = !pendingAddressReview && activeStatus === option.value;
 
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={[
-                    'inline-flex items-center rounded-full border px-4 py-2 text-sm font-semibold transition-all',
-                    isActive
-                      ? 'border-primary bg-primary text-primary-foreground shadow-[0_18px_38px_-28px_hsl(var(--primary)/0.72)]'
-                      : 'border-[#dfd5c5] bg-white text-[#475467] hover:border-primary/45 hover:bg-accent/70 hover:text-[#111827]',
-                  ].join(' ')}
-                  onClick={() => handleStatusChange(option.value)}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-            <button type="button" aria-pressed={pendingAddressReview}
-              className="rounded-full border border-border px-4 py-2 text-sm font-semibold aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-              onClick={() => replaceSearchParams((params) => {
-                params.delete('status');
-                if (pendingAddressReview) params.delete('shippingAddressReview');
-                else params.set('shippingAddressReview', 'pending');
-              })}>
-              Address review
-            </button>
-          </div>
+            return (
+              <button
+                key={option.value}
+                type="button"
+                className={[
+                  'inline-flex items-center rounded-full border px-4 py-2 text-sm font-semibold transition-all',
+                  isActive
+                    ? 'border-primary bg-primary text-primary-foreground shadow-[0_18px_38px_-28px_hsl(var(--primary)/0.72)]'
+                    : 'border-[#dfd5c5] bg-white text-[#475467] hover:border-primary/45 hover:bg-accent/70 hover:text-[#111827]',
+                ].join(' ')}
+                onClick={() => handleStatusChange(option.value)}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+          <button type="button" aria-pressed={pendingAddressReview}
+            className="rounded-full border border-border px-4 py-2 text-sm font-semibold aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            onClick={() => replaceSearchParams((params) => {
+              params.delete('status');
+              if (pendingAddressReview) params.delete('shippingAddressReview');
+              else params.set('shippingAddressReview', 'pending');
+            })}>
+            Address review
+          </button>
         </div>
 
         <div className="mt-5 rounded-3xl border border-[#e4dccf] bg-white p-4 shadow-[0_18px_44px_-40px_rgba(17,24,39,0.45)] sm:p-5">
@@ -403,7 +401,7 @@ export default function AdminOrdersPageClient() {
               />
             ) : (
               <>
-                <div className="space-y-3 md:hidden" data-testid="admin-orders-mobile-list">
+                <div className="space-y-3 xl:hidden" data-testid="admin-orders-mobile-list">
                   {orders.map((order) => (
                     <OrderMobileCard
                       key={order.id}
@@ -413,8 +411,8 @@ export default function AdminOrdersPageClient() {
                   ))}
                 </div>
 
-                <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full min-w-[760px] text-left text-sm">
+                <div className="hidden xl:block">
+                  <table className="w-full text-left text-sm">
                     <thead>
                       <tr className="border-b border-[#ece4d8] text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8f8577]">
                         <th className="px-4 py-4">Order ID</th>
@@ -446,7 +444,7 @@ export default function AdminOrdersPageClient() {
 
                             <td className="px-4 py-4">
                               <div className="font-semibold text-[#111827]">{customerName || 'Guest'}</div>
-                              <div className="mt-1 text-xs text-[#6b7280]">{order.event ? 'Event' : order.customer?.email}</div>
+                              <div className="mt-1 break-all text-xs text-[#6b7280]">{order.event ? 'Event' : order.customer?.email}</div>
                             </td>
 
                             <td className="px-4 py-4">
