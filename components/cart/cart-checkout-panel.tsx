@@ -1310,6 +1310,18 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
             disabled={!canCheckout}
             isPending={isCheckingOut}
           />
+
+          <p className="px-2 text-center text-xs leading-5 text-muted-foreground/80" data-testid="cart-checkout-terms-notice">
+            By placing your order, you agree to our{' '}
+            <Link href="/legal/terms" className="underline underline-offset-2 transition-colors hover:text-foreground">
+              Terms of Service
+            </Link>
+            {' '}and{' '}
+            <Link href="/legal/shipping-returns" className="underline underline-offset-2 transition-colors hover:text-foreground">
+              Shipping &amp; Returns Policy
+            </Link>
+            . All sales are final, and Kuji results are random and final.
+          </p>
         </div>
       </form>
 
