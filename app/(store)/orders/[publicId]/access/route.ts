@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { AxiosHeaders } from 'axios';
 import { NextRequest, NextResponse } from 'next/server';
 import getPublicEnvConfig from '@/configs/public-env';
 import {
@@ -11,16 +11,6 @@ import {
 type RouteContext = {
   params: Promise<{ publicId: string }>;
 };
-
-function appendSetCookieHeaders(response: NextResponse, setCookieHeaders: string[] | undefined) {
-  if (!Array.isArray(setCookieHeaders)) {
-    return;
-  }
-
-  for (const setCookieHeader of setCookieHeaders) {
-    response.headers.append('Set-Cookie', setCookieHeader);
-  }
-}
 
 export async function GET(request: NextRequest, context: RouteContext) {
   const { publicId } = await context.params;
@@ -61,14 +51,15 @@ export async function GET(request: NextRequest, context: RouteContext) {
       validateStatus: () => true,
     });
 
-    const setCookieHeaders = upstreamResponse.headers['set-cookie'];
     const isSuccessfulAccess = upstreamResponse.status >= 200 && upstreamResponse.status < 400;
 
     const response = NextResponse.redirect(
       new URL(isSuccessfulAccess ? destinationPath : failurePath, request.url),
     );
 
-    appendSetCookieHeaders(response, setCookieHeaders);
+    for (const cookie of AxiosHeaders.from(upstreamResponse.headers).getSetCookie()) {
+      response.headers.append('Set-Cookie', cookie);
+    }
 
     return response;
   } catch {
