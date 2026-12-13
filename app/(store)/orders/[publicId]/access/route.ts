@@ -12,16 +12,6 @@ type RouteContext = {
   params: Promise<{ publicId: string }>;
 };
 
-function appendSetCookieHeaders(response: NextResponse, setCookieHeaders: string[] | undefined) {
-  if (!Array.isArray(setCookieHeaders)) {
-    return;
-  }
-
-  for (const setCookieHeader of setCookieHeaders) {
-    response.headers.append('Set-Cookie', setCookieHeader);
-  }
-}
-
 export async function GET(request: NextRequest, context: RouteContext) {
   const { publicId } = await context.params;
   const token = request.nextUrl.searchParams.get('token');
@@ -61,14 +51,18 @@ export async function GET(request: NextRequest, context: RouteContext) {
       validateStatus: () => true,
     });
 
-    const setCookieHeaders = upstreamResponse.headers['set-cookie'];
     const isSuccessfulAccess = upstreamResponse.status >= 200 && upstreamResponse.status < 400;
 
     const response = NextResponse.redirect(
       new URL(isSuccessfulAccess ? destinationPath : failurePath, request.url),
     );
 
-    appendSetCookieHeaders(response, setCookieHeaders);
+    const setCookie = upstreamResponse.headers['set-cookie'];
+    // The fetch adapter can return a string when the upstream sets one cookie.
+    const cookies = typeof setCookie === 'string' ? [setCookie] : setCookie ?? [];
+    for (const cookie of cookies) {
+      response.headers.append('Set-Cookie', cookie);
+    }
 
     return response;
   } catch {

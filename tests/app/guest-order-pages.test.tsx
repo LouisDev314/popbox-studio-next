@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import axios from 'axios';
+import axios, { AxiosHeaders } from 'axios';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import GuestOrderPage from '@/app/(store)/orders/[publicId]/page';
@@ -45,6 +45,23 @@ describe('guest order pages', () => {
     vi.mocked(getPublicApiErrorStatus).mockReset();
     vi.mocked(getPublicGuestOrder).mockReset();
     vi.mocked(getPublicGuestTickets).mockReset();
+  });
+
+  it('forwards the single session cookie from the Axios fetch adapter', async () => {
+    const sessionCookie = 'guest_order_session=fixture; Expires=Wed, 09 Jun 2032 10:18:14 GMT; Path=/; HttpOnly';
+    vi.mocked(axios.get).mockResolvedValue({
+      status: 302,
+      headers: new AxiosHeaders({ 'set-cookie': sessionCookie }),
+    });
+
+    const response = await guestAccessGet(
+      new NextRequest('http://localhost:3001/orders/pbs-ORDER?token=fixture-token'),
+      { params: Promise.resolve({ publicId: 'pbs-ORDER' }) },
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('http://localhost:3001/orders/pbs-ORDER');
+    expect(response.headers.getSetCookie()).toEqual([sessionCookie]);
   });
 
   it('keeps separate guest cookies and redirects to the storefront after an upstream redirect', async () => {
