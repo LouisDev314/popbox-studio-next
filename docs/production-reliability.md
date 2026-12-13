@@ -901,8 +901,8 @@ would restore the older keyboard behavior.
 On December 12 Edmonton time, Worker 37 (Git `f8cdd56`) was verified at
 100% traffic. It shares the runtime settings and persistent bindings of
 retained Worker 36 (Git `f916f91`). Returning to Worker 36 restores the
-guest email link defect. Use the verified GitHub fix to retain that behavior
-during redeployment. Check the deployment history and Git diff before
+guest email link defect. Redeploy the verified GitHub fix to restore guest
+link access. Check the deployment history and Git diff before
 selecting any older version. Older pages can still request assets from the
 version they loaded.
 
