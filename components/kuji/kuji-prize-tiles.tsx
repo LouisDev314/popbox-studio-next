@@ -2,6 +2,7 @@
 
 import { type ReactNode, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription } from '@/components/ui/dialog';
+import { SoldOutOverlay } from '@/components/ui/sold-out-overlay';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 import {
   cn,
@@ -16,6 +17,7 @@ export interface IKujiPrizeTileItem {
   name: string;
   description: string | null;
   imageUrl: string | null;
+  isSoldOut?: boolean;
   kujiProductName?: string | null;
   stockClassName?: string;
   stockLabel?: string | null;
@@ -98,6 +100,7 @@ function KujiPrizeImage(props: {
 }
 
 function KujiPrizeTileCard(props: IKujiPrizeTileCardProps) {
+  const isSoldOut = props.item.isSoldOut ?? false;
   const content = (
     <>
       <div className="relative flex w-full items-center justify-center overflow-hidden bg-muted/25">
@@ -112,6 +115,8 @@ function KujiPrizeTileCard(props: IKujiPrizeTileCardProps) {
             props.interactive && 'group-hover:scale-[1.02]',
           )}
         />
+
+        {isSoldOut ? <SoldOutOverlay /> : null}
 
         {props.item.stockLabel ? (
           <div className="absolute right-3 top-3">

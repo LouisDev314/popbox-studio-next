@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { type MouseEvent } from 'react';
 import { Heart } from 'lucide-react';
+import { SoldOutOverlay } from '@/components/ui/sold-out-overlay';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 import { useWishlistStore } from '@/hooks/use-wishlist';
 import type { IProductCard } from '@/interfaces/product';
@@ -72,11 +73,7 @@ export function ProductTileDense(props: IProductTileDenseProps) {
             imageClassName="object-cover transition-transform duration-200 ease-out group-hover:scale-[1.03]"
           />
 
-          {isSoldOut ? (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/60">
-              <span className="text-white text-xs font-semibold tracking-wide">SOLD OUT</span>
-            </div>
-          ) : null}
+          {isSoldOut ? <SoldOutOverlay /> : null}
         </div>
 
         <div className="mt-2 px-0.5 flex flex-col gap-1">
