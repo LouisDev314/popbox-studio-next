@@ -45,6 +45,7 @@ import {
 } from '@/lib/kuji-prize-codes';
 import { cn } from '@/lib/utils';
 import { getFriendlyErrorMessage } from '@/utils/api-errors';
+import { getKujiTicketSummary } from '@/utils/product-stock';
 import { adminPrizeKeys, adminProductKeys } from '@/lib/admin-query-keys';
 
 import { EditKujiPrizeModal } from './edit-kuji-prize-modal';
@@ -302,6 +303,7 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
     () => orderSortableItemsByIds(serverPrizes, optimisticPrizeIds),
     [optimisticPrizeIds, serverPrizes],
   );
+  const ticketSummary = useMemo(() => getKujiTicketSummary(serverPrizes), [serverPrizes]);
   const normalizedNewPrize = normalizeKujiPrizeFormData(newPrize);
   const textareaClasses = 'flex min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -587,7 +589,19 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
 
       <div className="rounded-xl border border-border/30 bg-card p-6 shadow-sm">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border/20 pb-4">
-          <h2 className="text-sm font-semibold text-foreground uppercase tracking-wider">Kuji Prizes</h2>
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold text-foreground uppercase tracking-wider">Kuji Prizes</h2>
+            {!isPending && ticketSummary.totalTickets > 0 ? (
+              <p className="text-sm text-muted-foreground">
+                <span className="font-medium text-foreground tabular-nums">{ticketSummary.remainingTickets}</span>
+                {' / '}
+                <span className="tabular-nums">{ticketSummary.totalTickets}</span> draws remaining
+                <span className="ml-1.5 tabular-nums">
+                  · {ticketSummary.totalTickets - ticketSummary.remainingTickets} drawn
+                </span>
+              </p>
+            ) : null}
+          </div>
           <div className="flex items-center gap-2">
             {isReorderingPrizes ? (
               <span className="inline-flex items-center gap-1 rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary">
