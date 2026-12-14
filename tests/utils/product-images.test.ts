@@ -85,4 +85,39 @@ describe('product image helpers', () => {
       images: [coverImage],
     }))?.url).toBe('https://example.com/products/kuji-blue-lock-cover-webp');
   });
+  it('derives kuji product artwork when the cover key has a real file extension', () => {
+    const coverImage = {
+      id: 'cover-image',
+      storageKey: 'products/ichiban-kuji-blue-lock-cover.webp',
+      altText: null,
+      sortOrder: 0,
+      url: 'https://example.com/media/product-images/products/ichiban-kuji-blue-lock-cover.webp',
+    };
+
+    expect(getProductCoverImage(createProductCard({
+      productType: 'kuji',
+      images: [coverImage],
+    }))).toMatchObject({
+      storageKey: 'products/ichiban-kuji-blue-lock-product.webp',
+      url: 'https://example.com/media/product-images/products/ichiban-kuji-blue-lock-product.webp',
+    });
+  });
+
+  it('derives kuji product artwork from non-webp cover images', () => {
+    const coverImage = {
+      id: 'cover-image',
+      storageKey: 'products/kuji-re-zero-cover-jpg',
+      altText: null,
+      sortOrder: 1,
+      url: 'https://example.com/products/kuji-re-zero-cover-jpg',
+    };
+
+    expect(getProductCoverImage(createProductCard({
+      productType: 'kuji',
+      images: [coverImage],
+    }))).toMatchObject({
+      storageKey: 'products/kuji-re-zero-product-jpg',
+      url: 'https://example.com/products/kuji-re-zero-product-jpg',
+    });
+  });
 });

@@ -2,8 +2,13 @@ import type { IProductCard, IProductImage } from '@/interfaces/product';
 
 type ProductWithImages = Pick<IProductCard, 'images' | 'productType'>;
 
+// Kuji cards may only receive the cover image; the product artwork shares its name with
+// "product" in place of "cover" (e.g. "<name>-cover.webp" -> "<name>-product.webp").
+// Older keys end in "-webp" instead of a real ".webp" extension, so both forms are supported.
+const KUJI_COVER_ASSET_PATTERN = /cover([.-](?:webp|jpe?g|png|avif))(?=($|[?#]))/;
+
 function replaceKujiCoverAssetPath(value: string | null): string | null {
-  return value?.replace(/cover-webp(?=($|[?#]))/, 'product-webp') ?? null;
+  return value?.replace(KUJI_COVER_ASSET_PATTERN, 'product$1') ?? null;
 }
 
 function getKujiProductImageFromCoverImage(image: IProductImage): IProductImage | undefined {
