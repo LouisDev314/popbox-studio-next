@@ -195,7 +195,7 @@ export function getStorefrontSortHref({
   const nextSearchParams = new URLSearchParams(searchParams.toString());
 
   nextSearchParams.delete('collection');
-  nextSearchParams.delete('cursor');
+  nextSearchParams.delete('page');
 
   if (sort === 'featured') {
     nextSearchParams.delete('sort');

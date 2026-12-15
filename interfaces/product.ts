@@ -124,6 +124,8 @@ export interface IProductListPage {
   // Catalog listings only; absent on search results.
   totalCount?: number;
   lastPageCursor?: string | null;
+  // Catalog listings only; products per page, for page-number navigation.
+  pageSize?: number;
 }
 
 export interface IProductRecommendationsResponse {

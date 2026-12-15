@@ -25,6 +25,7 @@ import { normalizePublicShippingSettings } from '@/utils/shipping';
 export type PublicProductListFilters = {
   collection?: string;
   cursor?: string;
+  page?: number;
   sort?: productSort;
   tag?: string;
   type?: productType;
@@ -90,6 +91,7 @@ export async function getPublicProductsPage(
     params: {
       collection: filters.collection,
       cursor: filters.cursor,
+      page: filters.page,
       sort: filters.sort,
       tag: filters.tag,
       type: filters.type,

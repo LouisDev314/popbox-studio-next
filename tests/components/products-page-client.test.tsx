@@ -6,34 +6,46 @@ import { createProductCard } from '../fixtures';
 import { renderWithProviders } from '../test-utils';
 
 const navigationMock = vi.hoisted(() => ({
+  push: vi.fn(),
   replace: vi.fn(),
   search: '',
 }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/products',
-  useRouter: () => ({ replace: navigationMock.replace }),
+  useRouter: () => ({ push: navigationMock.push, replace: navigationMock.replace }),
   useSearchParams: () => new URLSearchParams(navigationMock.search),
 }));
 
-function renderListing(page: IProductListPage, initialCursor?: string) {
-  navigationMock.search = initialCursor ? `cursor=${initialCursor}` : '';
+function renderListing(page: IProductListPage, initialPageNumber?: number) {
+  navigationMock.search = initialPageNumber ? `page=${initialPageNumber}` : '';
 
   return renderWithProviders(
     <ProductsPageClient
       availableTags={[]}
-      initialCursor={initialCursor}
       initialPage={page}
+      initialPageNumber={initialPageNumber}
       initialSort="newest"
       initialTags={[]}
     />,
   );
 }
 
+function createListPage(overrides: Partial<IProductListPage> = {}): IProductListPage {
+  return {
+    items: [createProductCard()],
+    nextCursor: null,
+    totalCount: 200,
+    pageSize: 20,
+    lastPageCursor: null,
+    ...overrides,
+  };
+}
+
 describe('ProductsPageClient pagination', () => {
   beforeEach(() => {
+    navigationMock.push.mockReset();
     navigationMock.replace.mockReset();
-    window.sessionStorage.clear();
     window.matchMedia = vi.fn().mockReturnValue({
       matches: false,
       addEventListener: vi.fn(),
@@ -41,53 +53,47 @@ describe('ProductsPageClient pagination', () => {
     });
   });
 
-  it('shows the total count and icon-only next and last links on the first page', () => {
-    renderListing({
-      items: [createProductCard()],
-      nextCursor: 'page-2',
-      totalCount: 45,
-      lastPageCursor: 'page-3',
-    });
+  it('numbers the first block of pages and pins the last page', () => {
+    renderListing(createListPage());
 
-    expect(screen.getByText('45 products')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Go to first page' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Go to previous page' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to next page' })).toHaveAttribute('href', '/products?cursor=page-2');
-
-    const lastLink = screen.getByRole('link', { name: 'Go to last page' });
-    expect(lastLink).toHaveAttribute('href', '/products?cursor=page-3');
-    expect(lastLink).toHaveTextContent('');
-
-    fireEvent.click(lastLink);
-    expect(navigationMock.replace).toHaveBeenCalledWith('/products?cursor=page-3', { scroll: false });
+    expect(screen.getByText('200 products')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Page 5' })).toHaveAttribute('href', '/products?page=5');
+    expect(screen.queryByRole('link', { name: 'Page 6' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Page 10' })).toHaveAttribute('href', '/products?page=10');
+    expect(screen.getByLabelText('Go to previous page')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('link', { name: 'Go to next page' })).toHaveAttribute('href', '/products?page=2');
   });
 
-  it('shows an icon-only first link and hides last on the final page', () => {
-    renderListing(
-      {
-        items: [createProductCard()],
-        nextCursor: null,
-        totalCount: 45,
-        lastPageCursor: 'page-3',
-      },
-      'page-3',
-    );
+  it('shows the next block with the first page pinned past page five', () => {
+    renderListing(createListPage(), 7);
 
-    const firstLink = screen.getByRole('link', { name: 'Go to first page' });
-    expect(firstLink).toHaveAttribute('href', '/products');
-    expect(firstLink).toHaveTextContent('');
-    expect(screen.queryByRole('link', { name: 'Go to next page' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Go to last page' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Page 1' })).toHaveAttribute('href', '/products');
+    expect(screen.getByRole('link', { name: 'Page 7' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Page 6' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to page 5' })).toHaveTextContent('…');
+    expect(screen.queryByRole('link', { name: 'Page 2' })).not.toBeInTheDocument();
   });
 
-  it('hides the last link when the API does not report a last-page cursor', () => {
-    renderListing({
-      items: [createProductCard()],
-      nextCursor: 'page-2',
-    });
+  it('pushes the selected page onto history', () => {
+    renderListing(createListPage(), 2);
 
-    expect(screen.getByText('1 product')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to next page' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Go to last page' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Page 3' }));
+    expect(navigationMock.push).toHaveBeenCalledWith('/products?page=3');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Go to previous page' }));
+    expect(navigationMock.push).toHaveBeenLastCalledWith('/products');
+  });
+
+  it('disables next on the last page', () => {
+    renderListing(createListPage(), 10);
+
+    expect(screen.getByLabelText('Go to next page')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('hides pagination when everything fits on one page', () => {
+    renderListing(createListPage({ totalCount: 12 }));
+
+    expect(screen.queryByRole('navigation', { name: 'pagination' })).not.toBeInTheDocument();
   });
 });

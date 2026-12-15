@@ -12,6 +12,7 @@ import {
   getPublicTags,
 } from '@/lib/api/public-storefront';
 import {
+  parsePageParam,
   parseProductSortParam,
   parseProductTypeParam,
   parseTagSearchParam,
@@ -83,8 +84,7 @@ export async function generateMetadata(props: CollectionSlugPageProps): Promise<
 export default async function CollectionSlugPage(props: CollectionSlugPageProps) {
   const params = await props.params;
   const searchParams = await props.searchParams;
-  const cursorParam = searchParams.cursor;
-  const cursor = Array.isArray(cursorParam) ? cursorParam[0]?.trim() || undefined : cursorParam?.trim() || undefined;
+  const page = parsePageParam(searchParams.page);
   const type = parseProductTypeParam(searchParams.type);
   const sort = parseProductSortParam(searchParams.sort);
   const selectedTags = parseTagSearchParam(searchParams.tag);
@@ -131,7 +131,7 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
   const [productsResult, tagsResult] = await Promise.allSettled([
     getPublicProductsPage({
       collection: collection.slug,
-      cursor,
+      page,
       sort,
       type,
       tag: serializedTags,
@@ -175,8 +175,8 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
         basePath={`/collections/${collection.slug}`}
         headingTitle={collection.name}
         initialCollection={collection.slug}
-        initialCursor={cursor}
         initialPage={initialPage}
+        initialPageNumber={page}
         initialSort={storefrontSort}
         initialTags={selectedTags}
         initialType={type}

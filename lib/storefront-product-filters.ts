@@ -39,6 +39,13 @@ export function getFirstParamValue(value: SearchParamValue) {
   return value ?? undefined;
 }
 
+// Page 1 is the canonical listing, so only pages 2+ are kept.
+export function parsePageParam(value: SearchParamValue) {
+  const page = Number(getFirstParamValue(value)?.trim());
+
+  return Number.isInteger(page) && page > 1 && page <= 10_000 ? page : undefined;
+}
+
 export function parseProductTypeParam(value: SearchParamValue): productType | undefined {
   const normalizedValue = getFirstParamValue(value);
 

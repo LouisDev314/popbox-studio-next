@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore, useTransition } from 'react';
+import { type MouseEvent, useEffect, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { IProductListPage, ITag, productType } from '@/interfaces/product';
 import { getStorefrontSortHref } from '@/components/layout/store-navigation';
@@ -14,9 +14,8 @@ import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from '
 import {
   Pagination,
   PaginationContent,
-  PaginationFirst,
   PaginationItem,
-  PaginationLast,
+  PaginationLink,
   PaginationNext,
   PaginationPrevious,
 } from '@/components/ui/pagination';
@@ -31,21 +30,15 @@ import {
   storefrontProductSort,
 } from '@/lib/storefront-product-filters';
 import { cn } from '@/lib/utils';
-import {
-  getPreviousProductCursor,
-  getProductCursorTrailServerSnapshot,
-  getProductCursorTrailSnapshot,
-  rememberPreviousProductCursor,
-  subscribeProductCursorTrail,
-} from '@/utils/product-cursor-trail';
+import { getPaginationItems, getTotalPages } from '@/utils/pagination';
 
 interface IProductsPageClientProps {
   availableTags: ITag[];
   basePath?: string;
   headingTitle?: string;
   initialCollection?: string;
-  initialCursor?: string;
   initialPage: IProductListPage | null;
+  initialPageNumber?: number;
   initialSort: storefrontProductSort;
   initialTags: string[];
   initialType?: productType;
@@ -60,17 +53,20 @@ interface IProductsResultsProps {
 
 interface IProductsListingSectionProps extends IProductsResultsProps {
   totalCount?: number;
-  buildPaginationHref: (nextCursorValue?: string) => string;
-  isFirstPage: boolean;
+  buildPageHref: (page: number) => string;
+  currentPage: number;
   isRoutePending: boolean;
-  lastPageCursor: string | null;
-  nextCursor: string | null;
-  onFirstPage: () => void;
-  onLastPage: () => void;
-  onNextPage: () => void;
-  onPreviousPage: () => void;
+  onPageChange: (page: number) => void;
   pendingSkeletonCount: number;
-  previousCursor?: string;
+  totalPages?: number;
+}
+
+interface IProductsPaginationProps {
+  buildPageHref: (page: number) => string;
+  currentPage: number;
+  isRoutePending: boolean;
+  onPageChange: (page: number) => void;
+  totalPages: number;
 }
 
 interface IDesktopOptimisticFilters {
@@ -115,10 +111,9 @@ function resolveProductsListId(props: Pick<IProductsPageClientProps, 'initialCol
 
 function readProductListPage(page: IProductListPage | null) {
   return {
-    lastPageCursor: page?.lastPageCursor ?? null,
-    nextCursor: page?.nextCursor ?? null,
     products: page?.items ?? [],
     totalCount: page?.totalCount,
+    totalPages: getTotalPages(page?.totalCount, page?.pageSize),
   };
 }
 
@@ -153,6 +148,57 @@ function ProductsResults(props: IProductsResultsProps) {
   );
 }
 
+function ProductsPagination(props: IProductsPaginationProps) {
+  const items = getPaginationItems(props.currentPage, props.totalPages);
+  const linkProps = (page: number) => ({
+    href: props.buildPageHref(page),
+    onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+      event.preventDefault();
+      props.onPageChange(page);
+    },
+  });
+
+  return (
+    <Pagination className="mt-14">
+      <PaginationContent>
+        <PaginationItem>
+          <PaginationPrevious
+            {...linkProps(props.currentPage - 1)}
+            isDisabled={props.currentPage <= 1 || props.isRoutePending}
+          />
+        </PaginationItem>
+
+        {items.map((item) => (
+          item.type === 'ellipsis' ? (
+            <PaginationItem key={`ellipsis-${item.position}`}>
+              <PaginationLink {...linkProps(item.targetPage)} aria-label={`Go to page ${item.targetPage}`}>
+                …
+              </PaginationLink>
+            </PaginationItem>
+          ) : (
+            <PaginationItem key={item.page} className={item.isCompactHidden ? 'hidden sm:block' : undefined}>
+              <PaginationLink
+                {...linkProps(item.page)}
+                aria-label={`Page ${item.page}`}
+                isActive={item.page === props.currentPage}
+              >
+                {item.page}
+              </PaginationLink>
+            </PaginationItem>
+          )
+        ))}
+
+        <PaginationItem>
+          <PaginationNext
+            {...linkProps(props.currentPage + 1)}
+            isDisabled={props.currentPage >= props.totalPages || props.isRoutePending}
+          />
+        </PaginationItem>
+      </PaginationContent>
+    </Pagination>
+  );
+}
+
 function ProductsListingSection(props: IProductsListingSectionProps) {
   return (
     <section className="min-w-0" aria-busy={props.isRoutePending}>
@@ -181,50 +227,14 @@ function ProductsListingSection(props: IProductsListingSectionProps) {
         />
       )}
 
-      {!props.isFirstPage || props.nextCursor ? (
-        <Pagination className="mt-12 justify-center">
-          <PaginationContent>
-            {!props.isFirstPage ? (
-              <PaginationItem>
-                <PaginationFirst href={props.buildPaginationHref()} onClick={(event) => {
-                  event.preventDefault();
-                  props.onFirstPage();
-                }}
-                />
-              </PaginationItem>
-            ) : null}
-
-            {props.previousCursor !== undefined ? (
-              <PaginationItem>
-                <PaginationPrevious href={props.buildPaginationHref(props.previousCursor || undefined)} onClick={(event) => {
-                  event.preventDefault();
-                  props.onPreviousPage();
-                }}
-                />
-              </PaginationItem>
-            ) : null}
-
-            {props.nextCursor ? (
-              <PaginationItem>
-                <PaginationNext href={props.buildPaginationHref(props.nextCursor)} onClick={(event) => {
-                  event.preventDefault();
-                  props.onNextPage();
-                }}
-                />
-              </PaginationItem>
-            ) : null}
-
-            {props.nextCursor && props.lastPageCursor ? (
-              <PaginationItem>
-                <PaginationLast href={props.buildPaginationHref(props.lastPageCursor)} onClick={(event) => {
-                  event.preventDefault();
-                  props.onLastPage();
-                }}
-                />
-              </PaginationItem>
-            ) : null}
-          </PaginationContent>
-        </Pagination>
+      {props.totalPages !== undefined && props.totalPages > 1 ? (
+        <ProductsPagination
+          buildPageHref={props.buildPageHref}
+          currentPage={props.currentPage}
+          isRoutePending={props.isRoutePending}
+          onPageChange={props.onPageChange}
+          totalPages={props.totalPages}
+        />
       ) : null}
     </section>
   );
@@ -240,11 +250,6 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const [desktopOptimisticFilters, setDesktopOptimisticFilters] = useState<IDesktopOptimisticFilters | null>(null);
   const [draftType, setDraftType] = useState<productType | undefined>(props.initialType);
   const [draftTags, setDraftTags] = useState<string[]>(props.initialTags);
-  const cursorTrailSnapshot = useSyncExternalStore(
-    subscribeProductCursorTrail,
-    getProductCursorTrailSnapshot,
-    getProductCursorTrailServerSnapshot,
-  );
   const serializedSelectedTags = serializeTagSearchParam(props.initialTags) ?? '';
   const serializedDraftTags = serializeTagSearchParam(draftTags);
   const shouldUseDesktopOptimisticFilters = desktopOptimisticFilters !== null
@@ -259,11 +264,8 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const appliedFilterCount = props.initialTags.length;
   const hasDraftFilters = draftTags.length > 0;
   const hasDraftChanges = draftType !== props.initialType || serializedDraftTags !== serializedSelectedTags;
-  const { lastPageCursor, nextCursor, products, totalCount } = readProductListPage(props.initialPage);
-  const currentCursor = props.initialCursor || undefined;
-  const isFirstPage = currentCursor === undefined;
-  const paginationListKey = buildPaginationHref();
-  const previousCursor = getPreviousProductCursor(cursorTrailSnapshot, paginationListKey, currentCursor);
+  const { products, totalCount, totalPages } = readProductListPage(props.initialPage);
+  const currentPage = props.initialPageNumber ?? 1;
   const pendingSkeletonCount = products.length > 0 ? products.length : 12;
 
   useEffect(() => {
@@ -292,7 +294,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const handleSearchParamReplace = (mutator: (params: URLSearchParams) => void) => {
     const params = new URLSearchParams(searchParams.toString());
     mutator(params);
-    params.delete('cursor');
+    params.delete('page');
 
     const nextQueryString = params.toString();
     const nextUrl = nextQueryString
@@ -407,32 +409,13 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
     setDraftTags([]);
   };
 
-  const handlePaginationNavigate = (nextCursorValue?: string) => {
+  function buildPageHref(page: number) {
     const params = new URLSearchParams(searchParams.toString());
 
-    if (nextCursorValue) {
-      params.set('cursor', nextCursorValue);
+    if (page > 1) {
+      params.set('page', String(page));
     } else {
-      params.delete('cursor');
-    }
-
-    const nextQueryString = params.toString();
-    const nextUrl = nextQueryString
-      ? `${props.basePath ?? '/products'}?${nextQueryString}`
-      : (props.basePath ?? '/products');
-
-    startRouteTransition(() => {
-      router.replace(nextUrl, { scroll: false });
-    });
-  };
-
-  function buildPaginationHref(nextCursorValue?: string) {
-    const params = new URLSearchParams(searchParams.toString());
-
-    if (nextCursorValue) {
-      params.set('cursor', nextCursorValue);
-    } else {
-      params.delete('cursor');
+      params.delete('page');
     }
 
     const nextQueryString = params.toString();
@@ -441,33 +424,14 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
       : (props.basePath ?? '/products');
   }
 
-  const handleFirstPage = () => {
-    handlePaginationNavigate();
-  };
-
-  const handleLastPage = () => {
-    if (!lastPageCursor) {
+  const handlePageChange = (page: number) => {
+    if (page < 1 || page === currentPage) {
       return;
     }
 
-    handlePaginationNavigate(lastPageCursor);
-  };
-
-  const handleNextPage = () => {
-    if (!nextCursor) {
-      return;
-    }
-
-    rememberPreviousProductCursor(paginationListKey, nextCursor, currentCursor);
-    handlePaginationNavigate(nextCursor);
-  };
-
-  const handlePreviousPage = () => {
-    if (previousCursor === undefined) {
-      return;
-    }
-
-    handlePaginationNavigate(previousCursor || undefined);
+    startRouteTransition(() => {
+      router.push(buildPageHref(page));
+    });
   };
 
   const isInitialError = props.initialPage === null;
@@ -545,22 +509,17 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
         </div>
 
         <ProductsListingSection
-          buildPaginationHref={buildPaginationHref}
-          isFirstPage={isFirstPage}
+          buildPageHref={buildPageHref}
+          currentPage={currentPage}
           isInitialError={isInitialError}
           isRoutePending={isRoutePending}
-          lastPageCursor={lastPageCursor}
           listId={listId}
           listName={pageTitle}
-          nextCursor={nextCursor}
-          onFirstPage={handleFirstPage}
-          onLastPage={handleLastPage}
-          onNextPage={handleNextPage}
-          onPreviousPage={handlePreviousPage}
+          onPageChange={handlePageChange}
           pendingSkeletonCount={pendingSkeletonCount}
-          previousCursor={previousCursor}
           products={products}
           totalCount={totalCount}
+          totalPages={totalPages}
         />
       </div>
 
