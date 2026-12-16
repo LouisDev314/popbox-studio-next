@@ -220,6 +220,58 @@ test('signup confirmation callback reconciles the customer and restores the prot
   expect(consoleErrors).toEqual([]);
 });
 
+// The Supabase Auth email buttons open /auth/confirm with the template values unencoded:
+// token_hash={{ .TokenHash }}&type=<type>&redirect_to={{ .RedirectTo }}.
+const confirmLink = (tokenHash: string, type: string, next: string) =>
+  `/auth/confirm?token_hash=${tokenHash}&type=${type}&redirect_to=https://www.popboxstudio.com/auth/callback?next=${encodeURIComponent(next)}`;
+
+test('sign-up email link confirms on another device only after a click', async ({ page, authMock }) => {
+  authMock.reset();
+  await page.goto(confirmLink('valid-signup-hash', 'email', '/account/orders'));
+
+  await expect(page.getByRole('heading', { name: 'Confirm Your Email' })).toBeVisible();
+  expect(authMock.verifyRequests).toEqual([]);
+
+  await page.getByRole('button', { name: 'Confirm Email' }).click();
+  await expect(page).toHaveURL(/\/account\/orders$/);
+  await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible();
+  expect(authMock.verifyRequests).toEqual([{ tokenHash: 'valid-signup-hash', type: 'email' }]);
+});
+
+test('password reset email link opens the reset form and updates the password', async ({ page, authMock }) => {
+  authMock.reset();
+  await page.goto(confirmLink('valid-recovery-hash', 'recovery', '/account/reset-password'));
+
+  await expect(page.getByRole('heading', { name: 'Reset Your Password' })).toBeVisible();
+  expect(authMock.verifyRequests).toEqual([]);
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(page).toHaveURL(/\/account\/reset-password$/);
+  await page.getByLabel('New Password').fill('valid123');
+  await page.getByRole('button', { name: 'Update Password' }).click();
+  await expect(page).toHaveURL(/\/account\/sign-in\?reset=success$/);
+  expect(authMock.verifyRequests).toEqual([{ tokenHash: 'valid-recovery-hash', type: 'recovery' }]);
+  expect(authMock.passwordUpdates).toBe(1);
+});
+
+test('an expired email link shows a safe error and a way to request a new one', async ({ page, authMock }) => {
+  authMock.reset();
+  await page.goto(confirmLink('expired-hash', 'recovery', '/account/reset-password'));
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(page.getByText('This link is invalid or expired.')).toBeVisible();
+  await expect(page.getByText('raw token has expired detail')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Request a New Link' })).toHaveAttribute('href', '/account/forgot-password');
+});
+
+test('a malformed email link never calls Supabase', async ({ page, authMock }) => {
+  authMock.reset();
+  await page.goto('/auth/confirm?token_hash=valid-hash&type=signup');
+
+  await expect(page.getByText('This link is invalid or expired.')).toBeVisible();
+  expect(authMock.verifyRequests).toEqual([]);
+});
+
 test('a successful callback cannot restore an external next destination', async ({ page }) => {
   await page.goto('/account/sign-up');
   const expectedOrigin = new URL(page.url()).origin;

@@ -20,6 +20,7 @@ describe('validateInternalNext', () => {
     '/api/v1/account',
     '/_next/static/file.js',
     '/auth/callback?next=/account',
+    '/auth/confirm?token_hash=abc&type=email',
     '/account/sign-in?next=/account/orders',
     '/account/sign-up',
     '/account/check-email',

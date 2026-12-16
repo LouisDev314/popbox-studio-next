@@ -5,6 +5,7 @@ const BLOCKED_PREFIXES = [
   '/api',
   '/_next',
   '/auth/callback',
+  '/auth/confirm',
   '/account/sign-in',
   '/account/sign-up',
   '/account/check-email',

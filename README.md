@@ -216,7 +216,9 @@ provider. `NEXT_PUBLIC_GOOGLE_CLIENT_ID` must be the same web client ID configur
 never expose its client secret. Add `http://localhost:3001`, `https://popboxstudio.com`, and
 `https://www.popboxstudio.com` as Authorized JavaScript origins on that Google OAuth web client. Keep
 `http://localhost:3001/auth/callback` plus the production `/auth/callback` URL allowlisted in Supabase Auth for email
-confirmation and password recovery.
+confirmation and password recovery. The branded auth email buttons (rendered in the backend repo) open
+`{{ .SiteURL }}/auth/confirm`, which verifies the token hash with `verifyOtp` after one click, so the Supabase Site URL
+must be the storefront origin (`https://www.popboxstudio.com`).
 Configure a production SMTP provider before relying on confirmation and recovery email volume.
 
 Google Places suggestions are optional. The backend separately needs its private `GOOGLE_ADDRESS_VALIDATION_API_KEY`

@@ -8,6 +8,8 @@ interface IAuthMockState {
   featuredOrderIds: string[];
   googleNonceValidated: boolean;
   profileRequests: number;
+  verifyRequests: Array<{ tokenHash: string; type: string }>;
+  passwordUpdates: number;
   revealedResultIds: Set<string>;
   reset: () => void;
   expiredSessionCookieValue: () => string;
@@ -417,7 +419,7 @@ function createRequestHandler(state: IAuthMockState) {
       response.writeHead(204, {
         'Access-Control-Allow-Credentials': 'true',
         'Access-Control-Allow-Headers': 'authorization, content-type, idempotency-key, apikey, x-client-info, x-supabase-api-version',
-        'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, OPTIONS',
         'Access-Control-Allow-Origin': playwrightOrigin,
         Connection: 'close',
       });
@@ -491,6 +493,26 @@ function createRequestHandler(state: IAuthMockState) {
 
     if (pathname === '/auth/v1/user' && request.method === 'GET') {
       sendJson(response, customerUser);
+      return;
+    }
+
+    if (pathname === '/auth/v1/user' && request.method === 'PUT') {
+      state.passwordUpdates += 1;
+      sendJson(response, customerUser);
+      return;
+    }
+
+    // Email links open /auth/confirm, which verifies the token hash only after a click.
+    if (pathname === '/auth/v1/verify' && request.method === 'POST') {
+      const body = await readJson(request);
+      const tokenHash = typeof body.token_hash === 'string' ? body.token_hash : '';
+      const type = typeof body.type === 'string' ? body.type : '';
+      state.verifyRequests.push({ tokenHash, type });
+      if (tokenHash.startsWith('valid-')) {
+        sendJson(response, createSession());
+        return;
+      }
+      sendJson(response, { code: 'otp_expired', message: 'raw token has expired detail' }, 403);
       return;
     }
 
@@ -832,12 +854,16 @@ export const test = base.extend<{ authMock: IAuthMockState; googleIdentity: void
       featuredOrderIds: adminFeaturedProducts.map((product) => product.id),
       googleNonceValidated: false,
       profileRequests: 0,
+      verifyRequests: [],
+      passwordUpdates: 0,
       revealedResultIds: new Set<string>(),
       reset() {
         this.collectionOrderIds = adminCollections.map((collection) => collection.id);
         this.featuredOrderIds = adminFeaturedProducts.map((product) => product.id);
         this.googleNonceValidated = false;
         this.profileRequests = 0;
+        this.verifyRequests = [];
+        this.passwordUpdates = 0;
         this.revealedResultIds.clear();
       },
       expiredSessionCookieValue() {

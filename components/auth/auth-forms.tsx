@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import type { User } from '@supabase/supabase-js';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Mail } from 'lucide-react';
@@ -40,7 +41,7 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { getAccountApiErrorCode } from '@/utils/api-errors';
 
-const PASSWORD_RECOVERY_KEY = 'popbox:password-recovery';
+export const PASSWORD_RECOVERY_KEY = 'popbox:password-recovery';
 
 interface IPendingSignup {
   email: string;
@@ -590,6 +591,37 @@ export function ResetPasswordForm() {
   );
 }
 
+/**
+ * Finishes a customer sign-in once Supabase has a session: loads (and so reconciles) the
+ * customer profile, fills a missing name from Google, and clears the pending sign-up state.
+ * Returns an error message to show, or null when the caller can redirect.
+ */
+export async function completeCustomerSignIn(user: User, queryClient: QueryClient): Promise<string | null> {
+  if (!user.id) {
+    return 'We could not complete sign-in. Please try again.';
+  }
+
+  try {
+    const profileResponse = await queryClient.fetchQuery(getAccountProfileQueryOptions(user.id));
+    const patch = buildMissingGoogleNamePatch(profileResponse.data.data, getGoogleProfileName(user));
+    if (Object.keys(patch).length > 0) {
+      try {
+        await MutationConfigs.patchAccountProfile(patch);
+      } catch {
+        // A successful login is not blocked by optional profile synchronization.
+      }
+    }
+    clearPendingConfirmationState();
+    return null;
+  } catch (accountError) {
+    if (getAccountApiErrorCode(accountError) === 'CUSTOMER_ACCOUNT_REQUIRED') {
+      await createClient().auth.signOut({ scope: 'local' });
+      return 'This sign-in is not available for customer accounts.';
+    }
+    return 'We could not open your account right now. Please try again.';
+  }
+}
+
 export function AuthCallbackClient() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -625,8 +657,7 @@ export function AuthCallbackClient() {
         return;
       }
 
-      const verifiedUser = session.user;
-      if (!verifiedUser.id) {
+      if (!session.user.id) {
         setError('We could not complete sign-in. Please try again.');
         return;
       }
@@ -637,31 +668,12 @@ export function AuthCallbackClient() {
         return;
       }
 
-      try {
-        const profileResponse = await queryClient.fetchQuery(
-          getAccountProfileQueryOptions(verifiedUser.id),
-        );
-        const patch = buildMissingGoogleNamePatch(
-          profileResponse.data.data,
-          getGoogleProfileName(verifiedUser),
-        );
-        if (Object.keys(patch).length > 0) {
-          try {
-            await MutationConfigs.patchAccountProfile(patch);
-          } catch {
-            // A successful login is not blocked by optional profile synchronization.
-          }
-        }
-        clearPendingConfirmationState();
-        router.replace(next);
-      } catch (accountError) {
-        if (getAccountApiErrorCode(accountError) === 'CUSTOMER_ACCOUNT_REQUIRED') {
-          await supabase.auth.signOut({ scope: 'local' });
-          setError('This sign-in is not available for customer accounts.');
-          return;
-        }
-        setError('We could not open your account right now. Please try again.');
+      const signInError = await completeCustomerSignIn(session.user, queryClient);
+      if (signInError) {
+        setError(signInError);
+        return;
       }
+      router.replace(next);
     };
 
     void run();
