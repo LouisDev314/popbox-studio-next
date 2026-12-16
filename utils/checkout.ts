@@ -13,6 +13,7 @@ import {
   type SuggestedShippingAddress,
 } from '@/interfaces/checkout';
 import { IOrderDetail, IOrderStatus } from '@/interfaces/order';
+import { CANADIAN_PHONE_INVALID_MESSAGE, normalizeCanadianPhone } from '@/utils/phone';
 
 export const CHECKOUT_DRAFT_STORAGE_KEY = 'popbox-checkout-draft:v1';
 
@@ -108,6 +109,9 @@ export function shouldConfirmSuggestedAddress(
   return !areShippingAddressesEquivalent(submittedAddress, suggestedAddress);
 }
 
+// buildCheckoutRequest normalizes phones to E.164 before validation; invalid numbers fail here.
+const canadianPhoneSchema = z.string().regex(/^\+1\d{10}$/, CANADIAN_PHONE_INVALID_MESSAGE);
+
 const checkoutItemSchema = z.object({
   productId: z.string().uuid(),
   productVariantId: z.string().uuid().optional(),
@@ -121,7 +125,7 @@ const checkoutRequestSchema = z.object({
   email: z.string().trim().min(1, 'Email is required.').email('Enter a valid email address.'),
   firstName: z.string().trim().min(1).max(120).nullable().optional(),
   lastName: z.string().trim().min(1).max(120).nullable().optional(),
-  phone: z.string().trim().min(1).max(40).nullable().optional(),
+  phone: canadianPhoneSchema,
   items: z.array(checkoutItemSchema).min(1).max(50),
   shippingAddress: z.object({
     fullName: z.string().trim().min(1, 'Full name is required.').max(240),
@@ -138,7 +142,7 @@ const checkoutRequestSchema = z.object({
       .trim()
       .length(2)
       .refine((value) => value === 'CA', 'Country must be Canada.'),
-    phone: z.string().trim().min(1).max(40).nullable().optional(),
+    phone: canadianPhoneSchema.nullable().optional(),
   }),
 });
 
@@ -185,13 +189,15 @@ export function buildCheckoutRequest(
 ): CheckoutValidationResult {
   const firstName = trimOptional(customer.firstName);
   const lastName = trimOptional(customer.lastName);
-  const phone = trimOptional(customer.phone);
+  const phone = normalizeCanadianPhone(customer.phone) ?? trimRequired(customer.phone);
   const shippingLine2 = trimOptional(customer.shippingAddress.line2);
-  const shippingPhone = trimOptional(customer.shippingAddress.phone);
+  const rawShippingPhone = trimOptional(customer.shippingAddress.phone);
+  const shippingPhone = normalizeCanadianPhone(rawShippingPhone) ?? rawShippingPhone;
 
   const payload: CheckoutRequestBody = {
     billingSameAsShipping: true,
     email: trimRequired(customer.email),
+    phone,
     items: items.map((item) => ({
       productId: item.product.id,
       ...(item.product.productType === 'standard' && item.variant
@@ -234,10 +240,6 @@ export function buildCheckoutRequest(
 
   if (lastName) {
     payload.lastName = lastName;
-  }
-
-  if (phone) {
-    payload.phone = phone;
   }
 
   if (options.confirmedAddress === true) {

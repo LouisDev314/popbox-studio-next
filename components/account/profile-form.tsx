@@ -12,9 +12,24 @@ import { Spinner } from '@/components/ui/spinner';
 import MutationConfigs from '@/configs/api/mutation-config';
 import type { IAccountProfile, IAccountProfilePatch } from '@/interfaces/account';
 import { createClient } from '@/lib/supabase/client';
+import { cn } from '@/lib/utils';
+import { CANADIAN_PHONE_INVALID_MESSAGE, formatCanadianPhone, normalizeCanadianPhone } from '@/utils/phone';
+
+const invalidControlClassName =
+  '!border-destructive/80 focus-visible:!border-destructive focus-visible:!ring-destructive/20';
 
 function normalizeOptional(value: string): string | null {
   return value.trim() || null;
+}
+
+// Phone is optional on the profile, but a saved one must be Canadian; compare in E.164 so legacy formats aren't "changes".
+function normalizeOptionalPhone(value: string | null): string | null {
+  const trimmed = value?.trim() || null;
+  return normalizeCanadianPhone(trimmed) ?? trimmed;
+}
+
+function isInvalidOptionalPhone(value: string): boolean {
+  return Boolean(value.trim()) && normalizeCanadianPhone(value) === null;
 }
 
 export function ProfileForm({ initialProfile }: { initialProfile: IAccountProfile }) {
@@ -23,7 +38,11 @@ export function ProfileForm({ initialProfile }: { initialProfile: IAccountProfil
   const [profile, setProfile] = useState(initialProfile);
   const [firstName, setFirstName] = useState(initialProfile.profile.firstName ?? '');
   const [lastName, setLastName] = useState(initialProfile.profile.lastName ?? '');
-  const [phone, setPhone] = useState(initialProfile.profile.phone ?? '');
+  const [phone, setPhone] = useState(
+    formatCanadianPhone(initialProfile.profile.phone) ?? initialProfile.profile.phone ?? '',
+  );
+  // A previously saved non-Canadian number is flagged right away; a new entry waits until blur or submit.
+  const [showPhoneError, setShowPhoneError] = useState(() => isInvalidOptionalPhone(initialProfile.profile.phone ?? ''));
   const [isSaving, setIsSaving] = useState(false);
   const [isSendingReset, setIsSendingReset] = useState(false);
   const [error, setError] = useState('');
@@ -33,11 +52,12 @@ export function ProfileForm({ initialProfile }: { initialProfile: IAccountProfil
     const values = {
       firstName: normalizeOptional(firstName),
       lastName: normalizeOptional(lastName),
-      phone: normalizeOptional(phone),
+      phone: normalizeOptionalPhone(phone),
     };
+    const current = { ...profile.profile, phone: normalizeOptionalPhone(profile.profile.phone) };
 
     (Object.keys(values) as Array<keyof typeof values>).forEach((key) => {
-      if (values[key] !== profile.profile[key]) {
+      if (values[key] !== current[key]) {
         nextPatch[key] = values[key];
       }
     });
@@ -45,10 +65,16 @@ export function ProfileForm({ initialProfile }: { initialProfile: IAccountProfil
     return nextPatch;
   }, [firstName, lastName, phone, profile]);
   const isDirty = Object.keys(patch).length > 0;
+  const isPhoneInvalid = isInvalidOptionalPhone(phone);
+  const phoneError = showPhoneError && isPhoneInvalid ? CANADIAN_PHONE_INVALID_MESSAGE : null;
   const isMissingDetails = !profile.profile.firstName && !profile.profile.lastName && !profile.profile.phone;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isPhoneInvalid) {
+      setShowPhoneError(true);
+      return;
+    }
     if (!isDirty) return;
     setIsSaving(true);
     setError('');
@@ -100,7 +126,25 @@ export function ProfileForm({ initialProfile }: { initialProfile: IAccountProfil
           <Field><FieldLabel htmlFor="profile-first-name">First Name</FieldLabel><Input id="profile-first-name" autoComplete="given-name" maxLength={120} value={firstName} onChange={(event) => setFirstName(event.target.value)} /></Field>
           <Field><FieldLabel htmlFor="profile-last-name">Last Name</FieldLabel><Input id="profile-last-name" autoComplete="family-name" maxLength={120} value={lastName} onChange={(event) => setLastName(event.target.value)} /></Field>
         </FieldGroup>
-        <Field><FieldLabel htmlFor="profile-phone">Phone</FieldLabel><Input id="profile-phone" type="tel" autoComplete="tel" maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} /></Field>
+        <Field data-invalid={Boolean(phoneError)}>
+          <FieldLabel htmlFor="profile-phone">Phone</FieldLabel>
+          <Input
+            id="profile-phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            maxLength={40}
+            value={phone}
+            aria-invalid={Boolean(phoneError)}
+            className={cn(phoneError && invalidControlClassName)}
+            onChange={(event) => setPhone(event.target.value)}
+            onBlur={() => {
+              setPhone((value) => formatCanadianPhone(value) ?? value);
+              setShowPhoneError(true);
+            }}
+          />
+          {phoneError ? <FieldError>{phoneError}</FieldError> : null}
+        </Field>
         <FieldError>{error}</FieldError>
         <Button type="submit" disabled={!isDirty || isSaving}>{isSaving ? <Spinner className="mr-2" /> : null}Save Changes</Button>
       </form>

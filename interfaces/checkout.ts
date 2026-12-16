@@ -50,6 +50,8 @@ export interface ContactFields {
 }
 
 export interface CheckoutRequestBody extends ContactFields {
+  /** Required Canadian phone, normalized to E.164 (+1XXXXXXXXXX). */
+  phone: string;
   customerNote?: string | null;
   items: CheckoutItem[];
   shippingAddress: ShippingAddress;

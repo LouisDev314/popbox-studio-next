@@ -93,7 +93,7 @@ describe('buildCheckoutRequest', () => {
           },
         ],
         lastName: 'Lovelace',
-        phone: '+1 780 555 0100',
+        phone: '+17805550100',
         shippingAddress: {
           city: 'Vancouver',
           countryCode: 'CA',
@@ -121,6 +121,7 @@ describe('buildCheckoutRequest', () => {
   it('normalizes a whitespace-only customer note to null', () => {
     const customer = {
       email: 'customer@example.com',
+      phone: '780-555-0100',
       customerNote: '     ',
       shippingAddress: {
         fullName: 'Ada Lovelace',
@@ -144,6 +145,7 @@ describe('buildCheckoutRequest', () => {
   it('rejects customer notes over 200 characters for checkout sessions', () => {
     const customer = {
       email: 'customer@example.com',
+      phone: '780-555-0100',
       customerNote: 'a'.repeat(201),
       shippingAddress: {
         fullName: 'Ada Lovelace',
@@ -169,6 +171,7 @@ describe('buildCheckoutRequest', () => {
       createCartItem(),
     ], {
       email: 'customer@example.com',
+      phone: '780-555-0100',
       customerNote: 'a'.repeat(201),
       shippingAddress: {
         fullName: 'Ada Lovelace',
@@ -197,6 +200,7 @@ describe('buildCheckoutRequest', () => {
       }),
     ], {
       email: 'customer@example.com',
+      phone: '780-555-0100',
       shippingAddress: {
         fullName: 'Ada Lovelace',
         line1: '123 Maple Street',
@@ -218,6 +222,7 @@ describe('buildCheckoutRequest', () => {
       createCartItem(),
     ], {
       email: 'customer@example.com',
+      phone: '780-555-0100',
       shippingAddress: {
         fullName: 'Ada Lovelace',
         line1: '123 Maple Street',
@@ -239,6 +244,7 @@ describe('buildCheckoutRequest', () => {
       createCartItem(),
     ], {
       email: 'customer@example.com',
+      phone: '780-555-0100',
       shippingAddress: {
         fullName: 'Ada Lovelace',
         line1: '123 Maple Street',
@@ -280,6 +286,42 @@ describe('buildCheckoutRequest', () => {
       expect(result.issues.join(' ')).toContain('City is required.');
       expect(result.issues.join(' ')).toContain('Choose a Canadian province or territory.');
       expect(result.issues.join(' ')).toContain('Country must be Canada.');
+      expect(result.issues.join(' ')).toContain('Enter a valid Canadian phone number.');
+    }
+  });
+
+  it('requires a Canadian phone and sends it in E.164 form', () => {
+    const buildWithPhone = (phone: string | null | undefined) => buildCheckoutRequest([
+      createCartItem(),
+    ], {
+      email: 'customer@example.com',
+      phone,
+      shippingAddress: {
+        fullName: 'Ada Lovelace',
+        line1: '123 Maple Street',
+        city: 'Vancouver',
+        province: 'BC',
+        postalCode: 'V6B 1A1',
+        countryCode: 'CA',
+        phone: '(416) 555-0100',
+      },
+    });
+
+    for (const phone of ['(604) 555-0100', '604-555-0100', '+1 604 555 0100', '16045550100']) {
+      const result = buildWithPhone(phone);
+      expect(result.success, phone).toBe(true);
+      if (result.success) {
+        expect(result.data.phone).toBe('+16045550100');
+        expect(result.data.shippingAddress.phone).toBe('+14165550100');
+      }
+    }
+
+    for (const phone of [undefined, null, '', '212 555 0100', '800 555 0100', '604 555 010']) {
+      const result = buildWithPhone(phone);
+      expect(result.success, String(phone)).toBe(false);
+      if (!result.success) {
+        expect(result.issues).toContain('Enter a valid Canadian phone number.');
+      }
     }
   });
 

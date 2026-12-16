@@ -54,6 +54,12 @@ import {
   CANADIAN_PROVINCES,
   shouldConfirmSuggestedAddress,
 } from '@/utils/checkout';
+import {
+  CANADIAN_PHONE_INVALID_MESSAGE,
+  CANADIAN_PHONE_REQUIRED_MESSAGE,
+  formatCanadianPhone,
+  normalizeCanadianPhone,
+} from '@/utils/phone';
 
 const invalidControlClassName =
   '!border-destructive/80 focus-visible:!border-destructive focus-visible:!ring-destructive/20';
@@ -61,7 +67,10 @@ const invalidControlClassName =
 const checkoutFormSchema = z.object({
   customerNote: z.string().trim().max(200, 'Order note must be 200 characters or fewer.').optional(),
   email: z.string().trim().min(1, 'Email is required.').email('Enter a valid email address.'),
-  phone: z.string().trim().max(40, 'Phone must be 40 characters or fewer.').optional(),
+  phone: z.string()
+    .trim()
+    .min(1, CANADIAN_PHONE_REQUIRED_MESSAGE)
+    .refine((value) => normalizeCanadianPhone(value) !== null, CANADIAN_PHONE_INVALID_MESSAGE),
   shippingAddress: z.object({
     fullName: z.string().trim().min(1, 'Full name is required.').max(240, 'Full name must be 240 characters or fewer.'),
     line1: z.string().trim().min(1, 'Street address is required.').max(240, 'Street address must be 240 characters or fewer.'),
@@ -607,7 +616,12 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
     form.setValue('email', auth.email, { shouldDirty: false, shouldValidate: true });
 
     if (!form.getFieldState('phone').isDirty && !form.getValues('phone') && auth.profile?.phone) {
-      form.setValue('phone', auth.profile.phone, { shouldDirty: false, shouldValidate: true });
+      form.setValue('phone', formatCanadianPhone(auth.profile.phone) ?? auth.profile.phone, {
+        shouldDirty: false,
+        // Touch it so a saved non-Canadian profile phone shows its error instead of silently blocking the quote.
+        shouldTouch: true,
+        shouldValidate: true,
+      });
     }
 
     if (!form.getFieldState('shippingAddress.fullName').isDirty && !form.getValues('shippingAddress.fullName')) {
@@ -1051,21 +1065,36 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                   <Controller
                     name="phone"
                     control={form.control}
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid} className="sm:col-span-2">
-                        <FieldLabel htmlFor="checkout-phone">Phone (optional)</FieldLabel>
-                        <Input
-                          {...field}
-                          id="checkout-phone"
-                          type="tel"
-                          autoComplete="tel"
-                          disabled={isCheckingOut}
-                          aria-invalid={fieldState.invalid}
-                          className={cn(fieldState.invalid && invalidControlClassName)}
-                        />
-                        {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
-                      </Field>
-                    )}
+                    render={({ field, fieldState, formState }) => {
+                      // Wait until the shopper leaves the field (or submits) before flagging a half-typed number.
+                      const showError = fieldState.invalid && (fieldState.isTouched || formState.isSubmitted);
+
+                      return (
+                        <Field data-invalid={showError} className="sm:col-span-2">
+                          <FieldLabel htmlFor="checkout-phone">Phone</FieldLabel>
+                          <Input
+                            {...field}
+                            id="checkout-phone"
+                            type="tel"
+                            inputMode="tel"
+                            autoComplete="tel"
+                            disabled={isCheckingOut}
+                            aria-required="true"
+                            aria-invalid={showError}
+                            className={cn(showError && invalidControlClassName)}
+                            onBlur={() => {
+                              const formattedPhone = formatCanadianPhone(field.value);
+                              if (formattedPhone && formattedPhone !== field.value) {
+                                field.onChange(formattedPhone);
+                              }
+                              field.onBlur();
+                              void form.trigger('phone');
+                            }}
+                          />
+                          {showError ? <FieldError errors={[fieldState.error]} /> : null}
+                        </Field>
+                      );
+                    }}
                   />
                 </div>
               </FieldGroup>

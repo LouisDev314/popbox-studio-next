@@ -286,7 +286,7 @@ function createAddressErrorResponse(code: string) {
 
 async function fillValidCheckoutForm() {
   await userEvent.type(screen.getByLabelText('Email'), 'customer@example.com');
-  await userEvent.type(screen.getByLabelText('Phone (optional)'), '+1 780 555 0100');
+  await userEvent.type(screen.getByLabelText('Phone'), '+1 780 555 0100');
   await userEvent.type(screen.getByLabelText('Full name'), 'Ada Lovelace');
   await userEvent.type(screen.getByLabelText('Street address'), '123 Maple Street');
   await userEvent.type(screen.getByLabelText('City'), 'Vancouver');
@@ -296,7 +296,7 @@ async function fillValidCheckoutForm() {
 
 async function fillTorontoCheckoutForm() {
   await userEvent.type(screen.getByLabelText('Email'), 'customer@example.com');
-  await userEvent.type(screen.getByLabelText('Phone (optional)'), '+1 780 555 0100');
+  await userEvent.type(screen.getByLabelText('Phone'), '+1 780 555 0100');
   await userEvent.type(screen.getByLabelText('Full name'), 'Ada Lovelace');
   await userEvent.type(screen.getByLabelText('Street address'), '123 Queen St. W');
   await userEvent.type(screen.getByLabelText('City'), 'toronto');
@@ -486,7 +486,7 @@ describe('CartCheckoutPanel', () => {
     expect(googlePlaces.AutocompleteSessionToken).toHaveBeenCalledTimes(1);
 
     await userEvent.type(screen.getByLabelText('Email'), 'customer@example.com');
-    await userEvent.type(screen.getByLabelText('Phone (optional)'), '+1 780 555 0100');
+    await userEvent.type(screen.getByLabelText('Phone'), '+1 780 555 0100');
     await userEvent.type(screen.getByLabelText('Full name'), 'Ada Lovelace');
 
     await waitFor(() => {
@@ -708,7 +708,7 @@ describe('CartCheckoutPanel', () => {
           quantity: 1,
         },
       ],
-      phone: '+1 780 555 0100',
+      phone: '+17805550100',
       shippingAddress: {
         city: 'Vancouver',
         countryCode: 'CA',
@@ -720,6 +720,63 @@ describe('CartCheckoutPanel', () => {
     });
     expect(requestBody).not.toHaveProperty('firstName');
     expect(requestBody).not.toHaveProperty('lastName');
+  });
+
+  it('requires a valid Canadian phone before quoting and formats it on blur', async () => {
+    resetStores();
+    const quoteBodies: Array<Record<string, unknown>> = [];
+
+    server.use(
+      http.post(QUOTE_URL, async ({ request }) => {
+        quoteBodies.push(await request.json() as Record<string, unknown>);
+        return HttpResponse.json(createQuoteResponse());
+      }),
+    );
+
+    act(() => {
+      useCartStore.setState({
+        hasHydrated: true,
+        invalidItems: [],
+        items: [createCartItem()],
+      });
+    });
+
+    renderWithProviders(<CartCheckoutPanel />);
+
+    const phoneInput = screen.getByLabelText('Phone');
+    expect(phoneInput).toHaveAttribute('type', 'tel');
+    expect(phoneInput).toHaveAttribute('autocomplete', 'tel');
+    expect(phoneInput).toHaveAttribute('aria-required', 'true');
+    expect(screen.queryByLabelText('Phone (optional)')).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText('Email'), 'customer@example.com');
+    await userEvent.click(phoneInput);
+    await userEvent.tab();
+    expect(await screen.findByText('Phone number is required.')).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText('Full name'), 'Ada Lovelace');
+    await userEvent.type(screen.getByLabelText('Street address'), '123 Maple Street');
+    await userEvent.type(screen.getByLabelText('City'), 'Vancouver');
+    await userEvent.selectOptions(screen.getByLabelText('Province'), 'BC');
+    await userEvent.type(screen.getByLabelText('Postal code'), 'V6B 1A1');
+
+    await userEvent.type(phoneInput, '212 555 0100');
+    await userEvent.tab();
+    expect(await screen.findByText('Enter a valid Canadian phone number.')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(quoteBodies).toHaveLength(0);
+    expect(screen.getByTestId('cart-checkout-submit')).toBeDisabled();
+
+    await userEvent.clear(phoneInput);
+    await userEvent.type(phoneInput, '604.555.0100');
+    expect(screen.queryByText('Enter a valid Canadian phone number.')).not.toBeInTheDocument();
+    await userEvent.tab();
+    expect(phoneInput).toHaveValue('(604) 555-0100');
+
+    await waitFor(() => {
+      expect(quoteBodies.at(-1)).toMatchObject({ phone: '+16045550100' });
+    });
+    expect(new Set(quoteBodies.map((body) => body.phone))).toEqual(new Set(['+16045550100']));
   });
 
   it('shows one full name field and places the only checkout button below the order summary', () => {
@@ -984,7 +1041,7 @@ describe('CartCheckoutPanel', () => {
 
     expect(confirmedBody).toMatchObject({
       confirmedAddress: true,
-      phone: '+1 780 555 0100',
+      phone: '+17805550100',
       shippingAddress: {
         city: 'Toronto',
         countryCode: 'CA',
@@ -1272,7 +1329,7 @@ describe('CartCheckoutPanel', () => {
     });
     expect(sessionBodies.at(-1)).toMatchObject({
       confirmedAddress: true,
-      phone: '+1 780 555 0100',
+      phone: '+17805550100',
       shippingAddress: {
         city: 'Toronto',
         countryCode: 'CA',

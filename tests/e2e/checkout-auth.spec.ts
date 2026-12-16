@@ -54,6 +54,7 @@ test('manual confirmation survives a reload with the same checkout draft and req
 
   const fillAddress = async () => {
     await page.getByLabel('Email', { exact: true }).fill('guest@example.com');
+    await page.getByLabel('Phone', { exact: true }).fill('403 555 0100');
     await page.getByLabel('Full name', { exact: true }).fill('Test Buyer');
     await page.getByLabel('Street address', { exact: true }).fill('123 Test Street');
     await page.getByLabel('City', { exact: true }).fill('Calgary');
