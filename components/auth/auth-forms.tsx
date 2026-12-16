@@ -7,6 +7,7 @@ import type { User } from '@supabase/supabase-js';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Mail } from 'lucide-react';
+import { toast } from 'sonner';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { AuthFormDivider } from '@/components/auth/auth-form-divider';
 import { GoogleAuthButton } from '@/components/auth/google-auth-button';
@@ -496,6 +497,7 @@ export function ForgotPasswordForm() {
 
 export function ResetPasswordForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isChecking, setIsChecking] = useState(true);
   const [hasRecoverySession, setHasRecoverySession] = useState(false);
   const form = useForm<PasswordAuthFormValues>({
@@ -517,20 +519,31 @@ export function ResetPasswordForm() {
 
   const handleSubmit = async (values: PasswordAuthFormValues) => {
     form.clearErrors('root');
-    const { error: updateError } = await createClient().auth.updateUser({ password: values.password });
+    const { data: updateData, error: updateError } = await createClient().auth.updateUser({ password: values.password });
     if (updateError) {
       form.setError('root', { message: getCustomerAuthErrorMessage(updateError, 'passwordUpdate') });
       return;
     }
 
-    // A reset ends every session, including ones on other devices: a customer often resets
-    // because someone else may know the old password. If revoking fails, still sign out here.
-    const { error: signOutError } = await createClient().auth.signOut({ scope: 'global' });
-    if (signOutError) {
-      await createClient().auth.signOut({ scope: 'local' });
-    }
     window.sessionStorage.removeItem(PASSWORD_RECOVERY_KEY);
-    router.replace('/account/sign-in?reset=success');
+    // The reset link already signed this browser in, so the customer stays signed in here.
+    // Every other session ends: a customer often resets because someone else may know the
+    // old password. A failed revoke doesn't undo the new password, so it doesn't block sign-in.
+    await createClient().auth.signOut({ scope: 'others' });
+
+    const isSignedIn = updateData.user
+      ? await completeCustomerSignIn(updateData.user, queryClient) === null
+      : false;
+    if (!isSignedIn) {
+      // The password is updated either way; fall back to signing in with it.
+      await createClient().auth.signOut({ scope: 'local' });
+      router.replace('/account/sign-in?reset=success');
+      router.refresh();
+      return;
+    }
+
+    toast.success('Your password has been updated.');
+    router.replace('/account');
     router.refresh();
   };
 

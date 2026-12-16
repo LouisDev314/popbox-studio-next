@@ -37,6 +37,12 @@ const authMocks = vi.hoisted(() => ({
   updateUser: vi.fn(),
 }));
 
+const toastMocks = vi.hoisted(() => ({
+  success: vi.fn(),
+}));
+
+vi.mock('sonner', () => ({ toast: { success: toastMocks.success } }));
+
 const navigationMocks = vi.hoisted(() => ({
   push: vi.fn(),
   refresh: vi.fn(),
@@ -97,6 +103,7 @@ describe('customer auth forms', () => {
   beforeEach(() => {
     Object.values(authMocks).forEach((mock) => mock.mockReset());
     Object.values(navigationMocks).forEach((mock) => mock.mockReset());
+    toastMocks.success.mockReset();
     Object.values(accountMocks).forEach((mock) => mock.mockReset());
     googleIdentityMocks.credentialHandler = null;
     googleIdentityMocks.initialize.mockReset();
@@ -160,7 +167,7 @@ describe('customer auth forms', () => {
     authMocks.resend.mockResolvedValue({ error: null });
     authMocks.signUp.mockResolvedValue({ error: null });
     authMocks.resetPasswordForEmail.mockResolvedValue({ error: null });
-    authMocks.updateUser.mockResolvedValue({ error: null });
+    authMocks.updateUser.mockResolvedValue({ data: { user: { id: 'customer-user-id', identities: [] } }, error: null });
     authMocks.signOut.mockResolvedValue({ error: null });
     authMocks.getSession.mockResolvedValue({
       data: {
@@ -569,23 +576,27 @@ describe('customer auth forms', () => {
     await user.click(screen.getByRole('button', { name: 'Update Password' }));
 
     await waitFor(() => expect(authMocks.updateUser).toHaveBeenCalledWith({ password: 'valid123' }));
+    await waitFor(() => expect(navigationMocks.replace).toHaveBeenCalledWith('/account'));
     expect(authMocks.signOut).toHaveBeenCalledTimes(1);
-    expect(authMocks.signOut).toHaveBeenCalledWith({ scope: 'global' });
-    expect(navigationMocks.replace).toHaveBeenCalledWith('/account/sign-in?reset=success');
+    expect(authMocks.signOut).toHaveBeenCalledWith({ scope: 'others' });
+    expect(queryMocks.fetchQuery).toHaveBeenCalledTimes(1);
+    expect(toastMocks.success).toHaveBeenCalledWith('Your password has been updated.');
+    expect(window.sessionStorage.getItem('popbox:password-recovery')).toBeNull();
   });
 
-  it('reset-password still signs out this browser when revoking other sessions fails', async () => {
+  it('reset-password falls back to signing in when the account cannot be opened', async () => {
     const user = userEvent.setup();
     window.sessionStorage.setItem('popbox:password-recovery', '1');
-    authMocks.signOut.mockResolvedValueOnce({ error: { message: 'raw revoke failure' } });
+    accountMocks.fetchAccountProfile.mockRejectedValue(new Error('account service unavailable'));
     render(<ResetPasswordForm />);
 
     await user.type(await screen.findByLabelText('New Password'), 'valid123');
     await user.click(screen.getByRole('button', { name: 'Update Password' }));
 
     await waitFor(() => expect(navigationMocks.replace).toHaveBeenCalledWith('/account/sign-in?reset=success'));
-    expect(authMocks.signOut).toHaveBeenNthCalledWith(1, { scope: 'global' });
+    expect(authMocks.signOut).toHaveBeenNthCalledWith(1, { scope: 'others' });
     expect(authMocks.signOut).toHaveBeenNthCalledWith(2, { scope: 'local' });
+    expect(toastMocks.success).not.toHaveBeenCalled();
   });
 
   it('reset-password explains when the new password matches the current one', async () => {

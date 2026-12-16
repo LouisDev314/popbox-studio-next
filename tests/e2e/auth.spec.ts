@@ -238,7 +238,7 @@ test('sign-up email link confirms on another device only after a click', async (
   expect(authMock.verifyRequests).toEqual([{ tokenHash: 'valid-signup-hash', type: 'email' }]);
 });
 
-test('password reset email link opens the reset form and updates the password', async ({ page, authMock }) => {
+test('password reset email link updates the password and keeps the customer signed in', async ({ page, authMock }) => {
   authMock.reset();
   await page.goto(confirmLink('valid-recovery-hash', 'recovery', '/account/reset-password'));
 
@@ -249,7 +249,8 @@ test('password reset email link opens the reset form and updates the password', 
   await expect(page).toHaveURL(/\/account\/reset-password$/);
   await page.getByLabel('New Password').fill('valid123');
   await page.getByRole('button', { name: 'Update Password' }).click();
-  await expect(page).toHaveURL(/\/account\/sign-in\?reset=success$/);
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByText('Your password has been updated.')).toBeVisible();
   expect(authMock.verifyRequests).toEqual([{ tokenHash: 'valid-recovery-hash', type: 'recovery' }]);
   expect(authMock.passwordUpdates).toBe(1);
 });
