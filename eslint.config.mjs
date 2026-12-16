@@ -46,6 +46,9 @@ const eslintConfig = defineConfig([
     'next-env.d.ts',
     'components/ui/**',
     'motion/**',
+    '.impeccable/**',
+    '.claude/skills/impeccable/**',
+    '.github/skills/impeccable/**',
   ]),
 ]);
 
