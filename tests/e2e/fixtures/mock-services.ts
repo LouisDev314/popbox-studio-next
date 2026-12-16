@@ -454,6 +454,12 @@ function createRequestHandler(state: IAuthMockState) {
           return;
         }
 
+        // After a password reset the form signs the customer back in with the new password.
+        if (email === customerUser.email && state.passwordUpdates > 0 && body.password === 'valid123') {
+          sendJson(response, createSession());
+          return;
+        }
+
         if (email === 'service@example.com') {
           sendJson(response, { code: 'unexpected_failure', message: 'raw upstream outage detail' }, 503);
           return;

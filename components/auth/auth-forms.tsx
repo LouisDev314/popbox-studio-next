@@ -526,17 +526,26 @@ export function ResetPasswordForm() {
     }
 
     window.sessionStorage.removeItem(PASSWORD_RECOVERY_KEY);
-    // The reset link already signed this browser in, so the customer stays signed in here.
-    // Every other session ends: a customer often resets because someone else may know the
-    // old password. A failed revoke doesn't undo the new password, so it doesn't block sign-in.
-    await createClient().auth.signOut({ scope: 'others' });
+    const supabase = createClient();
+    // A reset ends every session, this one included: a customer often resets because someone
+    // else may know the old password. If revoking fails, still sign out here.
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'global' });
+    if (signOutError) {
+      await supabase.auth.signOut({ scope: 'local' });
+    }
 
-    const isSignedIn = updateData.user
-      ? await completeCustomerSignIn(updateData.user, queryClient) === null
+    // Then sign only this browser back in with the new password.
+    const email = updateData.user?.email;
+    const signIn = email
+      ? await supabase.auth.signInWithPassword({ email, password: values.password })
+      : null;
+    const signedInUser = signIn && !signIn.error ? signIn.data.session?.user : undefined;
+    const isSignedIn = signedInUser
+      ? await completeCustomerSignIn(signedInUser, queryClient) === null
       : false;
     if (!isSignedIn) {
       // The password is updated either way; fall back to signing in with it.
-      await createClient().auth.signOut({ scope: 'local' });
+      await supabase.auth.signOut({ scope: 'local' });
       router.replace('/account/sign-in?reset=success');
       router.refresh();
       return;

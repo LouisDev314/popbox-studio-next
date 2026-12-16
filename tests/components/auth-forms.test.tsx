@@ -167,7 +167,7 @@ describe('customer auth forms', () => {
     authMocks.resend.mockResolvedValue({ error: null });
     authMocks.signUp.mockResolvedValue({ error: null });
     authMocks.resetPasswordForEmail.mockResolvedValue({ error: null });
-    authMocks.updateUser.mockResolvedValue({ data: { user: { id: 'customer-user-id', identities: [] } }, error: null });
+    authMocks.updateUser.mockResolvedValue({ data: { user: { id: 'customer-user-id', email: 'customer@example.com', identities: [] } }, error: null });
     authMocks.signOut.mockResolvedValue({ error: null });
     authMocks.getSession.mockResolvedValue({
       data: {
@@ -578,7 +578,9 @@ describe('customer auth forms', () => {
     await waitFor(() => expect(authMocks.updateUser).toHaveBeenCalledWith({ password: 'valid123' }));
     await waitFor(() => expect(navigationMocks.replace).toHaveBeenCalledWith('/account'));
     expect(authMocks.signOut).toHaveBeenCalledTimes(1);
-    expect(authMocks.signOut).toHaveBeenCalledWith({ scope: 'others' });
+    expect(authMocks.signOut).toHaveBeenCalledWith({ scope: 'global' });
+    expect(authMocks.signInWithPassword).toHaveBeenCalledWith({ email: 'customer@example.com', password: 'valid123' });
+    expect(authMocks.signOut.mock.invocationCallOrder[0]).toBeLessThan(authMocks.signInWithPassword.mock.invocationCallOrder[0]);
     expect(queryMocks.fetchQuery).toHaveBeenCalledTimes(1);
     expect(toastMocks.success).toHaveBeenCalledWith('Your password has been updated.');
     expect(window.sessionStorage.getItem('popbox:password-recovery')).toBeNull();
@@ -594,8 +596,37 @@ describe('customer auth forms', () => {
     await user.click(screen.getByRole('button', { name: 'Update Password' }));
 
     await waitFor(() => expect(navigationMocks.replace).toHaveBeenCalledWith('/account/sign-in?reset=success'));
-    expect(authMocks.signOut).toHaveBeenNthCalledWith(1, { scope: 'others' });
+    expect(authMocks.signOut).toHaveBeenNthCalledWith(1, { scope: 'global' });
+    expect(authMocks.signOut).toHaveBeenLastCalledWith({ scope: 'local' });
+    expect(toastMocks.success).not.toHaveBeenCalled();
+  });
+
+  it('reset-password still signs out here and signs back in when revoking fails', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('popbox:password-recovery', '1');
+    authMocks.signOut.mockResolvedValueOnce({ error: { message: 'raw revoke failure' } });
+    render(<ResetPasswordForm />);
+
+    await user.type(await screen.findByLabelText('New Password'), 'valid123');
+    await user.click(screen.getByRole('button', { name: 'Update Password' }));
+
+    await waitFor(() => expect(navigationMocks.replace).toHaveBeenCalledWith('/account'));
+    expect(authMocks.signOut).toHaveBeenNthCalledWith(1, { scope: 'global' });
     expect(authMocks.signOut).toHaveBeenNthCalledWith(2, { scope: 'local' });
+    expect(authMocks.signInWithPassword).toHaveBeenCalledTimes(1);
+  });
+
+  it('reset-password sends the customer to sign in when signing back in fails', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('popbox:password-recovery', '1');
+    authMocks.signInWithPassword.mockResolvedValueOnce({ data: { session: null }, error: { message: 'raw sign-in failure' } });
+    render(<ResetPasswordForm />);
+
+    await user.type(await screen.findByLabelText('New Password'), 'valid123');
+    await user.click(screen.getByRole('button', { name: 'Update Password' }));
+
+    await waitFor(() => expect(navigationMocks.replace).toHaveBeenCalledWith('/account/sign-in?reset=success'));
+    expect(queryMocks.fetchQuery).not.toHaveBeenCalled();
     expect(toastMocks.success).not.toHaveBeenCalled();
   });
 
