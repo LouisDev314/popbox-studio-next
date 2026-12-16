@@ -52,6 +52,7 @@ describe('customer-safe Supabase errors', () => {
     [{ code: 'unexpected_failure', message: 'raw service detail', status: 503 }, 'signIn', 'Unable to sign in right now. Please try again.'],
     [{ code: 'user_already_exists', message: 'raw duplicate detail' }, 'signUp', 'An account with this email already exists. Try signing in instead.'],
     [{ code: 'over_request_rate_limit', message: 'raw rate detail', status: 429 }, 'signUp', 'Too many attempts. Please wait a moment and try again.'],
+    [{ code: 'same_password', message: 'New password should be different from the old password.', status: 422 }, 'passwordUpdate', 'Choose a password that is different from your current one.'],
     [{ code: 'unexpected', message: 'sensitive provider detail', status: 503 }, 'passwordUpdate', 'We could not update your password. Request a new reset link and try again.'],
   ] as const)('maps provider errors without exposing raw messages', (error, context, expected) => {
     const message = getCustomerAuthErrorMessage(error, context);

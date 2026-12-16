@@ -569,7 +569,39 @@ describe('customer auth forms', () => {
     await user.click(screen.getByRole('button', { name: 'Update Password' }));
 
     await waitFor(() => expect(authMocks.updateUser).toHaveBeenCalledWith({ password: 'valid123' }));
-    expect(authMocks.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(authMocks.signOut).toHaveBeenCalledTimes(1);
+    expect(authMocks.signOut).toHaveBeenCalledWith({ scope: 'global' });
     expect(navigationMocks.replace).toHaveBeenCalledWith('/account/sign-in?reset=success');
+  });
+
+  it('reset-password still signs out this browser when revoking other sessions fails', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('popbox:password-recovery', '1');
+    authMocks.signOut.mockResolvedValueOnce({ error: { message: 'raw revoke failure' } });
+    render(<ResetPasswordForm />);
+
+    await user.type(await screen.findByLabelText('New Password'), 'valid123');
+    await user.click(screen.getByRole('button', { name: 'Update Password' }));
+
+    await waitFor(() => expect(navigationMocks.replace).toHaveBeenCalledWith('/account/sign-in?reset=success'));
+    expect(authMocks.signOut).toHaveBeenNthCalledWith(1, { scope: 'global' });
+    expect(authMocks.signOut).toHaveBeenNthCalledWith(2, { scope: 'local' });
+  });
+
+  it('reset-password explains when the new password matches the current one', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('popbox:password-recovery', '1');
+    authMocks.updateUser.mockResolvedValueOnce({
+      error: { code: 'same_password', message: 'New password should be different from the old password.', status: 422 },
+    });
+    render(<ResetPasswordForm />);
+
+    await user.type(await screen.findByLabelText('New Password'), 'valid123');
+    await user.click(screen.getByRole('button', { name: 'Update Password' }));
+
+    expect(await screen.findByText('Choose a password that is different from your current one.')).toBeVisible();
+    expect(screen.queryByText(/Request a new reset link/)).not.toBeInTheDocument();
+    expect(authMocks.signOut).not.toHaveBeenCalled();
+    expect(navigationMocks.replace).not.toHaveBeenCalled();
   });
 });

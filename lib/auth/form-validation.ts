@@ -110,6 +110,10 @@ export function getCustomerAuthErrorMessage(error: unknown, context: AuthErrorCo
     return 'An account with this email already exists. Try signing in instead.';
   }
 
+  if (code === 'same_password' || message.includes('different from the old password')) {
+    return 'Choose a password that is different from your current one.';
+  }
+
   if (code === 'weak_password' || message.includes('weak password')) {
     return 'Choose a password that meets all listed requirements.';
   }

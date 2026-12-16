@@ -523,7 +523,12 @@ export function ResetPasswordForm() {
       return;
     }
 
-    await createClient().auth.signOut({ scope: 'local' });
+    // A reset ends every session, including ones on other devices: a customer often resets
+    // because someone else may know the old password. If revoking fails, still sign out here.
+    const { error: signOutError } = await createClient().auth.signOut({ scope: 'global' });
+    if (signOutError) {
+      await createClient().auth.signOut({ scope: 'local' });
+    }
     window.sessionStorage.removeItem(PASSWORD_RECOVERY_KEY);
     router.replace('/account/sign-in?reset=success');
     router.refresh();
