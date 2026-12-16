@@ -343,7 +343,7 @@ export default function ContactPageClient() {
                         <Input
                           {...field}
                           id="contact-order-number"
-                          placeholder="PBX-12345"
+                          placeholder="PBX-7K3M-9QWD"
                           aria-invalid={fieldState.invalid}
                           className={cn(
                             fieldState.invalid && invalidControlClassName,
