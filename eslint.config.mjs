@@ -48,7 +48,6 @@ const eslintConfig = defineConfig([
     'motion/**',
     '.impeccable/**',
     '.claude/skills/impeccable/**',
-    '.github/skills/impeccable/**',
   ]),
 ]);
 
