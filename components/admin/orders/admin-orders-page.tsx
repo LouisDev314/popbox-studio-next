@@ -45,6 +45,10 @@ const STATUS_BADGE_CONFIG: Record<IOrderStatus, { label: string; className: stri
     label: 'Shipped',
     className: 'border border-[#d8d7ff] bg-[#f0f0ff] text-[#5145d9]',
   },
+  delivered: {
+    label: 'Delivered',
+    className: 'border border-[#a6e4dc] bg-[#ecfbf8] text-[#0f766e]',
+  },
   cancelled: {
     label: 'Cancelled',
     className: 'border border-[#eadfdb] bg-[#faf6f3] text-[#8b6f63]',

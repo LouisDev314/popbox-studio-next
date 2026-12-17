@@ -15,6 +15,7 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
   const { order } = props;
   const hasKujiTickets = order.tickets.length > 0;
   const ticketsHref = getGuestTicketsPath(order.publicId);
+  const isDelivered = order.status === 'delivered';
 
   return (
     <div className="container mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
@@ -30,7 +31,7 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
           <div className="min-w-0 flex-1">
             <div className="space-y-4 text-center">
               <p className="text-sm font-medium uppercase tracking-[0.2em] text-muted-foreground">
-                Order confirmed
+                {isDelivered ? 'Order delivered' : 'Order confirmed'}
               </p>
 
               <h1 className="text-balance text-3xl font-semibold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
@@ -57,8 +58,9 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
           )}
         </div>
         <p className="mx-auto max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7 mt-8">
-          Your order will be processed within 2 business days. We’ll email you as
-          soon as it ships.
+          {isDelivered
+            ? 'Your order has been delivered. If anything is missing or damaged, reply to your delivery email within 48 hours and we’ll make it right.'
+            : 'Your order will be processed within 2 business days. We’ll email you as soon as it ships.'}
         </p>
       </div>
 
@@ -149,6 +151,11 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
                   {order.shipment?.trackingNumber ? (
                     <span className="mt-2 block font-medium text-primary">
                       Tracking: {order.shipment.trackingNumber}
+                    </span>
+                  ) : null}
+                  {order.shipment?.deliveredAt ? (
+                    <span className="mt-2 block">
+                      Delivered {new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeZone: 'America/Edmonton' }).format(new Date(order.shipment.deliveredAt))}
                     </span>
                   ) : null}
                 </p>

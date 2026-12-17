@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import MutationConfigs from '@/configs/api/mutation-config';
 import type { IAccountKujiResult, ICustomerOrderDetail } from '@/interfaces/account';
+import type { IShipment } from '@/interfaces/order';
 import {
   isAccountKujiResult,
   normalizeAccountKujiResult,
@@ -41,6 +42,15 @@ function safeTrackingUrl(value: string | null) {
   }
 }
 
+function ShipmentSection({ shipment }: { shipment: IShipment }) {
+  const trackingUrl = safeTrackingUrl(shipment.trackingUrl);
+  const carrierLabel = shipment.carrierName ?? (shipment.deliveredAt ? 'Hand delivered by PopBox Studio' : 'Carrier pending');
+
+  return (
+    <section className="border-t border-border pt-8"><h2 className="text-lg font-semibold">Shipment</h2><div className="mt-3 text-sm leading-6 text-muted-foreground">{shipment.deliveredAt ? <p className="font-medium text-foreground">Delivered {formatDate(shipment.deliveredAt)}</p> : null}<p>{carrierLabel}</p>{shipment.trackingNumber ? <p>Tracking {shipment.trackingNumber}</p> : null}{trackingUrl ? <a href={trackingUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline">View tracking <ExternalLink className="h-3.5 w-3.5" /></a> : null}</div></section>
+  );
+}
+
 export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }) {
   const order = useMemo(() => normalizeAccountOrderDetail(rawOrder), [rawOrder]);
   const queryClient = useQueryClient();
@@ -55,7 +65,6 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
   const city = readAddressValue(address, 'city');
   const province = readAddressValue(address, 'province', 'state');
   const postalCode = readAddressValue(address, 'postalCode', 'postal_code');
-  const trackingUrl = safeTrackingUrl(order.shipment?.trackingUrl ?? null);
   const resultById = new Map(results.map((result) => [result.id, result]));
   const unrevealedCount = results.filter((result) => !result.revealedAt && !result.voidedAt).length;
 
@@ -165,7 +174,7 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
           </section>
 
           {order.shipment ? (
-            <section className="border-t border-border pt-8"><h2 className="text-lg font-semibold">Shipment</h2><div className="mt-3 text-sm leading-6 text-muted-foreground"><p>{order.shipment.carrierName ?? 'Carrier pending'}</p>{order.shipment.trackingNumber ? <p>Tracking {order.shipment.trackingNumber}</p> : null}{trackingUrl ? <a href={trackingUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline">View tracking <ExternalLink className="h-3.5 w-3.5" /></a> : null}</div></section>
+            <ShipmentSection shipment={order.shipment} />
           ) : null}
 
         </div>

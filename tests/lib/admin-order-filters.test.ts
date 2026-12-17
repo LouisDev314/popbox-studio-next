@@ -11,7 +11,8 @@ import { adminOrderKeys } from '@/lib/admin-query-keys';
 describe('admin order filters', () => {
   it('parses only supported order statuses and sorts from URL params', () => {
     expect(parseAdminOrderStatusParam('paid')).toBe('paid');
-    expect(parseAdminOrderStatusParam('delivered')).toBeUndefined();
+    expect(parseAdminOrderStatusParam('delivered')).toBe('delivered');
+    expect(parseAdminOrderStatusParam('lost_in_transit')).toBeUndefined();
     expect(parseAdminOrderStatusParam(undefined)).toBeUndefined();
 
     expect(parseAdminOrderSortParam('total_desc')).toBe('total_desc');

@@ -422,7 +422,7 @@ export function trackBeginCheckout(items: ICartItem[]): boolean {
 export function isAnalyticsPurchaseOrder(order: IOrderDetail): boolean {
   return Boolean(
     order.paidAt
-    && ['paid', 'paid_needs_attention', 'packed', 'shipped'].includes(order.status)
+    && ['paid', 'paid_needs_attention', 'packed', 'shipped', 'delivered'].includes(order.status)
     && order.publicId?.trim(),
   );
 }

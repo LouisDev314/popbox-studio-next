@@ -353,7 +353,7 @@ describe('CheckoutSuccessEffects', () => {
     expect(getPersistedWishlistItems()).toHaveLength(0);
   });
 
-  it.each<IOrderStatus>(['paid_needs_attention', 'packed', 'shipped'])(
+  it.each<IOrderStatus>(['paid_needs_attention', 'packed', 'shipped', 'delivered'])(
     'removes purchased cart items for finalized %s orders',
     async (status) => {
       act(() => {

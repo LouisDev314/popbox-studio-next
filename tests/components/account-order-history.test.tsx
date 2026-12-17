@@ -182,6 +182,33 @@ describe('account orders list', () => {
 });
 
 describe('account order detail', () => {
+  it.each([
+    { carrierName: null, trackingNumber: null, deliveredBy: 'Hand delivered by PopBox Studio' },
+    { carrierName: 'Canada Post', trackingNumber: 'TRACK-1', deliveredBy: 'Canada Post' },
+  ])('shows the delivered status, date and $deliveredBy', ({ carrierName, trackingNumber, deliveredBy }) => {
+    const deliveredAt = '2026-07-16T12:00:00.000Z';
+    const order: ICustomerOrderDetail = {
+      ...baseOrder,
+      status: 'delivered',
+      shipment: { carrierName, trackingNumber, trackingUrl: null, shippedAt: deliveredAt, deliveredAt },
+      includesLastOnePrize: false,
+      customerNote: null,
+      paidAt: '2026-07-14T12:01:00.000Z',
+      cancelledAt: null,
+      refundedAt: null,
+      shippingAddress: { line1: '1 Main Street', city: 'Edmonton', province: 'AB', postalCode: 'T5J 0N3', countryCode: 'CA' },
+      billingAddress: null,
+      customer: { email: 'customer@example.com', firstName: 'Ada', lastName: 'Lovelace', phone: null },
+      items: [],
+    };
+    renderWithQueryClient(<OrderDetail order={order} />);
+
+    expect(screen.getByText('Delivered', { selector: '[data-slot="badge"]' })).toBeInTheDocument();
+    expect(screen.getByText(/^Delivered Jul 16, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(deliveredBy)).toBeInTheDocument();
+    expect(screen.queryByText('Carrier pending')).not.toBeInTheDocument();
+  });
+
   it('renders mixed products prize-first without leaking unrevealed prize data', async () => {
     const user = userEvent.setup();
     const order: ICustomerOrderDetail = {

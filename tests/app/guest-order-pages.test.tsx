@@ -244,6 +244,47 @@ describe('guest order pages', () => {
     expect(screen.queryByText('Customer note should stay admin-only.')).not.toBeInTheDocument();
   });
 
+  it('tells the customer a delivered order has arrived and when', async () => {
+    vi.mocked(getPublicGuestOrder).mockResolvedValue({
+      attention: null,
+      billingAddress: null,
+      cancelledAt: null,
+      customer: { email: 'popbox@example.com', firstName: 'Pop', id: 'customer-1', lastName: 'Box', phone: null },
+      customerNote: null,
+      currency: 'CAD',
+      id: 'order-1',
+      items: [],
+      paidAt: '2026-01-01T00:01:00.000Z',
+      placedAt: '2026-01-01T00:00:00.000Z',
+      publicId: 'PBX-DLVR-0001',
+      refundedAt: null,
+      shipment: {
+        carrierName: null,
+        trackingNumber: null,
+        trackingUrl: null,
+        shippedAt: '2026-01-03T19:00:00.000Z',
+        deliveredAt: '2026-01-03T19:00:00.000Z',
+      },
+      shippingAddress: { city: 'Calgary', fullName: 'Pop Box', line1: '1 Main St', line2: '', postalCode: 'T2P 1J9', province: 'AB' },
+      shippingCents: 0,
+      status: 'delivered',
+      subtotalCents: 0,
+      taxCents: 0,
+      tickets: [],
+      totalCents: 0,
+    });
+
+    render(await GuestOrderPage({
+      params: Promise.resolve({ publicId: 'PBX-DLVR-0001' }),
+      searchParams: Promise.resolve({}),
+    }));
+
+    expect(screen.getByText('Order delivered')).toBeInTheDocument();
+    expect(screen.getByText(/^Your order has been delivered\. If anything is missing/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Your order will be processed/)).not.toBeInTheDocument();
+    expect(screen.getByText('Delivered Jan 3, 2026')).toBeInTheDocument();
+  });
+
   it('renders the initials fallback when a guest order item imageUrl is null', async () => {
     vi.mocked(getPublicGuestOrder).mockResolvedValue({
       attention: null,

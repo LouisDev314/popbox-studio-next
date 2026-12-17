@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { AxiosError, HttpStatusCode } from 'axios';
-import { AlertTriangle, ArrowLeft, Mail, Package, RefreshCw, Truck, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Mail, Package, PackageCheck, RefreshCw, Truck, XCircle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import QueryConfigs from '@/configs/api/query-config';
 import MutationConfigs from '@/configs/api/mutation-config';
@@ -43,6 +43,7 @@ const STATUS_CONFIG: Record<IOrderStatus, { label: string; bg: string; text: str
   paid: { label: 'Paid', bg: 'bg-primary/10', text: 'text-primary' },
   packed: { label: 'Packed', bg: 'bg-muted', text: 'text-foreground' },
   shipped: { label: 'Shipped', bg: 'border border-border/60 bg-card', text: 'text-foreground' },
+  delivered: { label: 'Delivered', bg: 'bg-emerald-50', text: 'text-emerald-700' },
   cancelled: { label: 'Cancelled', bg: 'bg-muted', text: 'text-muted-foreground' },
   refunded: { label: 'Refunded', bg: 'bg-muted', text: 'text-muted-foreground' },
   paid_needs_attention: { label: 'Needs Attention', bg: 'bg-primary/15', text: 'text-primary' },
@@ -50,6 +51,12 @@ const STATUS_CONFIG: Record<IOrderStatus, { label: string; bg: string; text: str
 };
 
 type ShipmentActionMode = 'ship' | 'edit';
+
+const DELIVERABLE_ORDER_STATUSES = new Set<IOrderStatus>(['paid', 'packed', 'shipped']);
+
+function formatDeliveredDate(value: string) {
+  return new Date(value).toLocaleDateString('en-CA', { dateStyle: 'medium' });
+}
 
 function createShipmentForm(shipment: IShipment | null): IShipmentFormValues {
   return {
@@ -162,8 +169,10 @@ interface IOrderActionButtonsProps {
   isShipmentUpdating: boolean;
   isResendingConfirmation: boolean;
   isRecoveringPayment: boolean;
+  isMarkingDelivered: boolean;
   onUpdateStatus: (newStatus: IOrderStatus) => void;
   onOpenShipment: () => void;
+  onOpenMarkDelivered: () => void;
   onResendConfirmation: () => void;
   onOpenPaymentRecovery: () => void;
 }
@@ -175,8 +184,10 @@ function OrderActionButtons({
   isShipmentUpdating,
   isResendingConfirmation,
   isRecoveringPayment,
+  isMarkingDelivered,
   onUpdateStatus,
   onOpenShipment,
+  onOpenMarkDelivered,
   onResendConfirmation,
   onOpenPaymentRecovery,
 }: IOrderActionButtonsProps) {
@@ -257,6 +268,20 @@ function OrderActionButtons({
           {shipmentActionMode === 'ship' ? 'Ship Order' : 'Edit Shipment'}
         </Button>
       ) : null}
+
+      {DELIVERABLE_ORDER_STATUSES.has(order.status) && !addressReviewRequired ? (
+        <Button
+          type="button"
+          onClick={onOpenMarkDelivered}
+          disabled={isMarkingDelivered}
+          variant="outline"
+          size="sm"
+          className="w-full justify-center gap-1.5 rounded-lg border-emerald-200 bg-emerald-50 px-4 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 sm:w-auto"
+        >
+          <PackageCheck className="h-4 w-4" />
+          Mark Delivered
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -286,6 +311,60 @@ function PaymentRecoveryDialog({ isOpen, isPending, onOpenChange, onConfirm }: I
           </Button>
           <Button type="button" disabled={isPending} onClick={onConfirm}>
             {isPending ? 'Reconciling...' : 'Confirm reconciliation'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface IMarkDeliveredDialogProps {
+  order: IAdminOrderDetail;
+  isOpen: boolean;
+  isPending: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+}
+
+function MarkDeliveredDialog({ order, isOpen, isPending, onOpenChange, onConfirm }: IMarkDeliveredDialogProps) {
+  const title = 'Mark order as delivered?';
+  const address = order.shippingAddress;
+  const hasTracking = Boolean(order.shipment?.trackingNumber);
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent title={title} className="rounded-2xl border-border/50 bg-card p-4 sm:max-w-md sm:p-6">
+        <DialogHeader>
+          <div className="text-xl font-semibold text-foreground">{title}</div>
+        </DialogHeader>
+        <DialogDescription className="text-sm leading-6 text-muted-foreground">
+          {hasTracking
+            ? 'Confirm the carrier delivered this order.'
+            : 'Confirm you handed this order to the customer.'}
+          {' '}This emails the customer a delivery thank-you and can&apos;t be undone.
+        </DialogDescription>
+        <dl className="mt-4 space-y-3 rounded-xl border border-border/40 bg-muted/30 p-4 text-sm">
+          <div>
+            <dt className="text-xs text-muted-foreground">Order</dt>
+            <dd className="break-all font-medium text-foreground">#{order.publicId}</dd>
+          </div>
+          {address ? (
+            <div>
+              <dt className="text-xs text-muted-foreground">Deliver to</dt>
+              <dd className="break-words text-foreground">
+                <p className="font-medium">{address.fullName ?? address.name}</p>
+                <p>{address.line1}{address.line2 ? `, ${address.line2}` : ''}</p>
+                <p>{address.city}, {address.state ?? address.province} {address.postalCode}</p>
+              </dd>
+            </div>
+          ) : null}
+        </dl>
+        <DialogFooter className="mt-6 flex-col-reverse gap-2 border-t border-border/20 pt-4 sm:flex-row">
+          <Button type="button" variant="secondary" disabled={isPending} onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="button" disabled={isPending} onClick={onConfirm}>
+            {isPending ? 'Marking delivered...' : 'Mark delivered'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -452,6 +531,42 @@ function OrderAttentionSection({ order }: { order: IAdminOrderDetail }) {
   );
 }
 
+function ShipmentDetailsCard({ shipment }: { shipment: IShipment | null }) {
+  const normalizedTrackingUrl = normalizeTrackingUrl(shipment?.trackingUrl);
+
+  return (
+    <div className="rounded-xl border border-border/30 bg-card p-4 shadow-sm sm:p-6">
+      <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Shipment Details</h2>
+      {shipment?.deliveredAt ? (
+        <div className="mb-3 space-y-0.5 text-sm">
+          <span className="block text-xs text-muted-foreground">Delivered</span>
+          <span className="font-medium text-foreground">{formatDeliveredDate(shipment.deliveredAt)}</span>
+        </div>
+      ) : null}
+      {shipment?.carrierName && shipment?.trackingNumber ? (
+        <div className="space-y-2 text-sm">
+          <div>
+            <span className="block text-xs text-muted-foreground">Carrier</span>
+            <span className="font-medium text-foreground">{shipment.carrierName}</span>
+          </div>
+          <div>
+            <span className="block text-xs text-muted-foreground">Tracking Number</span>
+            {normalizedTrackingUrl ? (
+              <a href={normalizedTrackingUrl} target="_blank" rel="noopener noreferrer" className="break-all font-medium text-primary hover:underline">{shipment.trackingNumber}</a>
+            ) : (
+              <span className="break-all font-medium text-foreground">{shipment.trackingNumber}</span>
+            )}
+          </div>
+        </div>
+      ) : shipment?.deliveredAt ? (
+        <p className="text-sm text-muted-foreground">Hand delivered</p>
+      ) : (
+        <p className="text-sm italic text-muted-foreground">Not shipped yet.</p>
+      )}
+    </div>
+  );
+}
+
 function OrderSidebar({
   order,
 }: {
@@ -466,8 +581,6 @@ function OrderSidebar({
       </section>
     );
   }
-
-  const normalizedTrackingUrl = normalizeTrackingUrl(order.shipment?.trackingUrl);
 
   return (
     <div className="min-w-0 space-y-6">
@@ -502,27 +615,7 @@ function OrderSidebar({
         )}
       </div>
 
-      <div className="rounded-xl border border-border/30 bg-card p-4 shadow-sm sm:p-6">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Shipment Details</h2>
-        {order.shipment?.carrierName && order.shipment?.trackingNumber ? (
-          <div className="space-y-2 text-sm">
-            <div>
-              <span className="block text-xs text-muted-foreground">Carrier</span>
-              <span className="font-medium text-foreground">{order.shipment.carrierName}</span>
-            </div>
-            <div>
-              <span className="block text-xs text-muted-foreground">Tracking Number</span>
-              {normalizedTrackingUrl ? (
-                <a href={normalizedTrackingUrl} target="_blank" rel="noopener noreferrer" className="break-all font-medium text-primary hover:underline">{order.shipment.trackingNumber}</a>
-              ) : (
-                <span className="break-all font-medium text-foreground">{order.shipment.trackingNumber}</span>
-              )}
-            </div>
-          </div>
-        ) : (
-          <p className="text-sm italic text-muted-foreground">Not shipped yet.</p>
-        )}
-      </div>
+      <ShipmentDetailsCard shipment={order.shipment} />
     </div>
   );
 }
@@ -615,6 +708,7 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
   const queryClient = useQueryClient();
   const [isShipmentDialogOpen, setIsShipmentDialogOpen] = useState(false);
   const [isPaymentRecoveryDialogOpen, setIsPaymentRecoveryDialogOpen] = useState(false);
+  const [isMarkDeliveredDialogOpen, setIsMarkDeliveredDialogOpen] = useState(false);
   const [shipmentForm, setShipmentForm] = useState<IShipmentFormValues>(createShipmentForm(null));
   const [reviewReason, setReviewReason] = useState<ShippingAddressReviewReason | ''>('');
   const [actionFeedback, setActionFeedback] = useState<OrderActionFeedback | null>(null);
@@ -669,6 +763,22 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
       setActionFeedback({
         type: 'error',
         message: getAdminOrderActionErrorMessage(error, 'Failed to update order status.'),
+      });
+    },
+  });
+
+  const { mutation: markDelivered, isPending: isMarkingDelivered } = useCustomizeMutation({
+    mutationFn: MutationConfigs.updateAdminOrderStatus,
+    onSuccess: async () => {
+      setIsMarkDeliveredDialogOpen(false);
+      await refreshOrderQueries();
+      setActionFeedback({ type: 'success', message: 'Order marked delivered.' });
+    },
+    onError: (error) => {
+      setIsMarkDeliveredDialogOpen(false);
+      setActionFeedback({
+        type: 'error',
+        message: getAdminOrderActionErrorMessage(error, 'Failed to mark the order delivered.'),
       });
     },
   });
@@ -789,6 +899,12 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
     resendConfirmation(nextAdminOrderId);
   };
 
+  const handleMarkDelivered = () => {
+    setActionFeedback(null);
+    const nextAdminOrderId = resolveAdminOrderId();
+    if (nextAdminOrderId) markDelivered({ adminOrderId: nextAdminOrderId, data: { status: 'delivered' } });
+  };
+
   const handleRecoverPayment = () => {
     setActionFeedback(null);
     const nextAdminOrderId = resolveAdminOrderId();
@@ -819,8 +935,10 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
             isShipmentUpdating={isShipmentUpdating}
             isResendingConfirmation={isResendingConfirmation}
             isRecoveringPayment={isRecoveringPayment}
+            isMarkingDelivered={isMarkingDelivered}
             onUpdateStatus={handleUpdateStatus}
             onOpenShipment={handleOpenShipment}
+            onOpenMarkDelivered={() => setIsMarkDeliveredDialogOpen(true)}
             onResendConfirmation={handleResendConfirmation}
             onOpenPaymentRecovery={() => setIsPaymentRecoveryDialogOpen(true)}
           />
@@ -892,6 +1010,14 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
         onOpenChange={setIsShipmentDialogOpen}
         onShipmentFormChange={setShipmentForm}
         onSubmit={handleShipmentSubmit}
+      />
+
+      <MarkDeliveredDialog
+        order={order}
+        isOpen={isMarkDeliveredDialogOpen}
+        isPending={isMarkingDelivered}
+        onOpenChange={setIsMarkDeliveredDialogOpen}
+        onConfirm={handleMarkDelivered}
       />
 
       <PaymentRecoveryDialog

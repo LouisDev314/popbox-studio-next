@@ -21,6 +21,7 @@ const FINALIZED_CHECKOUT_ORDER_STATUSES = new Set<IOrderStatus>([
   'paid',
   'packed',
   'shipped',
+  'delivered',
   'paid_needs_attention',
 ]);
 

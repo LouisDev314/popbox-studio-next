@@ -292,11 +292,92 @@ describe('AdminOrderDetailPageClient', () => {
     const approve = await screen.findByRole('button', { name: 'Approve saved address' });
     expect(approve).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Mark Packed' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark Delivered' })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Verification reason'), 'carrier_verified');
     await userEvent.click(approve);
     await waitFor(() => expect(review.mock.calls[0]?.[0]).toEqual({ adminOrderId: 'order-1', reason: 'carrier_verified' }));
     expect(await screen.findByText('Carrier verified the exact address')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mark Packed' })).toBeEnabled();
+  });
+
+  it.each(['paid', 'packed', 'shipped'] as const)('offers Mark Delivered for %s orders', async (status) => {
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createOrder({ status })));
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    expect(await screen.findByRole('button', { name: 'Mark Delivered' })).toBeEnabled();
+  });
+
+  it.each(['pending_payment', 'delivered', 'refunded', 'cancelled', 'paid_needs_attention'] as const)(
+    'hides Mark Delivered for %s orders',
+    async (status) => {
+      vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createOrder({ status })));
+      renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+      await screen.findByRole('heading', { name: 'Order #PBX-1001' });
+      expect(screen.queryByRole('button', { name: 'Mark Delivered' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('confirms the destination before marking a hand delivery delivered', async () => {
+    const user = userEvent.setup();
+    const deliveredAt = '2026-04-03T18:00:00.000Z';
+    const delivered = createOrder({
+      status: 'delivered',
+      shipment: { carrierName: null, trackingNumber: null, trackingUrl: null, shippedAt: deliveredAt, deliveredAt },
+    });
+    const fetchOrder = vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createOrder({ status: 'packed' })));
+    const updateStatus = vi.spyOn(MutationConfigs, 'updateAdminOrderStatus').mockImplementation(async () => {
+      fetchOrder.mockResolvedValue(createResponse(delivered));
+      return createResponse(delivered);
+    });
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Mark Delivered' }));
+    expect(updateStatus).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('dialog', { name: 'Mark order as delivered?' });
+    expect(dialog).toHaveAccessibleDescription(/Confirm you handed this order to the customer\. This emails the customer/);
+    expect(within(dialog).getByText('123 Queen St')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Mark delivered' }));
+
+    await waitFor(() => expect(updateStatus.mock.calls[0]?.[0]).toEqual({ adminOrderId: 'order-1', data: { status: 'delivered' } }));
+    expect(await screen.findByText('Order marked delivered.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Mark order as delivered?' })).not.toBeInTheDocument());
+    expect(await screen.findByText('Hand delivered')).toBeInTheDocument();
+    expect(screen.getByText(new Date(deliveredAt).toLocaleDateString('en-CA', { dateStyle: 'medium' }))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark Delivered' })).not.toBeInTheDocument();
+  });
+
+  it('leaves the order alone when the delivery confirmation is cancelled', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createOrder({ status: 'paid' })));
+    const updateStatus = vi.spyOn(MutationConfigs, 'updateAdminOrderStatus');
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Mark Delivered' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mark order as delivered?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(updateStatus).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Mark order as delivered?' })).not.toBeInTheDocument());
+  });
+
+  it('shows the backend reason when marking delivered fails', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createOrder({ status: 'shipped' })));
+    vi.spyOn(MutationConfigs, 'updateAdminOrderStatus').mockRejectedValue(new AxiosError(
+      'Conflict',
+      'ERR_BAD_REQUEST',
+      undefined,
+      undefined,
+      { ...createResponse(null), status: 409, data: { ...createResponse(null).data, message: 'This order has a pending Stripe refund. Retry after the refund is resolved.' } },
+    ));
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Mark Delivered' }));
+    await user.click(screen.getByRole('button', { name: 'Mark delivered' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This order has a pending Stripe refund.');
   });
 
 });

@@ -5,6 +5,7 @@ export type IOrderStatus =
   | 'paid'
   | 'packed'
   | 'shipped'
+  | 'delivered'
   | 'cancelled'
   | 'refunded'
   | 'paid_needs_attention'

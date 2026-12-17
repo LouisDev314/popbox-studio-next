@@ -6,6 +6,7 @@ export const ORDER_STATUS_LABELS: Record<IOrderStatus, string> = {
   paid: 'Paid',
   packed: 'Packed',
   shipped: 'Shipped',
+  delivered: 'Delivered',
   cancelled: 'Cancelled',
   refunded: 'Refunded',
   paid_needs_attention: 'Payment review',
