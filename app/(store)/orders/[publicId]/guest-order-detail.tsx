@@ -59,7 +59,7 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
         </div>
         <p className="mx-auto max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7 mt-8">
           {isDelivered
-            ? 'Your order has been delivered. If anything is missing or damaged, reply to your delivery email within 48 hours and we’ll make it right.'
+            ? 'Your order has been delivered. If anything is missing or incorrect, reply to your delivery email within 48 hours and we’ll make it right.'
             : 'Your order will be processed within 2 business days. We’ll email you as soon as it ships.'}
         </p>
       </div>
