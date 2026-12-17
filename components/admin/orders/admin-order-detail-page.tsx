@@ -402,6 +402,11 @@ function OrderItemImage({
   );
 }
 
+function variantLabel(name: string | null | undefined, sku: string | null | undefined) {
+  const parts = [name && name.trim().toLowerCase() !== 'default' ? name : null, sku].filter(Boolean);
+  return parts.join(' · ');
+}
+
 function OrderItemsSection({ order }: { order: IAdminOrderDetail }) {
   return (
     <div className="overflow-hidden rounded-xl border border-border/30 bg-card shadow-sm">
@@ -423,14 +428,12 @@ function OrderItemsSection({ order }: { order: IAdminOrderDetail }) {
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <p className="min-w-0 break-words font-medium text-foreground group-hover:text-primary group-hover:underline">{item.productName}</p>
-                {item.variantName ? (
-                  <p className="min-w-0 break-all text-sm text-muted-foreground">
-                    {item.variantName}{item.variantSku ? ` · ${item.variantSku}` : ''}
-                  </p>
-                ) : null}
                 <p className="shrink-0 font-medium text-foreground">{formatPrice(item.lineTotalCents, order.currency)}</p>
               </div>
-              <p className="mt-1 text-sm capitalize text-muted-foreground">{item.productType} Product</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                <span className="capitalize">{item.productType} Product</span>
+                {variantLabel(item.variantName, item.variantSku) ? ` · ${variantLabel(item.variantName, item.variantSku)}` : ''}
+              </p>
               <div className="mt-auto flex flex-col gap-2 text-sm sm:flex-row sm:justify-between">
                 <p className="text-muted-foreground">{formatPrice(item.unitPriceCents, order.currency)}</p>
                 <p className="font-medium text-muted-foreground">Qty: {item.quantity}</p>
@@ -477,7 +480,6 @@ function OrderTicketsSection({ order }: { order: IAdminOrderDetail }) {
         {order.tickets.map((ticket) => (
           <div key={ticket.id} className="flex flex-col gap-3 p-4 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="shrink-0 font-mono font-medium text-muted-foreground">#{ticket.ticketNumber}</span>
               <span className="min-w-0 truncate text-foreground">{ticket.kujiProduct.name}</span>
             </div>
             <div className="min-w-0 break-words text-left sm:text-right">
