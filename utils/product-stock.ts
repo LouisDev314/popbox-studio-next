@@ -19,6 +19,9 @@ interface IProductInventoryState {
 
 export const MAX_IN_CART_MESSAGE = 'You already have the maximum available quantity in your cart.';
 
+/** Per-line cap shared with the backend (`CHECKOUT_MAX_ITEM_QUANTITY`) and the checkout request schema. */
+export const MAX_CART_LINE_QUANTITY = 20;
+
 function normalizeTicketCount(value: number | null | undefined): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     return 0;
@@ -187,6 +190,22 @@ export function getProductSellableQuantity(product: TProductStockLike): number {
   return product.isSoldOut ? 0 : 20;
 }
 
+/** How many of this product one cart line may hold: what's sellable, never more than the per-line cap. */
+export function getProductCartQuantityLimit(product: TProductStockLike): number {
+  return Math.min(getProductSellableQuantity(product), MAX_CART_LINE_QUANTITY);
+}
+
+/** True when the per-line cap, not remaining stock, is what stops the shopper adding more. */
+export function isOrderLineLimitBinding(product: TProductStockLike): boolean {
+  return getProductSellableQuantity(product) > MAX_CART_LINE_QUANTITY;
+}
+
+export function getOrderLineLimitMessage(product: Pick<IProductCard, 'productType'>): string {
+  return isKujiProduct(product)
+    ? `Up to ${MAX_CART_LINE_QUANTITY} tickets per order.`
+    : `Up to ${MAX_CART_LINE_QUANTITY} per order.`;
+}
+
 export function getRemainingQuantityMessage(product: Pick<IProductCard, 'productType'>, quantity: number): string {
   if (isKujiProduct(product)) {
     return `${quantity} ticket${quantity === 1 ? '' : 's'} left.`;
@@ -206,12 +225,16 @@ export function getProductSoldOutMessage(product: Pick<IProductCard, 'productTyp
 export function getProductCartLimitMessage(product: TProductStockLike, quantity: number): string | null {
   const sellableQuantity = getProductSellableQuantity(product);
 
-  if (quantity < sellableQuantity) {
+  if (quantity < getProductCartQuantityLimit(product)) {
     return null;
   }
 
   if (sellableQuantity <= 0) {
     return getProductSoldOutMessage(product);
+  }
+
+  if (isOrderLineLimitBinding(product)) {
+    return getOrderLineLimitMessage(product);
   }
 
   if (quantity > sellableQuantity) {

@@ -3,8 +3,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AxiosError } from 'axios';
 import Link from 'next/link';
-import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type Control, Controller, useForm, useWatch } from 'react-hook-form';
+import { type KeyboardEvent, type ReactNode, type Ref, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type Control, Controller, type FieldPath, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import MutationConfigs from '@/configs/api/mutation-config';
@@ -85,6 +85,19 @@ const checkoutFormSchema = z.object({
 });
 
 type CheckoutFormValues = z.infer<typeof checkoutFormSchema>;
+
+// Form order, so the hint lists problems in the order the shopper meets them. Labels match the visible field labels.
+const CHECKOUT_FIELD_LABELS: ReadonlyArray<readonly [FieldPath<CheckoutFormValues>, string]> = [
+  ['email', 'Email'],
+  ['phone', 'Phone'],
+  ['shippingAddress.fullName', 'Full name'],
+  ['shippingAddress.line1', 'Street address'],
+  ['shippingAddress.line2', 'Apartment, suite, etc.'],
+  ['shippingAddress.city', 'City'],
+  ['shippingAddress.province', 'Province'],
+  ['shippingAddress.postalCode', 'Postal code'],
+  ['customerNote', 'Order note'],
+];
 
 type WatchedCheckoutFormValues = Partial<Omit<CheckoutFormValues, 'shippingAddress'>> & {
   shippingAddress?: Partial<CheckoutFormValues['shippingAddress']>;
@@ -198,7 +211,7 @@ function isCheckoutReady(params: {
   );
 }
 
-function AddressAutocompleteInput(props: {
+function AddressAutocompleteInput({ inputRef, ...props }: {
   disabled: boolean;
   field: {
     name: string;
@@ -206,6 +219,8 @@ function AddressAutocompleteInput(props: {
     onChange: (value: string) => void;
     value: string;
   };
+  // Lets React Hook Form focus this field when it is the first one with a problem.
+  inputRef: Ref<HTMLInputElement>;
   invalid: boolean;
   onAddressSelected: (values: Partial<CheckoutFormValues['shippingAddress']>) => void;
   onManualAddressChanged: () => void;
@@ -269,12 +284,15 @@ function AddressAutocompleteInput(props: {
   return (
     <div className="relative">
       <Input
+        ref={inputRef}
         id="checkout-line1"
         name={props.field.name}
         autoComplete="address-line1"
         value={props.field.value}
         disabled={props.disabled}
+        aria-required="true"
         aria-invalid={props.invalid}
+        aria-describedby={props.invalid ? 'checkout-line1-error' : undefined}
         aria-autocomplete="list"
         aria-controls={visibleSuggestions.length > 0 ? listboxId : undefined}
         aria-expanded={visibleSuggestions.length > 0}
@@ -488,7 +506,8 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
         province: undefined,
       },
     },
-    mode: 'onChange',
+    // Flag a field once the shopper leaves it, then re-check as they fix it.
+    mode: 'onTouched',
     resolver: zodResolver(checkoutFormSchema),
   });
 
@@ -875,6 +894,22 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
     quoteState,
     requestIsValid: requestResult.success && sessionRequestResult.success,
   });
+  // An unfinished form shouldn't leave a dead button: pressing it validates, focuses the first
+  // problem and lists what's left. Every other blocker (quote, confirmation, cart issues) still disables it.
+  const isFormIncomplete = !requestResult.success || !sessionRequestResult.success;
+  const canRevealFormProblems = isFormIncomplete
+    && isAuthResolved
+    && hasHydrated
+    && items.length > 0
+    && invalidItems.length === 0
+    && !isCheckingOut
+    && !activeConfirmation;
+  const { submitCount } = form.formState;
+  const incompleteFieldLabels = submitCount > 0
+    ? CHECKOUT_FIELD_LABELS
+      .filter(([name]) => form.getFieldState(name, form.formState).invalid)
+      .map(([, label]) => label)
+    : [];
   const blockingMessage = hasCheckoutSessionSucceeded
     ? checkoutErrorMessage
     : formErrorMessage
@@ -1021,6 +1056,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
         data-testid="cart-checkout-layout"
         noValidate
         onSubmit={(event) => {
+          // React Hook Form focuses the first invalid field when validation fails.
           void form.handleSubmit(handleSubmitCheckout)(event);
         }}
       >
@@ -1032,7 +1068,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
               <h2 className="text-2xl font-semibold tracking-tight text-foreground">Checkout details</h2>
               {auth.status === 'signedOut' ? (
                 <p className="text-sm text-muted-foreground">
-                  <Link href="/account/sign-in?next=%2Fcart" className="font-medium text-foreground underline underline-offset-4 hover:text-primary">
+                  <Link href="/account/sign-in?next=%2Fcart" className="font-medium text-foreground underline underline-offset-4 hover:text-primary-ink">
                     Sign in for order history
                   </Link>
                 </p>
@@ -1054,10 +1090,12 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                           type="email"
                           autoComplete="email"
                           disabled={isCheckingOut || auth.status === 'customer'}
+                          aria-required="true"
                           aria-invalid={fieldState.invalid}
+                          aria-describedby={fieldState.invalid ? 'checkout-email-error' : undefined}
                           className={cn(fieldState.invalid && invalidControlClassName)}
                         />
-                        {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
+                        {fieldState.invalid ? <FieldError id="checkout-email-error" errors={[fieldState.error]} /> : null}
                       </Field>
                     )}
                   />
@@ -1081,6 +1119,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                             disabled={isCheckingOut}
                             aria-required="true"
                             aria-invalid={showError}
+                            aria-describedby={showError ? 'checkout-phone-error' : undefined}
                             className={cn(showError && invalidControlClassName)}
                             onBlur={() => {
                               const formattedPhone = formatCanadianPhone(field.value);
@@ -1091,7 +1130,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                               void form.trigger('phone');
                             }}
                           />
-                          {showError ? <FieldError errors={[fieldState.error]} /> : null}
+                          {showError ? <FieldError id="checkout-phone-error" errors={[fieldState.error]} /> : null}
                         </Field>
                       );
                     }}
@@ -1131,10 +1170,12 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                         id="checkout-full-name"
                         autoComplete="name"
                         disabled={isCheckingOut}
+                        aria-required="true"
                         aria-invalid={fieldState.invalid}
+                        aria-describedby={fieldState.invalid ? 'checkout-full-name-error' : undefined}
                         className={cn(fieldState.invalid && invalidControlClassName)}
                       />
-                      {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
+                      {fieldState.invalid ? <FieldError id="checkout-full-name-error" errors={[fieldState.error]} /> : null}
                     </Field>
                   )}
                 />
@@ -1148,6 +1189,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                       <AddressAutocompleteInput
                         disabled={isCheckingOut}
                         field={field}
+                        inputRef={field.ref}
                         invalid={fieldState.invalid}
                         onManualAddressChanged={clearAddressConfirmationForManualEdit}
                         onAddressSelected={(values) => {
@@ -1177,7 +1219,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                           form.setValue('shippingAddress.countryCode', values.countryCode, { shouldDirty: true, shouldValidate: true });
                         }}
                       />
-                      {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
+                      {fieldState.invalid ? <FieldError id="checkout-line1-error" errors={[fieldState.error]} /> : null}
                     </Field>
                   )}
                 />
@@ -1217,14 +1259,16 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                           id="checkout-city"
                           autoComplete="address-level2"
                           disabled={isCheckingOut}
+                          aria-required="true"
                           aria-invalid={fieldState.invalid}
+                          aria-describedby={fieldState.invalid ? 'checkout-city-error' : undefined}
                           className={cn(fieldState.invalid && invalidControlClassName)}
                           onChange={(event) => {
                             clearAddressConfirmationForManualEdit();
                             field.onChange(event.target.value);
                           }}
                         />
-                        {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
+                        {fieldState.invalid ? <FieldError id="checkout-city-error" errors={[fieldState.error]} /> : null}
                       </Field>
                     )}
                   />
@@ -1236,11 +1280,14 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                       <Field data-invalid={fieldState.invalid}>
                         <FieldLabel htmlFor="checkout-province">Province</FieldLabel>
                         <select
+                          ref={field.ref}
                           id="checkout-province"
                           name={field.name}
                           value={field.value ?? ''}
                           disabled={isCheckingOut}
+                          aria-required="true"
                           aria-invalid={fieldState.invalid}
+                          aria-describedby={fieldState.invalid ? 'checkout-province-error' : undefined}
                           className={cn(
                             'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50',
                             fieldState.invalid && 'border-destructive/80 focus:border-destructive focus:ring-destructive/20',
@@ -1258,7 +1305,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                             </option>
                           ))}
                         </select>
-                        {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
+                        {fieldState.invalid ? <FieldError id="checkout-province-error" errors={[fieldState.error]} /> : null}
                       </Field>
                     )}
                   />
@@ -1274,14 +1321,16 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                           id="checkout-postal-code"
                           autoComplete="postal-code"
                           disabled={isCheckingOut}
+                          aria-required="true"
                           aria-invalid={fieldState.invalid}
+                          aria-describedby={fieldState.invalid ? 'checkout-postal-code-error' : undefined}
                           className={cn(fieldState.invalid && invalidControlClassName)}
                           onChange={(event) => {
                             clearAddressConfirmationForManualEdit();
                             field.onChange(event.target.value);
                           }}
                         />
-                        {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
+                        {fieldState.invalid ? <FieldError id="checkout-postal-code-error" errors={[fieldState.error]} /> : null}
                       </Field>
                     )}
                   />
@@ -1336,11 +1385,21 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
             size="lg"
             className="h-12 w-full rounded-full text-base font-semibold"
             data-testid="cart-checkout-submit"
-            disabled={!canCheckout}
+            disabled={!canCheckout && !canRevealFormProblems}
             isPending={isCheckingOut}
+            aria-describedby={incompleteFieldLabels.length > 0 ? 'cart-checkout-incomplete' : undefined}
           />
 
-          <p className="px-2 text-center text-xs leading-5 text-muted-foreground/80" data-testid="cart-checkout-terms-notice">
+          <p
+            id="cart-checkout-incomplete"
+            className="px-2 text-center text-sm font-medium text-destructive empty:hidden"
+            aria-live="polite"
+            data-testid="cart-checkout-incomplete"
+          >
+            {incompleteFieldLabels.length > 0 ? `Complete: ${incompleteFieldLabels.join(', ')}.` : null}
+          </p>
+
+          <p className="px-2 text-center text-xs leading-5 text-muted-foreground" data-testid="cart-checkout-terms-notice">
             By placing your order, you agree to our{' '}
             <Link href="/legal/terms" className="underline underline-offset-2 transition-colors hover:text-foreground">
               Terms of Service

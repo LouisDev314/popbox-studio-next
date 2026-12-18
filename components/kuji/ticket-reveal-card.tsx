@@ -179,7 +179,8 @@ export function TicketRevealCard(props: ITicketRevealCardProps) {
           isRevealed && 'transform-[rotateY(180deg)]',
         )}
       >
-        <div className="absolute inset-0 backface-hidden">
+        {/* Only the face that is showing is exposed: a flipped card must not read out (or focus) its hidden side. */}
+        <div className="absolute inset-0 backface-hidden" aria-hidden={isRevealed || undefined} inert={isRevealed}>
           <TicketFace
             isInteractive={!isRevealed}
             ariaLabel={`Reveal ticket for ${props.ticket.kujiProduct.name}`}
@@ -207,7 +208,7 @@ export function TicketRevealCard(props: ITicketRevealCardProps) {
           ) : null}
         </div>
 
-        <div className="absolute inset-0 backface-hidden [transform:rotateY(180deg)]">
+        <div className="absolute inset-0 backface-hidden [transform:rotateY(180deg)]" aria-hidden={!isRevealed || undefined}>
           <TicketFace>
             <TicketMeta
               eyebrow={prize ? getPrizeTierLabel(prize.prizeTier) : 'Prize revealed'}

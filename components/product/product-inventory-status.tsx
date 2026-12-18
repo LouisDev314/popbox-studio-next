@@ -32,7 +32,7 @@ export function ProductInventoryStatus(props: IProductInventoryStatusProps) {
     return (
       <div
         className={cn(
-          'mt-5 w-fit rounded-2xl px-4 py-2 bg-primary/12 text-primary',
+          'mt-5 w-fit rounded-2xl px-4 py-2 bg-primary/12 text-primary-ink',
           props.className,
         )}
         data-testid="product-inventory-status"
@@ -79,7 +79,7 @@ function getCardTextClasses(
   }
 
   if (status === 'low_stock') {
-    return 'text-primary';
+    return 'text-primary-ink';
   }
 
   return 'text-emerald-600';
@@ -92,5 +92,5 @@ function getDetailTextClasses(
     return 'text-destructive';
   }
 
-  return 'text-primary';
+  return 'text-primary-ink';
 }

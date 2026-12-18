@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import QueryConfigs from '@/configs/api/query-config';
 import useCustomizeQuery from '@/hooks/use-customize-query';
+import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import type { IStoreBannerItem, IStoreBannerSettings } from '@/interfaces/settings';
 import { cn } from '@/lib/utils';
 
@@ -147,6 +148,8 @@ function StoreBannerCarousel(props: {
   );
   const [emblaRef, emblaApi] = useEmblaCarousel(emblaOptions);
   const [isPaused, setIsPaused] = useState(false);
+  // Announcements still change on the arrows; they just don't move by themselves for people who asked for less motion.
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [timerResetKey, setTimerResetKey] = useState(0);
 
   const resetAutoPlayTimer = useCallback(() => {
@@ -164,7 +167,7 @@ function StoreBannerCarousel(props: {
   }, [emblaApi, resetAutoPlayTimer]);
 
   useEffect(() => {
-    if (!autoRotate || isPaused || !emblaApi) {
+    if (!autoRotate || isPaused || prefersReducedMotion || !emblaApi) {
       return undefined;
     }
 
@@ -175,7 +178,7 @@ function StoreBannerCarousel(props: {
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [autoRotate, emblaApi, isPaused, timerResetKey]);
+  }, [autoRotate, emblaApi, isPaused, prefersReducedMotion, timerResetKey]);
 
   return (
     <StoreBannerShell

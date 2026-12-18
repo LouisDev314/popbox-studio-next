@@ -593,7 +593,7 @@ export default function TicketDrawing({
           </Link> : <span />}
 
           <div className="flex rounded-full border border-border bg-muted/50 px-4 py-1.5 text-sm font-semibold tracking-wide">
-            <span className="text-primary">{counts.revealed}</span>
+            <span className="text-primary-ink">{counts.revealed}</span>
             <span className="mx-1 text-muted-foreground">/</span>
             <span className="text-foreground">{counts.total} Revealed</span>
           </div>
@@ -615,7 +615,7 @@ export default function TicketDrawing({
                 : null}
             </p>
             {allRevealed && viewData.includesLastOnePrize ? (
-              <p className="mt-2 font-semibold text-primary">You also received the Last One Prize.</p>
+              <p className="mt-2 font-semibold text-primary-ink">You also received the Last One Prize.</p>
             ) : null}
           </div>
 

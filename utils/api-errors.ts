@@ -238,15 +238,20 @@ export function getCheckoutQuoteErrorMessage(
 }
 
 function collectValidationMessages(
-  value: IApiValidationErrors | undefined,
+  value: IApiValidationErrors | null | undefined,
   path = '',
 ): string[] {
-  if (value === undefined) {
+  // Error bodies come off the wire, so nulls, numbers and booleans can appear at any depth.
+  if (value === undefined || value === null) {
     return [];
   }
 
   if (typeof value === 'string') {
     return path ? [`${path}: ${value}`] : [value];
+  }
+
+  if (typeof value !== 'object') {
+    return [];
   }
 
   if (Array.isArray(value)) {

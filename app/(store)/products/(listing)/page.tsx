@@ -33,7 +33,7 @@ export async function generateMetadata(props: ProductsPageProps): Promise<Metada
   const type = seoState.type;
   const noIndex = !seoState.shouldIndex;
 
-  if (sort === 'trending') {
+  if (sort === 'trending' && !collection && !type) {
     return createPageMetadata({
       title: 'Trending products',
       description: truncateMetaDescription(

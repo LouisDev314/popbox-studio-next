@@ -202,7 +202,7 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
               <Link
                 key={collection.id}
                 href={`/collections/${encodeURIComponent(collection.slug)}`}
-                className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-primary transition-all duration-150 hover:border-primary/50 hover:bg-primary/15 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-primary-ink transition-all duration-150 hover:border-primary/50 hover:bg-primary/15 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 {collection.name}
               </Link>
@@ -216,7 +216,7 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
           {product.productType === 'kuji' ? (
             <>
               <div className="mt-5 flex flex-wrap items-end gap-2">
-                <span className="text-2xl font-semibold text-primary">
+                <span className="text-2xl font-semibold text-primary-ink">
                   {formatPrice(product.priceCents, product.currency)}
                 </span>
                 <span className="text-sm text-muted-foreground">per ticket</span>

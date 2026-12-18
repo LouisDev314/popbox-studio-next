@@ -109,10 +109,14 @@ export const getPublicProductRecommendations = cache(
   },
 );
 
+// The search API ranks by relevance and has no paging, so ask for its maximum page (openapi: limit ≤ 50).
+export const SEARCH_RESULTS_LIMIT = 50;
+
 export async function getPublicSearchResults(query: string): Promise<IProductListPage> {
   return readPublicData<IProductListPage>('/api/v1/search', {
     params: {
       q: query,
+      limit: SEARCH_RESULTS_LIMIT,
     },
   });
 }

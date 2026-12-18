@@ -42,7 +42,8 @@ describe('GuestOrderMeta', () => {
     expect(screen.getByText('Order Number')).toBeInTheDocument();
     expect(screen.getByText('pbs-123456')).toBeInTheDocument();
     expect(screen.getByText('Placed on')).toBeInTheDocument();
-    expect(screen.getByText(new Date('2026-04-20T00:00:00.000Z').toLocaleDateString())).toBeInTheDocument();
+    // Midnight UTC is still the 19th in the store's timezone (America/Edmonton).
+    expect(screen.getByText('Apr 19, 2026')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy order number' })).toBeInTheDocument();
   });
 

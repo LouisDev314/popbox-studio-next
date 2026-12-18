@@ -65,6 +65,20 @@ describe('cart storage v3', () => {
       .toBe(1);
   });
 
+  it('trims a stored Kuji line above the per-order cap instead of dropping it', () => {
+    const hydrated = hydrateCartItems([
+      createCartItem({
+        id: 'kuji-line',
+        product: { productType: 'kuji', defaultVariantId: null, hasVariantChoices: false },
+        variant: null,
+        quantity: 35,
+      }),
+    ]);
+
+    expect(hydrated.invalidItems).toHaveLength(0);
+    expect(hydrated.items[0]?.quantity).toBe(20);
+  });
+
   it('rejects v3 standard lines without a concrete variant', () => {
     const hydrated = hydrateCartItems([
       {

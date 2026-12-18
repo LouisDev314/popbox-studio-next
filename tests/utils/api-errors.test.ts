@@ -56,6 +56,24 @@ describe('getFriendlyErrorMessage', () => {
     expect(getFriendlyErrorMessage(error, 'Please try again later.')).toBe('Please try again later.');
   });
 
+  it('does not crash on null or scalar validation entries from the backend', () => {
+    const error = createAxiosError({
+      code: 400,
+      errors: { properties: { email: null, phone: { errors: ['Phone is required.'] }, flag: true, count: 3 } },
+      message: '',
+      success: false,
+    }, 400);
+
+    expect(() => getFriendlyErrorMessage(error, 'Fallback message.')).not.toThrow();
+    expect(getFriendlyErrorMessage(error, 'Fallback message.')).toBe('properties.phone.errors[0]: Phone is required.');
+  });
+
+  it('falls back when the errors field itself is null', () => {
+    const error = createAxiosError({ code: 400, errors: null, message: '', success: false }, 400);
+
+    expect(getFriendlyErrorMessage(error, 'Fallback message.')).toBe('Fallback message.');
+  });
+
   it('maps network errors to a connection message', () => {
     const error = new AxiosError('Network Error');
 

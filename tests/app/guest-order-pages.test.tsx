@@ -285,6 +285,51 @@ describe('guest order pages', () => {
     expect(screen.getByText('Delivered Jan 3, 2026')).toBeInTheDocument();
   });
 
+  it.each([
+    ['refunded', 'Order refunded', 'This order was refunded', true],
+    ['cancelled', 'Order cancelled', 'This order was cancelled', true],
+    ['shipped', 'Order shipped', 'Your order is on its way', false],
+    ['pending_payment', 'Payment pending', 'We’re confirming your payment', false],
+  ] as const)('headlines a %s order by its current status', async (status, eyebrow, title, offersContact) => {
+    vi.mocked(getPublicGuestOrder).mockResolvedValue({
+      attention: null,
+      billingAddress: null,
+      cancelledAt: null,
+      customer: { email: 'popbox@example.com', firstName: 'Pop', id: 'customer-1', lastName: 'Box', phone: null },
+      customerNote: null,
+      currency: 'CAD',
+      id: 'order-1',
+      items: [],
+      paidAt: null,
+      placedAt: '2026-01-01T00:00:00.000Z',
+      publicId: 'PBX-STAT-0001',
+      refundedAt: null,
+      shipment: null,
+      shippingAddress: { city: 'Calgary', fullName: 'Pop Box', line1: '1 Main St', line2: '', postalCode: 'T2P 1J9', province: 'AB' },
+      shippingCents: 0,
+      status,
+      subtotalCents: 0,
+      taxCents: 0,
+      tickets: [],
+      totalCents: 0,
+    });
+
+    render(await GuestOrderPage({
+      params: Promise.resolve({ publicId: 'PBX-STAT-0001' }),
+      searchParams: Promise.resolve({}),
+    }));
+
+    expect(screen.getAllByText(eyebrow)[0]).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(title);
+    expect(screen.queryByText('Thank you for your order!')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Your order will be processed/)).not.toBeInTheDocument();
+    if (offersContact) {
+      expect(screen.getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', '/contact');
+    } else {
+      expect(screen.queryByRole('link', { name: 'Contact us' })).not.toBeInTheDocument();
+    }
+  });
+
   it('renders the initials fallback when a guest order item imageUrl is null', async () => {
     vi.mocked(getPublicGuestOrder).mockResolvedValue({
       attention: null,

@@ -77,6 +77,29 @@ describe('useCartStore', () => {
     expect(useCartStore.getState().items[0]?.product.id).toBe(VALID_PRODUCT_ID);
   });
 
+  it('caps a Kuji line at 20 tickets when more are in stock', async () => {
+    const useCartStore = await importFreshCartStore();
+    const kuji = createCartProduct({
+      productType: 'kuji',
+      defaultVariantId: null,
+      inventory: { onHand: 80, reserved: 0, available: 80, lowStockThreshold: 5 },
+    });
+
+    expect(useCartStore.getState().addItem(kuji, 18).success).toBe(true);
+    expect(useCartStore.getState().addItem(kuji, 3)).toEqual({
+      message: 'Up to 20 tickets per order.',
+      success: false,
+    });
+    expect(useCartStore.getState().addItem(kuji, 2).success).toBe(true);
+
+    const lineId = useCartStore.getState().items[0]!.id;
+    expect(useCartStore.getState().updateQuantity(lineId, 21)).toEqual({
+      message: 'Up to 20 tickets per order.',
+      success: false,
+    });
+    expect(useCartStore.getState().items[0]?.quantity).toBe(20);
+  });
+
   it('rejects adding a product with an invalid product id', async () => {
     const useCartStore = await importFreshCartStore();
     const result = useCartStore.getState().addItem(

@@ -52,7 +52,7 @@ export function StorefrontFeaturedCarouselClient(props: IStorefrontFeaturedCarou
       />
 
       <StorefrontCarouselDots
-        className="mt-3 md:mt-4"
+        className="mt-1 md:mt-2"
         selectedIndex={carouselState?.selectedIndex ?? 0}
         scrollSnaps={carouselState?.scrollSnaps ?? []}
         onDotClick={(index) => {

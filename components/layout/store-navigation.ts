@@ -66,10 +66,6 @@ function buildHref(pathname: string, searchParams: URLSearchParams) {
   return queryString ? `${pathname}?${queryString}` : pathname;
 }
 
-function getProductsRoutePathname() {
-  return TRENDING_NAV_HREF.split('?')[0] ?? '/products';
-}
-
 function getCollectionSlugFromHref(href: string) {
   if (!href.startsWith('/collections/')) {
     return null;
@@ -129,16 +125,16 @@ export function getActiveTopLevelNavKey(
     return null;
   }
 
-  if (isNavHrefActive(TRENDING_NAV_HREF, normalizedPathname, searchParams)) {
-    return 'trending';
-  }
-
   if (currentType === 'kuji') {
     return 'kuji';
   }
 
   if (currentType === 'standard') {
     return 'standard';
+  }
+
+  if (isNavHrefActive(TRENDING_NAV_HREF, normalizedPathname, searchParams)) {
+    return 'trending';
   }
 
   return 'show-all';
@@ -182,6 +178,15 @@ export function getStorefrontSortValue(
   return 'newest';
 }
 
+/** Featured order exists only for the featured collection; every other listing sorts by product fields. */
+export function isFeaturedSortAvailable(pathname: string) {
+  return normalizeStorefrontPathname(pathname) === FEATURED_NAV_HREF;
+}
+
+/**
+ * Re-sorts the listing the shopper is on. Path, collection, type and tags stay;
+ * only the sort changes and paging restarts at page 1.
+ */
 export function getStorefrontSortHref({
   pathname,
   searchParams,
@@ -194,30 +199,19 @@ export function getStorefrontSortHref({
   const normalizedPathname = normalizeStorefrontPathname(pathname);
   const nextSearchParams = new URLSearchParams(searchParams.toString());
 
-  nextSearchParams.delete('collection');
   nextSearchParams.delete('page');
 
-  if (sort === 'featured') {
+  const isDefaultSort = isFeaturedSortAvailable(normalizedPathname)
+    ? sort === 'featured'
+    : sort === 'newest' || sort === 'featured';
+
+  if (isDefaultSort) {
     nextSearchParams.delete('sort');
-    return buildHref(FEATURED_NAV_HREF, nextSearchParams);
+  } else {
+    nextSearchParams.set('sort', sort);
   }
 
-  if (sort === 'trending') {
-    nextSearchParams.set('sort', 'trending');
-    return buildHref(getProductsRoutePathname(), nextSearchParams);
-  }
-
-  nextSearchParams.set('sort', sort);
-
-  if (normalizedPathname === FEATURED_NAV_HREF) {
-    return buildHref(getProductsRoutePathname(), nextSearchParams);
-  }
-
-  if (normalizedPathname.startsWith('/collections/')) {
-    return buildHref(normalizedPathname, nextSearchParams);
-  }
-
-  return buildHref(getProductsRoutePathname(), nextSearchParams);
+  return buildHref(normalizedPathname, nextSearchParams);
 }
 
 export function mapCollectionToNavItem(collection: ICollection): IStoreCollectionNavItem {

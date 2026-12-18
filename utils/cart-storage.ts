@@ -13,6 +13,7 @@ import {
 } from '@/interfaces/cart';
 import { getCartItemKey } from '@/utils/cart';
 import { createLocalStoragePersistence } from '@/utils/local-storage-persistence';
+import { MAX_CART_LINE_QUANTITY } from '@/utils/product-stock';
 
 const CART_STORAGE_VERSION = 3;
 
@@ -81,7 +82,8 @@ const cartItemSchema = z.object({
   id: z.string().trim().min(1),
   product: cartProductSchema,
   variant: cartVariantSchema.nullable(),
-  quantity: z.number().int().positive().max(20),
+  // A line saved before the per-line cap existed is trimmed to the cap rather than thrown out.
+  quantity: z.number().int().positive().transform((quantity) => Math.min(quantity, MAX_CART_LINE_QUANTITY)),
 }).superRefine((item, context) => {
   if (item.product.productType === 'standard' && !item.variant) {
     context.addIssue({
@@ -233,7 +235,7 @@ function mergeCartItems(items: ICartItem[]): ICartItem[] {
     const existing = byKey.get(key);
 
     if (existing) {
-      existing.quantity = Math.min(20, existing.quantity + item.quantity);
+      existing.quantity = Math.min(MAX_CART_LINE_QUANTITY, existing.quantity + item.quantity);
       existing.product = item.product;
       existing.variant = item.variant;
     } else {

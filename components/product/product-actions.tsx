@@ -18,12 +18,15 @@ import { cn } from '@/lib/utils';
 import { getProductCoverImage, getProductImageAltText } from '@/utils/product-images';
 import { mapProductToWishlistItem } from '@/utils/wishlist';
 import {
+  getOrderLineLimitMessage,
+  getProductCartQuantityLimit,
   getProductSellableQuantity,
   getProductInventoryStatusLabel,
   getProductSoldOutMessage,
   getRemainingQuantityMessage,
   getProductInventoryState,
   isKujiProduct,
+  isOrderLineLimitBinding,
   MAX_IN_CART_MESSAGE,
 } from '@/utils/product-stock';
 
@@ -37,6 +40,7 @@ type TStorefrontAction = 'cart' | 'share' | 'wishlist';
 interface IProductQuantityState {
   availabilityLabel: string;
   isAddDisabled: boolean;
+  isOrderLimitBinding: boolean;
   isSoldOut: boolean;
   maxAddableQuantity: number;
   quantityCap: number;
@@ -66,6 +70,7 @@ function getProductQuantityState(
         ? selectedVariant.isAvailable ? 'Stock Available' : 'Sold Out'
         : 'Select a variant',
       isAddDisabled: !selectedVariant?.isAvailable || maxAddableQuantity <= 0,
+      isOrderLimitBinding: false,
       isSoldOut: Boolean(selectedVariant && !selectedVariant.isAvailable),
       maxAddableQuantity,
       quantityCap: Math.max(1, maxAddableQuantity),
@@ -74,7 +79,7 @@ function getProductQuantityState(
 
   const inventoryState = getProductInventoryState(product);
   const sellableQuantity = getProductSellableQuantity(product);
-  const maxAddableQuantity = Math.max(0, sellableQuantity - currentCartQuantity);
+  const maxAddableQuantity = Math.max(0, getProductCartQuantityLimit(product) - currentCartQuantity);
   const isSoldOut = sellableQuantity <= 0;
   const availabilityLabel = getProductInventoryStatusLabel(product);
 
@@ -87,6 +92,7 @@ function getProductQuantityState(
           : 'Stock Available'
     ),
     isAddDisabled: isSoldOut || maxAddableQuantity <= 0,
+    isOrderLimitBinding: isOrderLineLimitBinding(product),
     isSoldOut,
     maxAddableQuantity,
     quantityCap: Math.max(1, maxAddableQuantity),
@@ -110,16 +116,23 @@ function getIncreaseLimitMessage(
   isSoldOut: boolean,
   hasReachedCartLimit: boolean,
   maxAddableQuantity: number,
+  isOrderLimitBinding: boolean,
 ): string | null {
+  const product = { productType: isKuji ? 'kuji' : 'standard' } as const;
+
   if (isSoldOut) {
-    return getProductSoldOutMessage({ productType: isKuji ? 'kuji' : 'standard' });
+    return getProductSoldOutMessage(product);
+  }
+
+  if (isOrderLimitBinding) {
+    return getOrderLineLimitMessage(product);
   }
 
   if (hasReachedCartLimit) {
     return MAX_IN_CART_MESSAGE;
   }
 
-  return getRemainingQuantityMessage({ productType: isKuji ? 'kuji' : 'standard' }, maxAddableQuantity);
+  return getRemainingQuantityMessage(product, maxAddableQuantity);
 }
 
 function getProductActionState(
@@ -152,6 +165,7 @@ function getProductActionState(
       quantityState.isSoldOut,
       hasReachedCartLimit,
       quantityState.maxAddableQuantity,
+      quantityState.isOrderLimitBinding,
     ),
     isAddDisabled: quantityState.isAddDisabled,
     quantityCap: quantityState.quantityCap,
@@ -198,7 +212,7 @@ function WishlistActionButton(props: {
           <Heart
             className={cn(
               'mr-2 h-5 w-5',
-              props.hasWishlistHydrated && props.isWishlisted ? 'text-primary' : 'text-muted-foreground',
+              props.hasWishlistHydrated && props.isWishlisted ? 'text-primary-ink' : 'text-muted-foreground',
             )}
           />
           <span aria-live="polite">{label}</span>
@@ -500,6 +514,9 @@ export function ProductActions(props: IProductActionsProps) {
         <div className="flex flex-row items-center justify-between gap-4">
           <div>
             <p className="font-medium text-lg">Quantity</p>
+            {isKuji && isOrderLineLimitBinding(props.product) ? (
+              <p className="mt-0.5 text-sm text-muted-foreground">{getOrderLineLimitMessage(props.product)}</p>
+            ) : null}
           </div>
           <QuantityStepper
             disabled={actionState.isAddDisabled}
@@ -524,7 +541,7 @@ export function ProductActions(props: IProductActionsProps) {
 
         {actionState.hasReachedCartLimit ? (
           <p className="mt-3 text-sm font-medium text-muted-foreground">
-            {MAX_IN_CART_MESSAGE}
+            {actionState.increaseLimitMessage}
           </p>
         ) : null}
 

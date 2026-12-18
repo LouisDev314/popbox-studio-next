@@ -296,6 +296,11 @@ describe('OrderTicketsPageClient', () => {
     expect(screen.getByRole('button', { name: 'Reveal Next' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back to tickets' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Prize One' })).toBeInTheDocument();
+    // Screen reader and keyboard users land on the result itself, not on a button.
+    expect(screen.getByRole('dialog', { name: 'You won Prize F: Prize One' })).toBeInTheDocument();
+    const resultHeading = within(screen.getByRole('dialog')).getByText('Congratulations');
+    expect(resultHeading).toHaveFocus();
+    expect(resultHeading).toHaveTextContent('Congratulations, you won Prize F: Prize One');
   });
 
   it('degrades gracefully to the result when reveal video playback fails', async () => {
@@ -740,7 +745,9 @@ describe('OrderTicketsPageClient', () => {
       expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
     });
 
-    const revealOverlay = screen.getByRole('dialog', { name: 'Ticket reveal overlay' });
+    const revealOverlay = screen.getByRole('dialog', { name: 'Your prizes' });
+    expect(within(revealOverlay).getByRole('heading', { name: 'Congratulations' })).toHaveFocus();
+    expect(within(revealOverlay).getByRole('status')).toHaveTextContent('All tickets revealed. 1 prize.');
 
     expect(within(revealOverlay).getByText('Ichiban Kuji Moonlight Parade')).toBeInTheDocument();
     const summaryPrizeTile = within(revealOverlay).getByRole('article');
