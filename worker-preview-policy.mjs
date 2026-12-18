@@ -1,3 +1,5 @@
+import { imageFallbackHeader } from './worker-image-cache.mjs';
+
 const publicPaths = new Set([
   '/', '/home', '/products', '/collections', '/search', '/search/results',
   '/about', '/contact', '/faq', '/ichiban-kuji', '/cart',
@@ -104,7 +106,7 @@ export async function fetchWithImageFallback(worker, request, env, ctx) {
     // Images Free refuses new transformations at quota. OpenNext can serve the validated original.
     const original = await worker.fetch(request, { ...env, IMAGES: undefined }, ctx);
     const fallback = new Response(original.body, original);
-    fallback.headers.set('Cache-Control', 'no-store');
+    fallback.headers.set(imageFallbackHeader, 'quota');
     return fallback;
   }
 }

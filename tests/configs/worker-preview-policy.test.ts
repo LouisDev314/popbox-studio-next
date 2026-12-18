@@ -164,7 +164,7 @@ describe('Cloudflare Worker request handling', () => {
     const request = new Request('https://www.popboxstudio.com/_next/image?url=%2Ficon.png&w=96&q=75');
     const fallback = await fetchWithImageFallback(worker, request, env, ctx);
     expect(await fallback.text()).toBe('original image');
-    expect(fallback.headers.get('Cache-Control')).toBe('no-store');
+    expect(fallback.headers.get('X-PopBox-Image-Fallback')).toBe('quota');
     expect(worker.fetch).toHaveBeenNthCalledWith(1, request, env, ctx);
     expect(worker.fetch).toHaveBeenNthCalledWith(2, request, { ...env, IMAGES: undefined }, ctx);
 

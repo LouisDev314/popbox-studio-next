@@ -66,6 +66,7 @@ describe('Cloudflare product image cache', () => {
     imageRequest({ source: image.replace('/products/', '/admin/') }),
     imageRequest({ source: image + '?download=' }),
     imageRequest({ headers: { Range: 'bytes=0-100' } }),
+    imageRequest({ width: '999' }),
   ])('leaves requests outside the public product variant scope to the renderer', async (request) => {
     const { cache, ctx } = fixture();
     const render = vi.fn(async () => resizedImage());
@@ -77,9 +78,12 @@ describe('Cloudflare product image cache', () => {
     expect(cache.put).not.toHaveBeenCalled();
   });
 
-  it('keeps the original-image quota fallback out of the cache', async () => {
-    const { cache, ctx } = fixture();
-    const request = imageRequest();
+  it('shares a quota fallback across widths and preserves existing resized variants', async () => {
+    const { cache, ctx, pending } = fixture();
+    await fetchWithProductImageCache(imageRequest(), env, ctx, resizedImage, cache);
+    await Promise.all(pending);
+
+    const request = imageRequest({ width: '1920' });
     const quotaError = Object.assign(new Error('Images transformation quota'), { code: 9422 });
     const worker = {
       fetch: vi.fn().mockRejectedValueOnce(quotaError).mockResolvedValueOnce(
@@ -91,8 +95,21 @@ describe('Cloudflare product image cache', () => {
     const response = await fetchWithProductImageCache(request, env, ctx, render, cache);
 
     expect(await response.text()).toBe('original bytes');
-    expect(response.headers.get('Cache-Control')).toBe('no-store');
-    expect(cache.put).not.toHaveBeenCalled();
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=300, s-maxage=86400');
+    expect(response.headers.get(cacheHeader)).toBe('MISS');
+    await Promise.all(pending);
+
+    const newWidth = imageRequest({ width: '828', accept: 'image/jpeg' });
+    const cachedFallback = await fetchWithProductImageCache(newWidth, env, ctx, render, cache);
+    expect(cachedFallback.headers.get(cacheHeader)).toBe('HIT');
+    expect(cachedFallback.headers.get('X-PopBox-Image-Fallback')).toBe('quota');
+    expect(await cachedFallback.text()).toBe('original bytes');
+    expect(worker.fetch).toHaveBeenCalledTimes(2);
+
+    const cachedVariant = await fetchWithProductImageCache(imageRequest(), env, ctx, render, cache);
+    expect(cachedVariant.headers.get(cacheHeader)).toBe('HIT');
+    expect(cachedVariant.headers.get('X-PopBox-Image-Fallback')).toBeNull();
+    expect(await cachedVariant.text()).toBe('resized bytes');
   });
 
   it('serves the resized image when cache operations fail', async () => {
