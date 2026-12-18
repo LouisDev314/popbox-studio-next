@@ -1,12 +1,26 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ProductGridDense } from '@/components/product/product-grid-dense';
-import type { IProductCard } from '@/interfaces/product';
-import { getPublicSearchResults, SEARCH_RESULTS_LIMIT } from '@/lib/api/public-storefront';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination';
+import type { IProductCard, ISearchResultsPage } from '@/interfaces/product';
+import {
+  getPublicSearchResults,
+  SEARCH_RESULTS_MAX_PAGE,
+  SEARCH_RESULTS_PAGE_SIZE,
+} from '@/lib/api/public-storefront';
 import {
   createPageMetadata,
   truncateMetaDescription,
 } from '@/lib/seo';
+import { parsePageParam } from '@/lib/storefront-product-filters';
+import { getPaginationItems, getTotalPages } from '@/utils/pagination';
 
 type SearchResultsPageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -18,6 +32,59 @@ function normalizeQuery(query: string | string[] | undefined) {
   }
 
   return query?.trim() ?? '';
+}
+
+function buildSearchHref(query: string, page: number) {
+  const params = new URLSearchParams({ q: query });
+
+  if (page > 1) {
+    params.set('page', String(page));
+  }
+
+  return `/search/results?${params.toString()}`;
+}
+
+function formatResultCount(count: number) {
+  return `${count} ${count === 1 ? 'result' : 'results'}`;
+}
+
+function SearchPagination(props: { currentPage: number; query: string; totalPages: number }) {
+  const items = getPaginationItems(props.currentPage, props.totalPages);
+  const hrefFor = (page: number) => buildSearchHref(props.query, page);
+
+  return (
+    <Pagination className="mt-14">
+      <PaginationContent>
+        <PaginationItem>
+          <PaginationPrevious href={hrefFor(props.currentPage - 1)} isDisabled={props.currentPage <= 1} />
+        </PaginationItem>
+
+        {items.map((item) => (
+          item.type === 'ellipsis' ? (
+            <PaginationItem key={`ellipsis-${item.position}`}>
+              <PaginationLink href={hrefFor(item.targetPage)} aria-label={`Go to page ${item.targetPage}`}>
+                …
+              </PaginationLink>
+            </PaginationItem>
+          ) : (
+            <PaginationItem key={item.page} className={item.isCompactHidden ? 'hidden sm:block' : undefined}>
+              <PaginationLink
+                href={hrefFor(item.page)}
+                aria-label={`Page ${item.page}`}
+                isActive={item.page === props.currentPage}
+              >
+                {item.page}
+              </PaginationLink>
+            </PaginationItem>
+          )
+        ))}
+
+        <PaginationItem>
+          <PaginationNext href={hrefFor(props.currentPage + 1)} isDisabled={props.currentPage >= props.totalPages} />
+        </PaginationItem>
+      </PaginationContent>
+    </Pagination>
+  );
 }
 
 export async function generateMetadata(
@@ -39,69 +106,138 @@ export async function generateMetadata(
   });
 }
 
+interface ISearchView {
+  currentPage: number;
+  isError: boolean;
+  products: IProductCard[];
+  query: string;
+  requestedPage: number;
+  totalCount: number;
+  totalPages: number;
+}
+
+function readSearchView(
+  query: string,
+  requestedPage: number,
+  results: ISearchResultsPage | null,
+  isError: boolean,
+): ISearchView {
+  const products = results?.items ?? [];
+  // An API without paging reports no total; the items it sent are then the whole answer.
+  const totalCount = results?.totalCount ?? products.length;
+  const totalPages = Math.min(
+    getTotalPages(totalCount, results?.pageSize ?? SEARCH_RESULTS_PAGE_SIZE) ?? 1,
+    SEARCH_RESULTS_MAX_PAGE,
+  );
+
+  return {
+    currentPage: Math.min(results?.page ?? requestedPage, totalPages),
+    isError,
+    products,
+    query,
+    requestedPage,
+    totalCount,
+    totalPages,
+  };
+}
+
+function formatSearchSummary(view: ISearchView) {
+  const summary = `${formatResultCount(view.totalCount)} for “${view.query}”`;
+
+  return view.totalPages > 1 ? `${summary} · Page ${view.currentPage} of ${view.totalPages}` : summary;
+}
+
+const emptyStateClassName = 'rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-20 text-center';
+const textLinkClassName = 'text-foreground underline underline-offset-4';
+
+function SearchResultsBody(props: { view: ISearchView }) {
+  const view = props.view;
+
+  if (!view.query) {
+    return (
+      <div className={emptyStateClassName}>
+        <p className="text-lg text-muted-foreground">Enter a search term to browse products.</p>
+      </div>
+    );
+  }
+
+  if (view.isError) {
+    return (
+      <div className={emptyStateClassName} role="alert">
+        <p className="text-lg text-foreground">Search isn’t available right now.</p>
+        <p className="mt-2 text-muted-foreground">Please try again in a moment.</p>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm font-medium">
+          <Link href={buildSearchHref(view.query, view.requestedPage)} className={textLinkClassName}>
+            Try again
+          </Link>
+          <Link href="/products" className={textLinkClassName}>
+            Browse all products
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (view.products.length === 0) {
+    // A page past the end still has matches on earlier pages.
+    return view.totalCount > 0 ? (
+      <div className={emptyStateClassName}>
+        <p className="text-lg text-muted-foreground">There are no more results for “{view.query}”.</p>
+        <Link href={buildSearchHref(view.query, 1)} className={`mt-3 inline-block text-sm font-medium ${textLinkClassName}`}>
+          Back to the first page
+        </Link>
+      </div>
+    ) : (
+      <div className={emptyStateClassName}>
+        <p className="text-lg text-muted-foreground">No matching products found.</p>
+        <Link href="/products" className={`mt-3 inline-block text-sm font-medium ${textLinkClassName}`}>
+          Browse all products
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <ProductGridDense
+        products={view.products}
+        priorityCount={view.currentPage === 1 ? 6 : 0}
+        list={{ id: 'search_results', name: 'Search results' }}
+      />
+      {view.totalPages > 1 ? (
+        <SearchPagination currentPage={view.currentPage} query={view.query} totalPages={view.totalPages} />
+      ) : null}
+    </>
+  );
+}
+
 export default async function SearchResultsPage(props: SearchResultsPageProps) {
   const searchParams = await props.searchParams;
   const query = normalizeQuery(searchParams.q);
-  let products: IProductCard[] = [];
+  const requestedPage = Math.min(parsePageParam(searchParams.page) ?? 1, SEARCH_RESULTS_MAX_PAGE);
+  let results: ISearchResultsPage | null = null;
   let isError = false;
 
   if (query) {
     try {
-      const searchResults = await getPublicSearchResults(query);
-      products = searchResults.items;
+      results = await getPublicSearchResults(query, requestedPage);
     } catch {
       isError = true;
     }
   }
 
-  // Search returns at most one page; at the cap there may be more matches than are shown.
-  const isResultCapped = products.length >= SEARCH_RESULTS_LIMIT;
-  const resultSummary = isResultCapped
-    ? `Showing the ${products.length} best matches for “${query}”`
-    : `${products.length} ${products.length === 1 ? 'result' : 'results'} for “${query}”`;
+  const view = readSearchView(query, requestedPage, results, isError);
 
   return (
     <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
       <div className="mb-8">
         <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Search Results</h1>
         {query && !isError ? (
-          <p className="mt-2 text-muted-foreground" data-testid="search-results-summary">{resultSummary}</p>
+          <p className="mt-2 text-muted-foreground" data-testid="search-results-summary">{formatSearchSummary(view)}</p>
         ) : null}
       </div>
 
-      {!query ? (
-        <div className="rounded-2xl border border-dashed border-border bg-muted/30 py-20 text-center">
-          <p className="text-lg text-muted-foreground">Enter a search term to browse products.</p>
-        </div>
-      ) : isError ? (
-        <div className="rounded-2xl border border-destructive/20 bg-destructive/5 py-20 text-center text-destructive">
-          Failed to fetch search results.
-        </div>
-      ) : products.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-20 text-center">
-          <p className="text-lg text-muted-foreground">No matching products found.</p>
-          <Link href="/products" className="mt-3 inline-block text-sm font-medium text-foreground underline underline-offset-4">
-            Browse all products
-          </Link>
-        </div>
-      ) : (
-        <>
-          <ProductGridDense
-            products={products}
-            priorityCount={6}
-            list={{ id: 'search_results', name: 'Search results' }}
-          />
-          {isResultCapped ? (
-            <p className="mt-10 text-center text-sm text-muted-foreground">
-              Not seeing it? Try a more specific search, or{' '}
-              <Link href="/products" className="font-medium text-foreground underline underline-offset-4">
-                browse all products
-              </Link>
-              .
-            </p>
-          ) : null}
-        </>
-      )}
+      <SearchResultsBody view={view} />
     </div>
   );
 }

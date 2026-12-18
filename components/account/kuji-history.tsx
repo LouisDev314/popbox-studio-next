@@ -104,7 +104,7 @@ export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) 
               return (
                 <article key={result.id} className="rounded-xl border border-border/70 bg-muted/20 px-4 py-4 text-sm">
                   <p className="font-medium">Prize not revealed</p>
-                  <Link href={`/account/orders/${encodeURIComponent(group.orderPublicId)}#kuji-prizes`} className="mt-2 inline-flex font-medium text-primary-ink underline-offset-4 hover:underline">View order to reveal</Link>
+                  <Link href={`/account/orders/${encodeURIComponent(group.orderPublicId)}#kuji-prizes`} className="mt-2 inline-flex font-medium text-primary underline-offset-4 hover:underline">View order to reveal</Link>
                 </article>
               );
             })}

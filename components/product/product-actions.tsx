@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { getProductCoverImage, getProductImageAltText } from '@/utils/product-images';
 import { mapProductToWishlistItem } from '@/utils/wishlist';
 import {
+  getOrderLineFullMessage,
   getOrderLineLimitMessage,
   getProductCartQuantityLimit,
   getProductSellableQuantity,
@@ -124,12 +125,13 @@ function getIncreaseLimitMessage(
     return getProductSoldOutMessage(product);
   }
 
-  if (isOrderLimitBinding) {
-    return getOrderLineLimitMessage(product);
+  if (hasReachedCartLimit) {
+    // The quantity label already states the per-order cap, so say the cart is full rather than repeat it.
+    return isOrderLimitBinding ? getOrderLineFullMessage(product) : MAX_IN_CART_MESSAGE;
   }
 
-  if (hasReachedCartLimit) {
-    return MAX_IN_CART_MESSAGE;
+  if (isOrderLimitBinding) {
+    return getOrderLineLimitMessage(product);
   }
 
   return getRemainingQuantityMessage(product, maxAddableQuantity);
@@ -212,7 +214,7 @@ function WishlistActionButton(props: {
           <Heart
             className={cn(
               'mr-2 h-5 w-5',
-              props.hasWishlistHydrated && props.isWishlisted ? 'text-primary-ink' : 'text-muted-foreground',
+              props.hasWishlistHydrated && props.isWishlisted ? 'text-primary' : 'text-muted-foreground',
             )}
           />
           <span aria-live="polite">{label}</span>

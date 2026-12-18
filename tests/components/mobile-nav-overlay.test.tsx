@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { MobileNavOverlay } from '@/components/layout/mobile-nav-overlay';
 
-function MobileNavHarness() {
+function MobileNavHarness(props: { shouldRestoreFocus?: () => boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
 
@@ -22,16 +22,18 @@ function MobileNavHarness() {
         isOpen={isOpen}
         onClose={close}
         restoreFocusId="search-trigger"
+        shouldRestoreFocus={props.shouldRestoreFocus}
       >
         <input id="search-input" aria-label="Search query" />
+        <button type="button" onClick={close}>Go to results</button>
       </MobileNavOverlay>
       <main><button type="button">Browse products</button></main>
     </>
   );
 }
 
-async function openOverlay() {
-  render(<MobileNavHarness />);
+async function openOverlay(shouldRestoreFocus?: () => boolean) {
+  render(<MobileNavHarness shouldRestoreFocus={shouldRestoreFocus} />);
   const trigger = screen.getByRole('button', { name: 'Toggle search' });
   fireEvent.click(trigger);
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Search query' })).toHaveFocus());
@@ -59,5 +61,15 @@ describe('MobileNavOverlay', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(trigger).toHaveFocus());
     expect(screen.queryByRole('dialog', { name: 'Search products' })).not.toBeInTheDocument();
+  });
+
+  it('leaves focus alone when the panel closes because the shopper went to a new page', async () => {
+    const trigger = await openOverlay(() => false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to results' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Search products' })).not.toBeInTheDocument());
+    await act(() => new Promise((resolve) => window.requestAnimationFrame(() => resolve(undefined))));
+
+    expect(trigger).not.toHaveFocus();
   });
 });

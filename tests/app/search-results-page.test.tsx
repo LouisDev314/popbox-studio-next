@@ -5,7 +5,8 @@ import { getPublicSearchResults } from '@/lib/api/public-storefront';
 import { createProductCard } from '../fixtures';
 
 vi.mock('@/lib/api/public-storefront', () => ({
-  SEARCH_RESULTS_LIMIT: 50,
+  SEARCH_RESULTS_MAX_PAGE: 100,
+  SEARCH_RESULTS_PAGE_SIZE: 24,
   getPublicSearchResults: vi.fn(),
 }));
 vi.mock('@/components/product/product-grid-dense', () => ({
@@ -20,8 +21,8 @@ function createResults(count: number) {
   }));
 }
 
-async function renderPage(q: string) {
-  render(await SearchResultsPage({ searchParams: Promise.resolve({ q }) }));
+async function renderPage(searchParams: Record<string, string>) {
+  render(await SearchResultsPage({ searchParams: Promise.resolve(searchParams) }));
 }
 
 describe('search results page', () => {
@@ -29,30 +30,69 @@ describe('search results page', () => {
     vi.mocked(getPublicSearchResults).mockReset();
   });
 
-  it('states the exact count when every match fits on the page', async () => {
-    vi.mocked(getPublicSearchResults).mockResolvedValue({ items: createResults(12), nextCursor: null });
+  it('states the result count and shows no pagination when everything fits on one page', async () => {
+    vi.mocked(getPublicSearchResults).mockResolvedValue({
+      items: createResults(2), nextCursor: null, totalCount: 2, page: 1, pageSize: 24,
+    });
 
-    await renderPage('chiikawa');
+    await renderPage({ q: 'chii' });
 
-    expect(screen.getByTestId('search-results-summary')).toHaveTextContent('12 results for “chiikawa”');
-    expect(screen.queryByRole('link', { name: 'browse all products' })).not.toBeInTheDocument();
+    expect(getPublicSearchResults).toHaveBeenCalledWith('chii', 1);
+    expect(screen.getByTestId('search-results-summary')).toHaveTextContent('2 results for “chii”');
+    expect(screen.queryByRole('navigation', { name: 'pagination' })).not.toBeInTheDocument();
   });
 
-  it('says the list is the best matches and points to the catalog when the API cap is reached', async () => {
-    vi.mocked(getPublicSearchResults).mockResolvedValue({ items: createResults(50), nextCursor: null });
+  it('pages through large result sets with links that keep the query', async () => {
+    vi.mocked(getPublicSearchResults).mockResolvedValue({
+      items: createResults(24), nextCursor: null, totalCount: 60, page: 2, pageSize: 24,
+    });
 
-    await renderPage('figure');
+    await renderPage({ q: 'one piece', page: '2' });
 
-    expect(screen.getByTestId('search-results-summary')).toHaveTextContent('Showing the 50 best matches for “figure”');
-    expect(screen.getByRole('link', { name: 'browse all products' })).toHaveAttribute('href', '/products');
+    expect(getPublicSearchResults).toHaveBeenCalledWith('one piece', 2);
+    expect(screen.getByTestId('search-results-summary')).toHaveTextContent('60 results for “one piece” · Page 2 of 3');
+    expect(screen.getByRole('link', { name: 'Page 3' })).toHaveAttribute('href', '/search/results?q=one+piece&page=3');
+    expect(screen.getByRole('link', { name: 'Page 1' })).toHaveAttribute('href', '/search/results?q=one+piece');
+    expect(screen.getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('falls back to the number of items when the API reports no total', async () => {
+    vi.mocked(getPublicSearchResults).mockResolvedValue({ items: createResults(5), nextCursor: null });
+
+    await renderPage({ q: 'figure' });
+
+    expect(screen.getByTestId('search-results-summary')).toHaveTextContent('5 results for “figure”');
   });
 
   it('offers the catalog when nothing matches', async () => {
-    vi.mocked(getPublicSearchResults).mockResolvedValue({ items: [], nextCursor: null });
+    vi.mocked(getPublicSearchResults).mockResolvedValue({ items: [], nextCursor: null, totalCount: 0 });
 
-    await renderPage('zzzz');
+    await renderPage({ q: 'zzzz' });
 
+    expect(screen.getByTestId('search-results-summary')).toHaveTextContent('0 results for “zzzz”');
     expect(screen.getByText('No matching products found.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Browse all products' })).toHaveAttribute('href', '/products');
+  });
+
+  it('explains a failed search in plain words with a way to retry', async () => {
+    vi.mocked(getPublicSearchResults).mockRejectedValue(new Error('Request failed with status code 400'));
+
+    await renderPage({ q: 'g' });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Search isn’t available right now.');
+    expect(screen.queryByText(/failed to fetch/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/search/results?q=g');
+    expect(screen.getByRole('link', { name: 'Browse all products' })).toHaveAttribute('href', '/products');
+  });
+
+  it('links back to the first page when a page past the end is requested', async () => {
+    vi.mocked(getPublicSearchResults).mockResolvedValue({
+      items: [], nextCursor: null, totalCount: 30, page: 9, pageSize: 24,
+    });
+
+    await renderPage({ q: 'chii', page: '9' });
+
+    expect(screen.getByText('There are no more results for “chii”.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the first page' })).toHaveAttribute('href', '/search/results?q=chii');
   });
 });

@@ -43,21 +43,30 @@ vi.mock('@/components/layout/store-banner', () => ({
   StorefrontBanner: () => null,
 }));
 
+const overlayMock = vi.hoisted(() => ({
+  shouldRestoreFocus: {} as Record<string, (() => boolean) | undefined>,
+}));
+
 vi.mock('@/components/layout/mobile-nav-overlay', () => ({
   MobileNavOverlay: ({
     ariaLabel,
     children,
     containerClassName,
     isOpen,
+    shouldRestoreFocus,
   }: {
     ariaLabel: string;
     children: ReactNode;
     containerClassName?: string;
     isOpen: boolean;
+    shouldRestoreFocus?: () => boolean;
   }) => (
     <div
       className={containerClassName}
       data-open={isOpen}
+      ref={() => {
+        overlayMock.shouldRestoreFocus[ariaLabel] = shouldRestoreFocus;
+      }}
       data-testid={ariaLabel === 'Store navigation menu' ? 'store-menu-overlay' : 'store-search-overlay'}
     >
       {children}
@@ -174,6 +183,10 @@ describe('StoreHeaderClient', () => {
     expect(preventDefault).toHaveBeenCalledOnce();
     expect(analyticsMock.trackSearch).toHaveBeenCalledWith('kuji');
     expect(navigationMock.push).toHaveBeenCalledWith('/search/results?q=kuji');
+    // Going to the results page must not send focus back to the header search button.
+    expect(overlayMock.shouldRestoreFocus['Search PopBox Studio products']?.()).toBe(false);
+    // The flag is read once, so a later Esc close still returns focus.
+    expect(overlayMock.shouldRestoreFocus['Search PopBox Studio products']?.()).toBe(true);
   });
 
   it('closes every header overlay when the route changes', async () => {

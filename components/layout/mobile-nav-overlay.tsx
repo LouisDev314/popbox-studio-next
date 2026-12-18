@@ -13,6 +13,8 @@ interface IMobileNavOverlayProps {
   panelClassName?: string;
   containerClassName?: string;
   restoreFocusId?: string;
+  // Asked on close; returning false leaves focus alone (e.g. the overlay closed because the page changed).
+  shouldRestoreFocus?: () => boolean;
 }
 
 export function MobileNavOverlay(props: IMobileNavOverlayProps) {
@@ -24,6 +26,7 @@ export function MobileNavOverlay(props: IMobileNavOverlayProps) {
   const panelClassName = props.panelClassName;
   const containerClassName = props.containerClassName;
   const restoreFocusId = props.restoreFocusId;
+  const shouldRestoreFocus = props.shouldRestoreFocus;
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -77,7 +80,7 @@ export function MobileNavOverlay(props: IMobileNavOverlayProps) {
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('focusin', handleFocusIn);
 
-      if (restoreTriggerFocus) {
+      if (restoreTriggerFocus && (shouldRestoreFocus?.() ?? true)) {
         window.requestAnimationFrame(() => {
           const focusTarget =
             (restoreFocusId ? document.getElementById(restoreFocusId) : null) ??
@@ -86,7 +89,7 @@ export function MobileNavOverlay(props: IMobileNavOverlayProps) {
         });
       }
     };
-  }, [initialFocusId, isOpen, onClose, restoreFocusId]);
+  }, [initialFocusId, isOpen, onClose, restoreFocusId, shouldRestoreFocus]);
 
   return (
     <div

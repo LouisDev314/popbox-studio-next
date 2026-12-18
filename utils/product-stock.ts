@@ -206,6 +206,12 @@ export function getOrderLineLimitMessage(product: Pick<IProductCard, 'productTyp
     : `Up to ${MAX_CART_LINE_QUANTITY} per order.`;
 }
 
+export function getOrderLineFullMessage(product: Pick<IProductCard, 'productType'>): string {
+  return isKujiProduct(product)
+    ? `Your cart has ${MAX_CART_LINE_QUANTITY} tickets, the most one order can hold.`
+    : `Your cart has ${MAX_CART_LINE_QUANTITY}, the most one order can hold.`;
+}
+
 export function getRemainingQuantityMessage(product: Pick<IProductCard, 'productType'>, quantity: number): string {
   if (isKujiProduct(product)) {
     return `${quantity} ticket${quantity === 1 ? '' : 's'} left.`;

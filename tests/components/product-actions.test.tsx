@@ -111,6 +111,22 @@ describe('ProductActions', () => {
     expect(screen.getByRole('button', { name: 'Increase quantity' })).toBeDisabled();
   });
 
+  it('says the cart is full, without repeating the cap, once 20 tickets are in the cart', () => {
+    const product = createProduct({
+      productType: 'kuji',
+      inventory: { onHand: 80, reserved: 0, available: 80, lowStockThreshold: 5 },
+    });
+    act(() => {
+      useCartStore.getState().addItem(product, 20);
+    });
+
+    renderWithProviders(<ProductActions product={product} />);
+
+    expect(screen.getAllByText('Up to 20 tickets per order.')).toHaveLength(1);
+    expect(screen.getByText('Your cart has 20 tickets, the most one order can hold.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Max in Cart' })).toBeDisabled();
+  });
+
   it('shows inline success feedback after adding a product to cart', async () => {
     vi.useFakeTimers();
     renderWithProviders(<ProductActions product={createProduct()} />);

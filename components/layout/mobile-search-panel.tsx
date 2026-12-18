@@ -15,9 +15,12 @@ interface IMobileSearchQuickLink {
 
 interface IMobileSearchPanelProps {
   autocompleteSuggestions: IProductSuggestion[];
+  // Products the full search returns for the typed query; undefined until the API answers.
+  autocompleteTotalCount?: number;
   isAutocompleteError: boolean;
   isAutocompletePending: boolean;
   onNavigate: (href: string) => void;
+  onSeeAllResults: () => void;
   onSearchQueryChange: (value: string) => void;
   onSearchSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onSuggestionSelect: (suggestion: IProductSuggestion) => void;
@@ -45,8 +48,13 @@ const MOBILE_SEARCH_QUICK_LINKS: IMobileSearchQuickLink[] = [
   },
 ];
 
+function formatResultCount(count: number) {
+  return `${count} ${count === 1 ? 'result' : 'results'}`;
+}
+
 export function MobileSearchPanel(props: IMobileSearchPanelProps) {
   const autocompleteSuggestions = props.autocompleteSuggestions;
+  const autocompleteTotalCount = props.autocompleteTotalCount;
   const isAutocompleteError = props.isAutocompleteError;
   const isAutocompletePending = props.isAutocompletePending;
   const onNavigate = props.onNavigate;
@@ -56,6 +64,8 @@ export function MobileSearchPanel(props: IMobileSearchPanelProps) {
   const searchInputId = props.searchInputId;
   const searchQuery = props.searchQuery;
   const trimmedQuery = searchQuery.trim();
+  const resultCount = autocompleteTotalCount ?? autocompleteSuggestions.length;
+  const hasResultCount = !isAutocompletePending && !isAutocompleteError;
 
   const handleQuickLinkSelect = (quickLink: IMobileSearchQuickLink) => {
     if (quickLink.href) {
@@ -128,7 +138,16 @@ export function MobileSearchPanel(props: IMobileSearchPanelProps) {
                   Suggestions
                   </p>
                 </div>
-                {isAutocompletePending ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : null}
+                {isAutocompletePending ? (
+                  <Loader2 aria-label="Searching" className="h-4 w-4 animate-spin text-primary" />
+                ) : null}
+                <p
+                  className="mr-2 text-xs text-muted-foreground empty:hidden"
+                  aria-live="polite"
+                  data-testid="search-suggestions-count"
+                >
+                  {hasResultCount ? formatResultCount(resultCount) : null}
+                </p>
               </div>
 
               {autocompleteSuggestions.length > 0 ? (
@@ -158,16 +177,29 @@ export function MobileSearchPanel(props: IMobileSearchPanelProps) {
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </button>
                   ))}
+
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-foreground transition-colors duration-200 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer"
+                    onClick={props.onSeeAllResults}
+                  >
+                    <span className="min-w-0 break-words">
+                      See all {hasResultCount ? `${formatResultCount(resultCount)} ` : 'results '}for “{trimmedQuery}”
+                    </span>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </button>
                 </div>
               ) : null}
 
               {!isAutocompletePending && autocompleteSuggestions.length === 0 ? (
                 <div className="rounded-3xl border border-dashed border-border/80 bg-muted/20 px-4 py-5">
                   <p className="text-sm font-medium text-foreground">
-                    {isAutocompleteError ? 'Autocomplete is unavailable right now.' : 'No instant matches yet.'}
+                    {isAutocompleteError ? 'Suggestions are unavailable right now.' : `No products match “${trimmedQuery}”.`}
                   </p>
                   <p className="mt-2 text-sm text-muted-foreground">
-                  Continue with a full search to see matching results for &quot;{trimmedQuery}&quot;.
+                    {isAutocompleteError
+                      ? 'Press Enter to search all products instead.'
+                      : 'Try a shorter or different word, or browse all products.'}
                   </p>
                 </div>
               ) : null}
