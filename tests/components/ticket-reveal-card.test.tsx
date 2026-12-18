@@ -169,4 +169,24 @@ describe('TicketRevealCard', () => {
     expect(onReveal).toHaveBeenNthCalledWith(1, 'ticket-1', expect.any(HTMLButtonElement));
     expect(onReveal).toHaveBeenNthCalledWith(2, 'ticket-1', expect.any(HTMLButtonElement));
   });
+
+  it('exposes only the face that is showing to assistive technology', () => {
+    const { container, rerender } = render(
+      <TicketRevealCard ticket={createTicket()} onReveal={() => {}} isRevealing={false} />,
+    );
+
+    const [front, back] = container.querySelectorAll('.backface-hidden');
+    expect(front).toHaveAttribute('aria-hidden', 'true');
+    expect(front).toHaveAttribute('inert');
+    expect(back).not.toHaveAttribute('aria-hidden');
+
+    rerender(
+      <TicketRevealCard ticket={createTicket({ revealedAt: null, prize: null })} onReveal={() => {}} isRevealing={false} />,
+    );
+
+    const [unrevealedFront, unrevealedBack] = container.querySelectorAll('.backface-hidden');
+    expect(unrevealedFront).not.toHaveAttribute('aria-hidden');
+    expect(unrevealedBack).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByRole('heading', { name: 'Prize revealed' })).not.toBeInTheDocument();
+  });
 });

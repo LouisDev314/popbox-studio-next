@@ -53,7 +53,7 @@ function PaginationLink({
       href={isDisabled ? undefined : href}
       tabIndex={isDisabled ? -1 : undefined}
       className={cn(
-        "relative flex h-11 min-w-9 items-center justify-center px-1 text-base tabular-nums text-foreground/55 transition-colors duration-150 hover:text-foreground focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-w-11",
+        "relative flex h-11 min-w-9 items-center justify-center px-1 text-base tabular-nums text-foreground/70 transition-colors duration-150 hover:text-foreground focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-w-11",
         "after:absolute after:bottom-1 after:left-1/2 after:h-0.5 after:w-6 after:-translate-x-1/2 after:rounded-full after:bg-foreground after:opacity-0 after:transition-opacity",
         isActive && "font-medium text-foreground after:opacity-100",
         isDisabled && "pointer-events-none text-foreground/20",

@@ -94,23 +94,30 @@ describe('StandardProductPurchasePanel', () => {
     expect(smallRadio).toBeChecked();
     expect(smallOption).toHaveClass(
       'ring-1',
-      'ring-primary',
+      'ring-primary-ink',
       'bg-card',
       'font-semibold',
-      'text-primary',
+      'text-primary-ink',
     );
     expect(blueOption).toHaveClass('bg-card', 'font-normal', 'hover:bg-primary/10');
+    // Selection is shown by a check mark as well as colour, and keyboard focus is visible on the card.
+    expect(smallOption!.querySelector('svg')).toBeInTheDocument();
+    expect(blueOption!.querySelector('svg')).not.toBeInTheDocument();
+    expect(smallOption).toHaveClass('has-[:focus-visible]:ring-2');
 
     await user.click(blueOption!);
+
+    expect(blueOption!.querySelector('svg')).toBeInTheDocument();
+    expect(smallOption!.querySelector('svg')).not.toBeInTheDocument();
 
     expect(screen.getByText('$34.99')).toBeInTheDocument();
     expect(blueRadio).toBeChecked();
     expect(blueOption).toHaveClass(
       'ring-1',
-      'ring-primary',
+      'ring-primary-ink',
       'bg-card',
       'font-semibold',
-      'text-primary',
+      'text-primary-ink',
     );
     expect(smallOption).toHaveClass('bg-card', 'font-normal', 'hover:bg-primary/10');
     expect(actionProps).toHaveBeenLastCalledWith(expect.objectContaining({

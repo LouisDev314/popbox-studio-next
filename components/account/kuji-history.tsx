@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import QueryConfigs from '@/configs/api/query-config';
 import type { IKujiHistoryItem, IKujiHistoryPage } from '@/interfaces/account';
+import { formatStoreDate } from '@/utils/store-date';
 
 interface IKujiGroup { key: string; orderPublicId: string; placedAt: string | null; product: IKujiHistoryItem['product']; results: IKujiHistoryItem[] }
 
@@ -56,7 +57,7 @@ export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) 
               />
               <p className="mt-2 text-sm text-muted-foreground">
                 <Link href={`/account/orders/${encodeURIComponent(group.orderPublicId)}`} className="underline-offset-4 hover:text-foreground hover:underline">Order {group.orderPublicId}</Link>
-                {group.placedAt ? ` · ${new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium' }).format(new Date(group.placedAt))}` : ''}
+                {group.placedAt ? ` · ${formatStoreDate(group.placedAt)}` : ''}
                 {` · ${group.results.length} ${group.results.length === 1 ? 'prize' : 'prizes'}`}
               </p>
             </div>
@@ -85,7 +86,7 @@ export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) 
                       ]}
                     />
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Revealed {new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium' }).format(new Date(result.revealedAt!))}
+                      Revealed {formatStoreDate(result.revealedAt)}
                     </p>
                   </div>
                 );
@@ -103,7 +104,7 @@ export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) 
               return (
                 <article key={result.id} className="rounded-xl border border-border/70 bg-muted/20 px-4 py-4 text-sm">
                   <p className="font-medium">Prize not revealed</p>
-                  <Link href={`/account/orders/${encodeURIComponent(group.orderPublicId)}#kuji-prizes`} className="mt-2 inline-flex font-medium text-primary underline-offset-4 hover:underline">View order to reveal</Link>
+                  <Link href={`/account/orders/${encodeURIComponent(group.orderPublicId)}#kuji-prizes`} className="mt-2 inline-flex font-medium text-primary-ink underline-offset-4 hover:underline">View order to reveal</Link>
                 </article>
               );
             })}

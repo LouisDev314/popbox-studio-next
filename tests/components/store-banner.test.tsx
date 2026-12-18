@@ -58,6 +58,7 @@ function createApiResponse(data: IStoreBannerSettings) {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('StorefrontBanner', () => {
@@ -187,6 +188,30 @@ describe('StorefrontBanner', () => {
     });
 
     expect(emblaApi.scrollNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not auto-rotate for shoppers who prefer reduced motion', async () => {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })));
+    const setIntervalSpy = vi.spyOn(window, 'setInterval');
+    vi.spyOn(QueryConfigs, 'fetchPublicStoreBanner').mockResolvedValue(
+      createApiResponse(createStoreBannerSettings({
+        items: [
+          createStoreBannerItem({ id: 'first', message: 'First announcement.', sortOrder: 0 }),
+          createStoreBannerItem({ id: 'second', message: 'Second announcement.', sortOrder: 1 }),
+        ],
+      })),
+    );
+
+    renderWithProviders(<StorefrontBanner />);
+
+    expect(await screen.findByText('First announcement.')).toBeInTheDocument();
+    expect(setIntervalSpy).not.toHaveBeenCalledWith(expect.any(Function), 5000);
+    expect(screen.getByRole('button', { name: 'Next announcement' })).toBeInTheDocument();
   });
 
   it('resets auto-rotation after manual navigation', async () => {

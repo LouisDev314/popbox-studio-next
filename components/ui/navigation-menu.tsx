@@ -56,7 +56,7 @@ function NavigationMenuItem({
 }
 
 const navigationMenuTriggerStyle = cva(
-  "group/navigation-menu-trigger inline-flex h-9 w-max items-center justify-center rounded-none px-0 py-0 text-sm font-medium transition-all outline-none hover:bg-transparent focus:bg-transparent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-transparent data-popup-open:hover:bg-transparent data-open:bg-transparent data-open:hover:bg-transparent data-open:focus:bg-transparent"
+  "group/navigation-menu-trigger inline-flex h-9 w-max items-center justify-center rounded-none px-0 py-0 text-sm font-medium transition-all outline-none hover:bg-transparent focus:bg-transparent focus-visible:ring-3 focus-visible:ring-ring/70 focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-transparent data-popup-open:hover:bg-transparent data-open:bg-transparent data-open:hover:bg-transparent data-open:focus:bg-transparent"
 )
 
 function NavigationMenuTrigger({
@@ -129,7 +129,7 @@ function NavigationMenuLink({
     <NavigationMenuPrimitive.Link
       data-slot="navigation-menu-link"
       className={cn(
-        "flex items-center gap-2 rounded-lg p-2 text-sm transition-all outline-none hover:bg-muted/70 focus:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-1 in-data-[slot=navigation-menu-content]:rounded-md data-[active]:bg-accent/70 data-[active]:text-foreground data-[active]:hover:bg-accent/70 data-[active]:focus:bg-accent/70 [&_svg:not([class*='size-'])]:size-4",
+        "flex items-center gap-2 rounded-lg p-2 text-sm transition-all outline-none hover:bg-muted/70 focus:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/70 focus-visible:outline-1 in-data-[slot=navigation-menu-content]:rounded-md data-[active]:bg-accent/70 data-[active]:text-foreground data-[active]:hover:bg-accent/70 data-[active]:focus:bg-accent/70 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}

@@ -2,20 +2,85 @@ import Link from 'next/link';
 import { ArrowLeft, Package, Ticket, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StorefrontImage } from '@/components/ui/storefront-image';
-import { IGuestOrderDetail } from '@/interfaces/order';
+import { ORDER_STATUS_LABELS } from '@/components/account/order-status-badge';
+import { type IGuestOrderDetail, type IOrderStatus } from '@/interfaces/order';
 import { formatPrice } from '@/lib/utils';
 import { GuestOrderMeta } from './guest-order-meta';
 import { getGuestTicketsPath } from './guest-order-routing';
+import { formatStoreDate } from '@/utils/store-date';
 
 interface IGuestOrderDetailProps {
   order: IGuestOrderDetail;
+}
+
+interface IGuestOrderStatusCopy {
+  body: string;
+  eyebrow: string;
+  title: string;
+}
+
+const THANK_YOU_TITLE = 'Thank you for your order!';
+
+// The page is bookmarked and revisited, so the headline follows where the order is now, not just the moment it was placed.
+function getGuestOrderStatusCopy(status: IOrderStatus): IGuestOrderStatusCopy {
+  switch (status) {
+    case 'delivered':
+      return {
+        eyebrow: 'Order delivered',
+        title: THANK_YOU_TITLE,
+        body: 'Your order has been delivered. If anything is missing or incorrect, reply to your delivery email within 48 hours and we’ll make it right.',
+      };
+    case 'shipped':
+      return {
+        eyebrow: 'Order shipped',
+        title: 'Your order is on its way',
+        body: 'Your order has shipped. Tracking details are below when the carrier provides them.',
+      };
+    case 'cancelled':
+      return {
+        eyebrow: 'Order cancelled',
+        title: 'This order was cancelled',
+        body: 'This order won’t ship.',
+      };
+    case 'refunded':
+      return {
+        eyebrow: 'Order refunded',
+        title: 'This order was refunded',
+        body: 'The refund goes back to your original payment method.',
+      };
+    case 'expired':
+      return {
+        eyebrow: 'Checkout expired',
+        title: 'This order wasn’t completed',
+        body: 'Payment wasn’t completed before checkout expired, so this order won’t ship.',
+      };
+    case 'pending_payment':
+      return {
+        eyebrow: 'Payment pending',
+        title: 'We’re confirming your payment',
+        body: 'We’ll email you as soon as your payment is confirmed. There’s no need to place the order again.',
+      };
+    case 'paid_needs_attention':
+      return {
+        eyebrow: 'Order received',
+        title: THANK_YOU_TITLE,
+        body: 'We’re reviewing a detail on this order before it ships. We’ll email you if we need anything from you.',
+      };
+    default:
+      return {
+        eyebrow: 'Order confirmed',
+        title: THANK_YOU_TITLE,
+        body: 'Your order will be processed within 2 business days. We’ll email you as soon as it ships.',
+      };
+  }
 }
 
 export function GuestOrderDetail(props: IGuestOrderDetailProps) {
   const { order } = props;
   const hasKujiTickets = order.tickets.length > 0;
   const ticketsHref = getGuestTicketsPath(order.publicId);
-  const isDelivered = order.status === 'delivered';
+  const statusCopy = getGuestOrderStatusCopy(order.status);
+  const isClosed = order.status === 'cancelled' || order.status === 'refunded' || order.status === 'expired';
 
   return (
     <div className="container mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
@@ -31,11 +96,11 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
           <div className="min-w-0 flex-1">
             <div className="space-y-4 text-center">
               <p className="text-sm font-medium uppercase tracking-[0.2em] text-muted-foreground">
-                {isDelivered ? 'Order delivered' : 'Order confirmed'}
+                {statusCopy.eyebrow}
               </p>
 
               <h1 className="text-balance text-3xl font-semibold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
-                Thank you for your order!
+                {statusCopy.title}
               </h1>
             </div>
 
@@ -58,9 +123,16 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
           )}
         </div>
         <p className="mx-auto max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7 mt-8">
-          {isDelivered
-            ? 'Your order has been delivered. If anything is missing or incorrect, reply to your delivery email within 48 hours and we’ll make it right.'
-            : 'Your order will be processed within 2 business days. We’ll email you as soon as it ships.'}
+          {statusCopy.body}
+          {isClosed ? (
+            <>
+              {' Questions? '}
+              <Link href="/contact" className="underline underline-offset-4 transition-colors hover:text-foreground">
+                Contact us
+              </Link>
+              .
+            </>
+          ) : null}
         </p>
       </div>
 
@@ -72,7 +144,7 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
                 <Package className="h-5 w-5 text-muted-foreground" />
                 Order Items
               </h2>
-              <span className="rounded-full border border-border/60 bg-background px-3 py-1 text-xs font-medium text-primary">
+              <span className="rounded-full border border-border/60 bg-background px-3 py-1 text-xs font-medium text-primary-ink">
                 {order.items.length} {order.items.length === 1 ? 'item' : 'items'}
               </span>
             </div>
@@ -146,16 +218,16 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
 
               <div>
                 <h3 className="mb-2 text-sm font-medium text-foreground">Shipment Status</h3>
-                <p className="text-sm capitalize text-muted-foreground">
-                  {order.status.replaceAll('_', ' ')}
+                <p className="text-sm text-muted-foreground">
+                  {ORDER_STATUS_LABELS[order.status]}
                   {order.shipment?.trackingNumber ? (
-                    <span className="mt-2 block font-medium text-primary">
+                    <span className="mt-2 block font-medium text-primary-ink">
                       Tracking: {order.shipment.trackingNumber}
                     </span>
                   ) : null}
                   {order.shipment?.deliveredAt ? (
                     <span className="mt-2 block">
-                      Delivered {new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeZone: 'America/Edmonton' }).format(new Date(order.shipment.deliveredAt))}
+                      Delivered {formatStoreDate(order.shipment.deliveredAt)}
                     </span>
                   ) : null}
                 </p>
@@ -203,7 +275,7 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
 
             <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border/30 pt-4">
               <span className="text-base font-bold text-foreground">Total</span>
-              <span className="text-base font-bold text-primary">
+              <span className="text-base font-bold text-primary-ink">
                 {formatPrice(order.totalCents, order.currency)}
               </span>
             </div>

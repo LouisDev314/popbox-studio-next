@@ -3,7 +3,7 @@
 import { type MouseEvent, useEffect, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { IProductListPage, ITag, productType } from '@/interfaces/product';
-import { getStorefrontSortHref } from '@/components/layout/store-navigation';
+import { getStorefrontSortHref, isFeaturedSortAvailable } from '@/components/layout/store-navigation';
 import { ProductGridDense, ProductGridDenseSkeleton } from '@/components/product/product-grid-dense';
 import { FILTERED_PRODUCT_IMAGE_SIZES } from '@/components/product/product-tile-dense';
 import { FilterPanelContent } from '@/components/product/filter-panel-content';
@@ -79,9 +79,10 @@ interface IDesktopOptimisticFilters {
 function resolveProductsPageTitle(props: Pick<IProductsPageClientProps, 'headingTitle' | 'initialCollection' | 'initialSort' | 'initialType'>) {
   if (props.headingTitle) return props.headingTitle;
 
-  if (props.initialSort === 'trending') return 'Trending Products';
-
   if (props.initialCollection) return formatCollectionLabel(props.initialCollection);
+
+  // Trending is its own page only when nothing narrows it; a filtered listing keeps its own name.
+  if (props.initialSort === 'trending' && !props.initialType) return 'Trending Products';
 
   switch (props.initialType) {
     case 'kuji':
@@ -436,8 +437,11 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
 
   const isInitialError = props.initialPage === null;
 
+  const sortItems = isFeaturedSortAvailable(pathname)
+    ? PRODUCT_SORT_ITEMS
+    : PRODUCT_SORT_ITEMS.filter((item) => item.value !== 'featured');
   const selectedSortLabel =
-    PRODUCT_SORT_ITEMS.find((item) => item.value === props.initialSort)?.label ?? 'Featured';
+    sortItems.find((item) => item.value === props.initialSort)?.label ?? sortItems[0].label;
   const pageTitle = resolveProductsPageTitle(props);
   const listId = resolveProductsListId(props);
   const toolbarControlClassName =
@@ -485,7 +489,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
             </SelectTrigger>
             <SelectContent className="min-w-45 w-fit max-w-full p-1 rounded-2xl" alignItemWithTrigger={false}>
               <SelectGroup>
-                {PRODUCT_SORT_ITEMS.map((item) => (
+                {sortItems.map((item) => (
                   <SelectItem key={item.value} value={item.value}>
                     {item.label}
                   </SelectItem>

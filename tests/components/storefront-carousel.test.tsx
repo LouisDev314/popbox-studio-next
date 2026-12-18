@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { type ImgHTMLAttributes } from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import useEmblaCarousel from 'embla-carousel-react';
 import { StorefrontCarousel } from '@/components/home/storefront-carousel';
@@ -10,8 +10,11 @@ import { createProductCard } from '../fixtures';
 import { renderWithProviders } from '../test-utils';
 
 const emblaRef = vi.fn();
+let mockIsPlaying = true;
 const autoplayPlugin = {
-  stop: vi.fn(),
+  isPlaying: vi.fn(() => mockIsPlaying),
+  play: vi.fn(() => { mockIsPlaying = true; }),
+  stop: vi.fn(() => { mockIsPlaying = false; }),
 };
 
 let mockScrollSnaps: number[] = [];
@@ -43,6 +46,11 @@ vi.mock('embla-carousel-autoplay', () => ({
   default: vi.fn(() => autoplayPlugin),
 }));
 
+let mockPrefersReducedMotion = false;
+vi.mock('@/hooks/use-prefers-reduced-motion', () => ({
+  usePrefersReducedMotion: () => mockPrefersReducedMotion,
+}));
+
 vi.mock('embla-carousel-react', () => ({
   default: vi.fn(() => [emblaRef, emblaApi]),
 }));
@@ -51,8 +59,11 @@ describe('StorefrontCarousel', () => {
   beforeEach(() => {
     mockScrollSnaps = [];
     mockSelectedIndex = 0;
+    mockIsPlaying = true;
+    mockPrefersReducedMotion = false;
     emblaRef.mockClear();
     autoplayPlugin.stop.mockClear();
+    autoplayPlugin.play.mockClear();
     emblaApi.off.mockClear();
     emblaApi.on.mockClear();
     emblaApi.scrollNext.mockClear();
@@ -77,7 +88,7 @@ describe('StorefrontCarousel', () => {
     const link = container.querySelector('a[href="/products/featured-release"]');
     const mediaFrame = link?.querySelector('div.relative.aspect-\\[1\\.85\\/1\\]');
     const desktopLayout = slide?.querySelector('div.relative.lg\\:flex');
-    const sharedControls = container.querySelector('.group-hover\\:opacity-100.md\\:flex');
+    const sharedControls = container.querySelector('.group-hover\\:opacity-100.group-focus-within\\:opacity-100.md\\:flex');
     const scrollHintIcon = container.querySelector('svg.lucide-chevron-down');
     const scrollHint = scrollHintIcon?.closest('.xl\\:flex');
 
@@ -261,5 +272,107 @@ describe('StorefrontCarousel', () => {
     renderWithProviders(
       <StorefrontCarousel featuredProducts={products} />,
     );
+  });
+
+  it('waits six seconds per slide and stops for a resting pointer or keyboard focus', async () => {
+    const { default: Autoplay } = await import('embla-carousel-autoplay');
+    renderWithProviders(
+      <StorefrontCarousel featuredProducts={[createProductCard({ id: 'a', slug: 'a' }), createProductCard({ id: 'b', slug: 'b' })]} />,
+    );
+
+    expect(vi.mocked(Autoplay)).toHaveBeenCalledWith(expect.objectContaining({
+      delay: 6000,
+      stopOnFocusIn: true,
+      stopOnInteraction: true,
+    }));
+  });
+
+  it('lets shoppers pause and resume the slideshow', () => {
+    renderWithProviders(
+      <StorefrontCarousel featuredProducts={[createProductCard({ id: 'a', slug: 'a' }), createProductCard({ id: 'b', slug: 'b' })]} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause slideshow' }));
+    expect(autoplayPlugin.stop).toHaveBeenCalled();
+
+    mockIsPlaying = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Pause slideshow' }));
+    expect(autoplayPlugin.play).toHaveBeenCalled();
+  });
+
+  it('pauses while the pointer rests on the hero and resumes when it leaves', () => {
+    renderWithProviders(
+      <StorefrontCarousel featuredProducts={[createProductCard({ id: 'a', slug: 'a' }), createProductCard({ id: 'b', slug: 'b' })]} />,
+    );
+    const hero = screen.getByRole('region', { name: 'Featured products' });
+
+    fireEvent.mouseEnter(hero);
+    expect(autoplayPlugin.stop).toHaveBeenCalledTimes(1);
+    // Still the shopper's choice to keep playing, so the control keeps offering Pause.
+    expect(screen.getByRole('button', { name: 'Pause slideshow' })).toBeInTheDocument();
+
+    fireEvent.mouseLeave(hero);
+    expect(autoplayPlugin.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays paused after the pointer leaves when the shopper paused it', () => {
+    renderWithProviders(
+      <StorefrontCarousel featuredProducts={[createProductCard({ id: 'a', slug: 'a' }), createProductCard({ id: 'b', slug: 'b' })]} />,
+    );
+    const hero = screen.getByRole('region', { name: 'Featured products' });
+
+    fireEvent.mouseEnter(hero);
+    fireEvent.click(screen.getByRole('button', { name: 'Pause slideshow' }));
+    fireEvent.mouseLeave(hero);
+
+    expect(autoplayPlugin.play).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Play slideshow' })).toBeInTheDocument();
+  });
+
+  it('keeps a paused slideshow paused when Embla re-initialises after a resize', () => {
+    renderWithProviders(
+      <StorefrontCarousel featuredProducts={[createProductCard({ id: 'a', slug: 'a' }), createProductCard({ id: 'b', slug: 'b' })]} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause slideshow' }));
+    autoplayPlugin.stop.mockClear();
+
+    // Embla restarts its plugins on reInit; the carousel must stop autoplay again.
+    const reInitHandlers = emblaApi.on.mock.calls
+      .filter(([eventName]) => eventName === 'reInit')
+      .map(([, handler]) => handler as (api: typeof emblaApi) => void);
+    act(() => {
+      reInitHandlers.forEach((handler) => handler(emblaApi));
+    });
+
+    expect(autoplayPlugin.stop).toHaveBeenCalled();
+  });
+
+  it('does not offer a pause control for a single slide', () => {
+    renderWithProviders(<StorefrontCarousel featuredProducts={[createProductCard()]} />);
+
+    expect(screen.queryByRole('button', { name: /slideshow/i })).not.toBeInTheDocument();
+  });
+
+  it('stops autoplay when the shopper prefers reduced motion', () => {
+    mockPrefersReducedMotion = true;
+
+    renderWithProviders(
+      <StorefrontCarousel featuredProducts={[createProductCard({ id: 'a', slug: 'a' }), createProductCard({ id: 'b', slug: 'b' })]} />,
+    );
+
+    expect(autoplayPlugin.stop).toHaveBeenCalled();
+  });
+
+  it('labels slides and keeps off-screen slides out of the tab order', () => {
+    const { container } = renderWithProviders(
+      <StorefrontCarousel featuredProducts={[createProductCard({ id: 'a', slug: 'a' }), createProductCard({ id: 'b', slug: 'b' })]} />,
+    );
+
+    const slides = container.querySelectorAll('[aria-roledescription="slide"]');
+    expect(screen.getByRole('region', { name: 'Featured products' })).toHaveAttribute('aria-roledescription', 'carousel');
+    expect(slides[0]).toHaveAttribute('aria-label', '1 of 2');
+    expect(slides[0]).not.toHaveAttribute('inert');
+    expect(slides[1]).toHaveAttribute('inert');
   });
 });

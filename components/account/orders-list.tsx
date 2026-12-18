@@ -11,12 +11,9 @@ import { Spinner } from '@/components/ui/spinner';
 import QueryConfigs from '@/configs/api/query-config';
 import type { IAccountOrderListPage } from '@/interfaces/account';
 import { cn, formatPrice } from '@/lib/utils';
+import { formatStoreDate } from '@/utils/store-date';
 
 const orderGridColumns = 'md:grid-cols-[minmax(9.5rem,1.15fr)_minmax(0,1.9fr)_minmax(7.5rem,.85fr)_minmax(6.75rem,.75fr)_minmax(3.5rem,.4fr)_minmax(6.5rem,.7fr)]';
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium' }).format(new Date(value));
-}
 
 export function OrdersList({ initialPage }: { initialPage: IAccountOrderListPage }) {
   const query = useInfiniteQuery({
@@ -49,7 +46,7 @@ export function OrdersList({ initialPage }: { initialPage: IAccountOrderListPage
               orderGridColumns,
             )}
           >
-            <span className="col-start-1 row-start-1 flex min-w-0 items-center justify-between gap-2 font-semibold transition-colors group-hover/order:text-primary md:col-auto md:row-auto">
+            <span className="col-start-1 row-start-1 flex min-w-0 items-center justify-between gap-2 font-semibold transition-colors group-hover/order:text-primary-ink md:col-auto md:row-auto">
               <span className="min-w-0 truncate">{order.publicId}</span>
               <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-hover/order:translate-x-0.5" aria-hidden="true" />
             </span>
@@ -75,7 +72,7 @@ export function OrdersList({ initialPage }: { initialPage: IAccountOrderListPage
             <span className="col-span-2 row-start-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-muted-foreground md:contents">
               <span className="md:text-nowrap">
                 <span className="sr-only">Order date: </span>
-                {formatDate(order.placedAt ?? order.createdAt)}
+                {formatStoreDate(order.placedAt ?? order.createdAt)}
               </span>
               <span aria-hidden="true" className="md:hidden">·</span>
               <span className="flex items-center"><OrderStatusBadge status={order.status} /></span>

@@ -40,6 +40,10 @@ export function ProductTileDense(props: IProductTileDenseProps) {
   const fallbackImage = sortedImages[0]?.url !== coverImage?.url ? sortedImages[0] : undefined;
   const isWishlistActive = hasWishlistHydrated && isWishlisted;
   const wishlistLabel = isWishlistActive ? 'Remove from wishlist' : 'Add to wishlist';
+  const isKuji = product.productType === 'kuji';
+  // Most Kuji names already say so; label only the ones that don't, so a mixed grid never repeats itself.
+  const showKujiLabel = isKuji && !/kuji/i.test(product.name);
+  const priceLabel = pricePresentation.priceLabel;
 
   const handleWishlistClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -77,12 +81,20 @@ export function ProductTileDense(props: IProductTileDenseProps) {
         </div>
 
         <div className="mt-2 px-0.5 flex flex-col gap-1">
+          {showKujiLabel ? (
+            <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Ichiban Kuji
+            </span>
+          ) : null}
           <p className="line-clamp-2 text-sm leading-5 text-foreground">
             {product.name}
           </p>
 
-          <span className="text-sm font-semibold text-primary">
-            {pricePresentation.priceLabel ?? pricePresentation.availabilityLabel}
+          <span className="text-sm font-semibold text-primary-ink">
+            {priceLabel ?? pricePresentation.availabilityLabel}
+            {isKuji && priceLabel ? (
+              <span className="font-normal text-muted-foreground"> / ticket</span>
+            ) : null}
           </span>
         </div>
       </Link>
@@ -93,7 +105,7 @@ export function ProductTileDense(props: IProductTileDenseProps) {
         aria-pressed={isWishlistActive}
         className={cn(
           'cursor-pointer absolute right-2 top-2 z-10 flex size-8 xl:size-9 items-center justify-center rounded-full border border-white/70 bg-white/85 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-primary/30  hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ',
-          isWishlistActive && 'border-primary/30 text-primary',
+          isWishlistActive && 'border-primary/30 text-primary-ink',
         )}
         onClick={handleWishlistClick}
         data-testid="product-card-wishlist-toggle"

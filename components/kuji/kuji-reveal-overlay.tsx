@@ -1,7 +1,7 @@
 'use client';
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StorefrontImage } from '@/components/ui/storefront-image';
@@ -48,6 +48,47 @@ function OverlayAtmosphere(props: { children: ReactNode; className?: string }) {
       </div>
     </div>
   );
+}
+
+function getRevealedPrizeLabel(ticket: IOrderTicket) {
+  return `${getPrizeTierLabel(ticket.prize?.prizeTier)}: ${ticket.prize?.name ?? 'Prize revealed'}`;
+}
+
+// The dialog's accessible name follows the moment, so a screen reader hears what is on screen.
+function getRevealDialogTitle(props: IKujiRevealOverlayProps) {
+  switch (props.phase) {
+    case 'playingRevealVideo':
+      return 'Revealing your ticket';
+    case 'waitingForRevealResult':
+      return props.mode === 'all' ? 'Waiting for your draw results' : 'Waiting for your draw result';
+    case 'showingSingleRevealResult':
+      return props.currentTicket ? `You won ${getRevealedPrizeLabel(props.currentTicket)}` : 'Your result';
+    case 'showingAllRevealedSummary':
+      return 'Your prizes';
+    default:
+      return 'Ticket reveal';
+  }
+}
+
+// A single result is read from its focused headline; this only adds what the summary headline doesn't say.
+function getRevealAnnouncement(props: IKujiRevealOverlayProps) {
+  if (props.phase === 'showingAllRevealedSummary') {
+    const count = props.summaryTickets.filter((ticket) => ticket.prize).length;
+    return `All tickets revealed. ${count} ${count === 1 ? 'prize' : 'prizes'}.`;
+  }
+
+  return '';
+}
+
+/** Moves focus to the result headline when a result appears, so keyboard and screen reader users start there. */
+function useFocusOnShow<T extends HTMLElement>(key: string) {
+  const ref = useRef<T>(null);
+
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+  }, [key]);
+
+  return ref;
 }
 
 function buildSummaryPrizeTiles(tickets: IOrderTicket[]): IKujiPrizeTileItem[] {
@@ -124,15 +165,17 @@ function KujiSingleRevealResultView(props: {
   const prizeName = props.ticket.prize?.name ?? 'Prize revealed';
   const prizeTierLabel = getPrizeTierLabel(props.ticket.prize?.prizeTier);
   const primaryActionLabel = props.hasNextTicket ? 'Reveal Next' : 'View Results';
+  const headingRef = useFocusOnShow<HTMLHeadingElement>(props.ticket.id);
 
   return (
     <OverlayAtmosphere>
       <div className="flex h-full min-h-0 flex-col items-center justify-between overflow-y-auto px-5 pb-12 pt-12 sm:px-8 sm:pb-20 sm:pt-14">
         <div className="w-full max-w-sm space-y-4 text-center sm:max-w-md">
-          <h2 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+          <h2 ref={headingRef} tabIndex={-1} className="text-4xl font-semibold tracking-tight text-foreground outline-none sm:text-5xl">
             Congratulations
+            <span className="sr-only">, you won {prizeTierLabel}: {prizeName}</span>
           </h2>
-          <p className="text-lg font-semibold text-muted-foreground">
+          <p className="text-lg font-semibold text-muted-foreground" aria-hidden="true">
             {prizeTierLabel} · {prizeName}
           </p>
           <div className="flex items-center justify-center gap-2">
@@ -189,11 +232,12 @@ function KujiAllPrizesSummaryView(props: {
   tickets: IOrderTicket[];
 }) {
   const prizeTiles = buildSummaryPrizeTiles(props.tickets);
+  const headingRef = useFocusOnShow<HTMLHeadingElement>('summary');
 
   return (
     <OverlayAtmosphere>
       <div className="flex h-full min-h-0 flex-1 flex-col px-4 pb-4 pt-8 sm:px-6 sm:pb-6 sm:pt-10">
-        <h2 className="mt-3 text-center pb-5 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+        <h2 ref={headingRef} tabIndex={-1} className="mt-3 text-center pb-5 text-4xl font-semibold tracking-tight text-foreground outline-none sm:text-5xl">
           Congratulations
         </h2>
 
@@ -245,8 +289,11 @@ export function KujiRevealOverlay(props: IKujiRevealOverlayProps) {
           onPointerDownOutside={(event) => event.preventDefault()}
         >
           <DialogPrimitive.Title className="sr-only">
-            Ticket reveal overlay
+            {getRevealDialogTitle(props)}
           </DialogPrimitive.Title>
+          <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {getRevealAnnouncement(props)}
+          </p>
 
           {props.phase === 'playingRevealVideo' ? (
             <KujiRevealVideoView onVideoComplete={props.onVideoComplete} />

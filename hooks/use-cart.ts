@@ -25,7 +25,11 @@ import {
   validateCartProduct,
 } from '@/utils/cart-storage';
 import {
+  getOrderLineLimitMessage,
+  getProductCartQuantityLimit,
   getProductSellableQuantity,
+  isOrderLineLimitBinding,
+  MAX_CART_LINE_QUANTITY,
   getProductSoldOutMessage,
   getRemainingQuantityMessage,
   MAX_IN_CART_MESSAGE,
@@ -85,6 +89,10 @@ function getAddErrorMessage(product: ICartProduct, currentQuantity: number): str
     return getProductSoldOutMessage(product);
   }
 
+  if (isOrderLineLimitBinding(product)) {
+    return getOrderLineLimitMessage(product);
+  }
+
   if (currentQuantity >= sellableQuantity) {
     return MAX_IN_CART_MESSAGE;
   }
@@ -97,6 +105,10 @@ function getUpdateErrorMessage(product: ICartProduct, currentQuantity: number): 
 
   if (sellableQuantity <= 0) {
     return getProductSoldOutMessage(product);
+  }
+
+  if (isOrderLineLimitBinding(product)) {
+    return getOrderLineLimitMessage(product);
   }
 
   if (currentQuantity >= sellableQuantity) {
@@ -170,8 +182,7 @@ export const useCartStore = create<ICartStore>()(
           );
 
           const currentQuantity = existingItemIndex > -1 ? state.items[existingItemIndex].quantity : 0;
-          const sellableQuantity = getProductSellableQuantity(parsedProduct.data);
-          const maxAddableQuantity = Math.max(0, sellableQuantity - currentQuantity);
+          const maxAddableQuantity = Math.max(0, getProductCartQuantityLimit(parsedProduct.data) - currentQuantity);
 
           if (normalizedQuantity > maxAddableQuantity) {
             result = {
@@ -273,8 +284,8 @@ export const useCartStore = create<ICartStore>()(
             }
 
             const sellableQuantity = item.product.productType === 'standard'
-              ? 20
-              : getProductSellableQuantity(item.product);
+              ? MAX_CART_LINE_QUANTITY
+              : getProductCartQuantityLimit(item.product);
 
             if (normalizedQuantity > sellableQuantity && normalizedQuantity > item.quantity) {
               result = {

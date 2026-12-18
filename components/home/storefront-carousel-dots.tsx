@@ -17,21 +17,27 @@ export function StorefrontCarouselDots(props: IStorefrontCarouselDotsProps) {
   }
 
   return (
-    <div className={cn('flex justify-center gap-1.5 md:gap-2', className)}>
+    <div className={cn('flex justify-center', className)}>
       {scrollSnaps.map((_, index) => (
+        // The visible pill stays small; the button around it gives a 24px target (WCAG 2.5.8).
         <button
           key={index}
           type="button"
-          className={cn(
-            'cursor-pointer rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-            index === selectedIndex
-              ? 'h-1.5 w-6 bg-primary'
-              : 'h-1.5 w-1.5 bg-primary/35 hover:bg-primary/55',
-          )}
+          className="group/dot flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-full px-0.75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => onDotClick(index)}
           aria-label={`Go to slide ${index + 1}`}
           aria-current={index === selectedIndex}
-        />
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'block rounded-full transition-all duration-300',
+              index === selectedIndex
+                ? 'h-1.5 w-6 bg-primary'
+                : 'h-1.5 w-1.5 bg-primary/35 group-hover/dot:bg-primary/55',
+            )}
+          />
+        </button>
       ))}
     </div>
   );

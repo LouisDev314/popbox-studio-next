@@ -87,6 +87,45 @@ describe('ProductTileDense', () => {
     expect(screen.getByRole('button', { name: 'Remove from wishlist' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('prices Kuji per ticket and labels only Kuji whose name does not say so', () => {
+    const { rerender } = renderWithProviders(
+      <ProductTileDense
+        product={createProductCard({
+          id: 'kuji-unnamed',
+          name: 'Sanrio Family Garden Afternoon Tea Series',
+          slug: 'sanrio-family-garden',
+          productType: 'kuji',
+          priceCents: 2000,
+        })}
+      />,
+    );
+
+    expect(screen.getByText('Ichiban Kuji')).toBeInTheDocument();
+    expect(screen.getByText('/ ticket', { exact: false })).toBeInTheDocument();
+
+    rerender(
+      <ProductTileDense
+        product={createProductCard({
+          id: 'kuji-named',
+          name: 'Ichiban Kuji Honkai: Star Rail Vol. 3',
+          slug: 'ichiban-kuji-honkai',
+          productType: 'kuji',
+          priceCents: 2500,
+        })}
+      />,
+    );
+
+    expect(screen.queryByText('Ichiban Kuji')).not.toBeInTheDocument();
+    expect(screen.getByText('/ ticket', { exact: false })).toBeInTheDocument();
+  });
+
+  it('keeps standard product prices unitless', () => {
+    renderWithProviders(<ProductTileDense product={createProductCard({ name: 'Acrylic Stand' })} />);
+
+    expect(screen.queryByText('/ ticket', { exact: false })).not.toBeInTheDocument();
+    expect(screen.queryByText('Ichiban Kuji')).not.toBeInTheDocument();
+  });
+
   it('does not render a ticket summary for non-kuji cards', () => {
     renderWithProviders(
       <ProductTileDense

@@ -17,7 +17,7 @@ import { useCartStore } from '@/hooks/use-cart';
 import { useCheckoutUiStore } from '@/hooks/use-checkout-ui';
 import { usePublicShippingSettings } from '@/hooks/use-public-shipping-settings';
 import { formatPrice } from '@/lib/utils';
-import { getProductCartLimitMessage, getProductSellableQuantity } from '@/utils/product-stock';
+import { getProductCartLimitMessage, getProductCartQuantityLimit, MAX_CART_LINE_QUANTITY } from '@/utils/product-stock';
 import { getCartItemUnitPrice } from '@/utils/cart';
 
 interface ICartDrawerProps {
@@ -192,10 +192,10 @@ export function CartDrawer(props: ICartDrawerProps) {
                 <article key={item.id} className="rounded-[1.75rem] border border-border/70 bg-card p-4">
                   {(() => {
                     const quantityLimit = item.product.productType === 'standard'
-                      ? 20
-                      : getProductSellableQuantity(item.product);
+                      ? MAX_CART_LINE_QUANTITY
+                      : getProductCartQuantityLimit(item.product);
                     const limitMessage = item.product.productType === 'standard'
-                      ? item.quantity >= 20
+                      ? item.quantity >= MAX_CART_LINE_QUANTITY
                         ? 'Maximum quantity reached. Exact availability is confirmed at checkout.'
                         : null
                       : getProductCartLimitMessage(item.product, item.quantity);

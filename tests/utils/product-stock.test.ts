@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatKujiTicketSummaryLabel,
+  getProductCartLimitMessage,
+  getProductCartQuantityLimit,
   getKujiTicketSummary,
   getProductInventoryStatusLabel,
   getProductKujiTicketSummary,
@@ -117,5 +119,16 @@ describe('product-stock', () => {
       ],
       productType: 'kuji',
     })).toBe('Remaining: 23/80 tickets');
+  });
+
+  it('caps a Kuji cart line at 20 tickets even when more remain', () => {
+    const plentiful = { productType: 'kuji' as const, inventory: { onHand: 80, reserved: 0, available: 80, lowStockThreshold: 5 } };
+    const scarce = { productType: 'kuji' as const, inventory: { onHand: 6, reserved: 0, available: 6, lowStockThreshold: 5 } };
+
+    expect(getProductCartQuantityLimit(plentiful)).toBe(20);
+    expect(getProductCartLimitMessage(plentiful, 19)).toBeNull();
+    expect(getProductCartLimitMessage(plentiful, 20)).toBe('Up to 20 tickets per order.');
+    expect(getProductCartQuantityLimit(scarce)).toBe(6);
+    expect(getProductCartLimitMessage(scarce, 6)).toBe('You already have the maximum available quantity in your cart.');
   });
 });

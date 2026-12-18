@@ -765,7 +765,13 @@ describe('CartCheckoutPanel', () => {
     expect(await screen.findByText('Enter a valid Canadian phone number.')).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 600));
     expect(quoteBodies).toHaveLength(0);
-    expect(screen.getByTestId('cart-checkout-submit')).toBeDisabled();
+
+    // The button stays pressable: it points at what's wrong instead of silently refusing.
+    await userEvent.click(screen.getByTestId('cart-checkout-submit'));
+    expect(phoneInput).toHaveFocus();
+    expect(screen.getByTestId('cart-checkout-incomplete')).toHaveTextContent('Complete: Phone.');
+    expect(phoneInput).toHaveAttribute('aria-describedby', 'checkout-phone-error');
+    expect(quoteBodies).toHaveLength(0);
 
     await userEvent.clear(phoneInput);
     await userEvent.type(phoneInput, '604.555.0100');
@@ -777,6 +783,33 @@ describe('CartCheckoutPanel', () => {
       expect(quoteBodies.at(-1)).toMatchObject({ phone: '+16045550100' });
     });
     expect(new Set(quoteBodies.map((body) => body.phone))).toEqual(new Set(['+16045550100']));
+  });
+
+  it('lists every missing field and focuses the first one when Check Out is pressed on an empty form', async () => {
+    resetStores();
+    act(() => {
+      useCartStore.setState({ hasHydrated: true, invalidItems: [], items: [createCartItem()] });
+    });
+
+    renderWithProviders(<CartCheckoutPanel />);
+
+    const submit = screen.getByTestId('cart-checkout-submit');
+    expect(submit).toBeEnabled();
+    expect(screen.getByTestId('cart-checkout-incomplete')).toBeEmptyDOMElement();
+
+    await userEvent.click(submit);
+
+    expect(screen.getByLabelText('Email')).toHaveFocus();
+    expect(screen.getByTestId('cart-checkout-incomplete')).toHaveTextContent(
+      'Complete: Email, Phone, Full name, Street address, City, Province, Postal code.',
+    );
+    expect(submit).toHaveAttribute('aria-describedby', 'cart-checkout-incomplete');
+    for (const label of ['Email', 'Full name', 'Street address', 'City', 'Province', 'Postal code']) {
+      expect(screen.getByLabelText(label)).toHaveAttribute('aria-required', 'true');
+    }
+
+    await userEvent.type(screen.getByLabelText('Email'), 'customer@example.com');
+    expect(screen.getByTestId('cart-checkout-incomplete')).not.toHaveTextContent('Email');
   });
 
   it('shows one full name field and places the only checkout button below the order summary', () => {

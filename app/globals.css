@@ -10,6 +10,7 @@
   --color-foreground: hsl(var(--foreground));
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-ink: hsl(var(--primary-ink));
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-destructive: hsl(var(--destructive));
@@ -38,22 +39,25 @@
   --popover: 0 0% 100%;
   --popover-foreground: 33 19% 7%;
   --border: 36 21% 88%;
-  --input: 36 21% 88%;
-  --ring: 336 72% 68%;
+  /* Form-control boundary: 3:1 against white and the page background (WCAG 1.4.11). */
+  --input: 30 7% 55%;
+  --ring: 336 60% 42%;
   --primary: 336 72% 78%;
   --primary-foreground: 338 30% 15%;
+  /* Brand pink for text, selected states and focus: the fill pink is too light to read as text. */
+  --primary-ink: 336 60% 42%;
   --secondary: 336 72% 94%;
   --secondary-foreground: 33 19% 7%;
   --accent: 336 72% 96%;
   --accent-foreground: 33 19% 7%;
-  --destructive: 0 84% 60%;
+  --destructive: 0 72% 45%;
   --destructive-foreground: 0 0% 98%;
   --muted: 33 20% 92%;
   --muted-foreground: 24 6% 40%;
 }
 
 * {
-  @apply border-border outline-ring/50;
+  @apply border-border outline-ring;
 }
 
 body {

@@ -32,7 +32,7 @@ export function StorefrontWelcome() {
     >
       <div className="mx-auto grid w-full max-w-5xl gap-5 border-y border-border/70 py-6 sm:py-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-14 lg:py-12">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary-ink">
             Welcome to PopBox Studio
           </p>
           <h2

@@ -92,6 +92,25 @@ describe('ProductActions', () => {
     expect(screen.getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/faq');
   });
 
+  it('stops the Kuji quantity at 20 tickets per order when more remain', () => {
+    renderWithProviders(
+      <ProductActions
+        product={createProduct({
+          productType: 'kuji',
+          inventory: { onHand: 80, reserved: 0, available: 80, lowStockThreshold: 5 },
+        })}
+      />,
+    );
+
+    const increase = screen.getByRole('button', { name: 'Increase quantity' });
+    for (let step = 0; step < 25; step += 1) {
+      fireEvent.click(increase);
+    }
+
+    expect(screen.getByText('Up to 20 tickets per order.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Increase quantity' })).toBeDisabled();
+  });
+
   it('shows inline success feedback after adding a product to cart', async () => {
     vi.useFakeTimers();
     renderWithProviders(<ProductActions product={createProduct()} />);
