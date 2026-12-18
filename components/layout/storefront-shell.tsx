@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from 'react';
 import { GoogleAnalytics } from '@/components/analytics/google-analytics';
 import { CustomerAuthProvider } from '@/components/auth/customer-auth-provider';
+import { BackToTopButton } from '@/components/layout/back-to-top-button';
 import { StoreFooter } from '@/components/layout/store-footer';
 import { StoreHeader } from '@/components/layout/store-header';
 import { StorefrontAlertProvider } from '@/components/storefront/storefront-alert-provider';
@@ -40,6 +41,7 @@ export function StorefrontShell(props: IStorefrontShellProps) {
           {props.children}
         </main>
         <StoreFooter />
+        <BackToTopButton />
       </StorefrontAlertProvider>
     </CustomerAuthProvider>
   );

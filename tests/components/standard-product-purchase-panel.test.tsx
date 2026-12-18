@@ -94,10 +94,10 @@ describe('StandardProductPurchasePanel', () => {
     expect(smallRadio).toBeChecked();
     expect(smallOption).toHaveClass(
       'ring-1',
-      'ring-primary-ink',
+      'ring-primary',
       'bg-card',
       'font-semibold',
-      'text-primary-ink',
+      'text-primary',
     );
     expect(blueOption).toHaveClass('bg-card', 'font-normal', 'hover:bg-primary/10');
     // Selection is shown by a check mark as well as colour, and keyboard focus is visible on the card.
@@ -114,10 +114,10 @@ describe('StandardProductPurchasePanel', () => {
     expect(blueRadio).toBeChecked();
     expect(blueOption).toHaveClass(
       'ring-1',
-      'ring-primary-ink',
+      'ring-primary',
       'bg-card',
       'font-semibold',
-      'text-primary-ink',
+      'text-primary',
     );
     expect(smallOption).toHaveClass('bg-card', 'font-normal', 'hover:bg-primary/10');
     expect(actionProps).toHaveBeenLastCalledWith(expect.objectContaining({

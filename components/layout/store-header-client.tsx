@@ -196,9 +196,11 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const flyTargetHeaderRevealTimeoutRef = useRef<number | null>(null);
+  // Set when the search panel closes because a search or suggestion opened a new page.
+  const isClosingForNavigationRef = useRef(false);
 
   const debouncedSearchQuery = useDebouncedValue(searchQuery.trim(), 220);
-  const shouldFetchAutocomplete = activeMobilePanel === 'search' && debouncedSearchQuery.length >= 2;
+  const shouldFetchAutocomplete = activeMobilePanel === 'search' && debouncedSearchQuery.length >= 1;
 
   const { data: autocompleteResponse, isError: isAutocompleteError, isPending: isAutocompletePending } =
     useCustomizeQuery<IProductSuggestionResponse>({
@@ -221,9 +223,8 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
     isWishlistOpen ||
     isFlyTargetHeaderVisible ||
     isMobileNavbarVisible;
-  const autocompleteSuggestions = shouldFetchAutocomplete
-    ? autocompleteResponse?.data?.data?.items ?? []
-    : [];
+  const autocompleteData = shouldFetchAutocomplete ? autocompleteResponse?.data?.data : undefined;
+  const autocompleteSuggestions = autocompleteData?.items ?? [];
   const activeTopLevelNavKey = getActiveTopLevelNavKey(pathname, searchParams);
   const checkoutSuccessSessionId = pathname === '/checkout/success' ? searchParams.get('session_id') : null;
   const shouldHideForCheckoutSuccessCleanup = Boolean(
@@ -312,6 +313,8 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
   }, [activeMobilePanel]);
 
   const navigateWithMobileClose = (href: string) => {
+    // The shopper is going to a new page, so focus must not jump back to the header search button.
+    isClosingForNavigationRef.current = true;
     setActiveMobilePanel(null);
     setSearchQuery('');
     router.push(href);
@@ -328,12 +331,18 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
   };
 
   const handleMobileMenuNavigate = () => {
+    isClosingForNavigationRef.current = true;
     setActiveMobilePanel(null);
   };
 
-  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  // Read once per close: Esc or an outside click still hands focus back to the button that opened the panel.
+  const shouldRestorePanelFocus = useCallback(() => {
+    const isClosingForNavigation = isClosingForNavigationRef.current;
+    isClosingForNavigationRef.current = false;
+    return !isClosingForNavigation;
+  }, []);
 
+  const submitSearch = () => {
     const trimmedQuery = searchQuery.trim();
     if (!trimmedQuery) {
       return;
@@ -341,6 +350,11 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
 
     trackSearch(trimmedQuery);
     navigateWithMobileClose(`/search/results?q=${encodeURIComponent(trimmedQuery)}`);
+  };
+
+  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    submitSearch();
   };
 
   const handleSuggestionSelect = (suggestion: IProductSuggestion) => {
@@ -496,12 +510,15 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
         isOpen={isSearchOpen}
         onClose={closeMobilePanel}
         restoreFocusId={MOBILE_SEARCH_BUTTON_ID}
+        shouldRestoreFocus={shouldRestorePanelFocus}
       >
         <MobileSearchPanel
           autocompleteSuggestions={autocompleteSuggestions}
+          autocompleteTotalCount={autocompleteData?.totalCount}
           isAutocompleteError={isAutocompleteError}
           isAutocompletePending={isAutocompletePending}
           onNavigate={navigateWithMobileClose}
+          onSeeAllResults={submitSearch}
           onSearchQueryChange={setSearchQuery}
           onSearchSubmit={handleSearchSubmit}
           onSuggestionSelect={handleSuggestionSelect}
@@ -519,6 +536,7 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
         containerClassName="xl:hidden"
         panelClassName="bottom-0"
         restoreFocusId={MOBILE_MENU_BUTTON_ID}
+        shouldRestoreFocus={shouldRestorePanelFocus}
       >
         <Suspense fallback={null}>
           <MobileMenuPanel

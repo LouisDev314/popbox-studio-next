@@ -13,6 +13,7 @@ import type { IGuestOrderDetail, IGuestTicketView } from '@/interfaces/order';
 import type {
   IProduct,
   IProductListPage,
+  ISearchResultsPage,
   IProductRecommendationsResponse,
   ICollection,
   ITag,
@@ -109,14 +110,17 @@ export const getPublicProductRecommendations = cache(
   },
 );
 
-// The search API ranks by relevance and has no paging, so ask for its maximum page (openapi: limit ≤ 50).
-export const SEARCH_RESULTS_LIMIT = 50;
+// Divides evenly into the 2/3/4/6-column product grid (openapi: limit ≤ 50, page ≤ 100).
+export const SEARCH_RESULTS_PAGE_SIZE = 24;
+export const SEARCH_RESULTS_MAX_PAGE = 100;
 
-export async function getPublicSearchResults(query: string): Promise<IProductListPage> {
-  return readPublicData<IProductListPage>('/api/v1/search', {
+export async function getPublicSearchResults(query: string, page = 1): Promise<ISearchResultsPage> {
+  return readPublicData<ISearchResultsPage>('/api/v1/search', {
     params: {
       q: query,
-      limit: SEARCH_RESULTS_LIMIT,
+      limit: SEARCH_RESULTS_PAGE_SIZE,
+      // Only sent when needed, so page 1 keeps working against an API that predates paging.
+      ...(page > 1 ? { page } : {}),
     },
   });
 }

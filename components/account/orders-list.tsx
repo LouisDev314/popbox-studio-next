@@ -46,7 +46,7 @@ export function OrdersList({ initialPage }: { initialPage: IAccountOrderListPage
               orderGridColumns,
             )}
           >
-            <span className="col-start-1 row-start-1 flex min-w-0 items-center justify-between gap-2 font-semibold transition-colors group-hover/order:text-primary-ink md:col-auto md:row-auto">
+            <span className="col-start-1 row-start-1 flex min-w-0 items-center justify-between gap-2 font-semibold transition-colors group-hover/order:text-primary md:col-auto md:row-auto">
               <span className="min-w-0 truncate">{order.publicId}</span>
               <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-hover/order:translate-x-0.5" aria-hidden="true" />
             </span>

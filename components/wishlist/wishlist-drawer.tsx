@@ -100,7 +100,7 @@ export function WishlistDrawer(props: IWishlistDrawerProps) {
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/products/${item.slug}`}
-                        className="line-clamp-2 text-sm font-semibold leading-5 text-foreground transition-colors hover:text-primary-ink"
+                        className="line-clamp-2 text-sm font-semibold leading-5 text-foreground transition-colors hover:text-primary"
                         onClick={onClose}
                       >
                         {item.name}

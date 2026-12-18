@@ -121,10 +121,10 @@ export interface IProduct extends IProductCard {
 export interface IProductListPage {
   items: IProductCard[];
   nextCursor: string | null;
-  // Catalog listings only; absent on search results.
+  // Matches across all pages (catalog listings and search).
   totalCount?: number;
   lastPageCursor?: string | null;
-  // Catalog listings only; products per page, for page-number navigation.
+  // Products per page, for page-number navigation.
   pageSize?: number;
 }
 
@@ -147,6 +147,12 @@ export interface IProductSuggestion {
 
 export interface IProductSuggestionResponse {
   items: IProductSuggestion[];
+  // Products the full search returns for the same query; absent from older API versions.
+  totalCount?: number;
+}
+
+export interface ISearchResultsPage extends IProductListPage {
+  page?: number;
 }
 
 export type productSort = 'trending' | 'newest' | 'price_asc' | 'price_desc' | 'name_asc' | 'name_desc';
