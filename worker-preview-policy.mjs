@@ -102,7 +102,10 @@ export async function fetchWithImageFallback(worker, request, env, ctx) {
       throw error;
     }
     // Images Free refuses new transformations at quota. OpenNext can serve the validated original.
-    return worker.fetch(request, { ...env, IMAGES: undefined }, ctx);
+    const original = await worker.fetch(request, { ...env, IMAGES: undefined }, ctx);
+    const fallback = new Response(original.body, original);
+    fallback.headers.set('Cache-Control', 'no-store');
+    return fallback;
   }
 }
 
