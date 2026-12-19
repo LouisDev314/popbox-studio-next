@@ -26,7 +26,7 @@ import LastOnePrizeBadge from '@/components/admin/orders/last-one-prize-badge';
 import { buildAdminOrderPath } from '@/utils/admin-order';
 import { AdminSearchForm } from '@/components/admin/admin-search-form';
 import { AdminFilterSelect } from '@/components/admin/admin-filter-select';
-import { Spinner } from '@/components/ui/spinner';
+import { AdminListSkeleton, AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
 
 const STATUS_BADGE_CONFIG: Record<IOrderStatus, { label: string; className: string }> = {
   pending_payment: {
@@ -385,7 +385,7 @@ export default function AdminOrdersPageClient() {
 
           <div className="mt-5">
             {isPending && orders.length === 0 ? (
-              <div className="p-8 text-center text-sm text-[#6b7280]">Loading orders...</div>
+              <AdminListSkeleton rows={10} label="Loading orders" />
             ) : isInitialOrdersError ? (
               <div className="rounded-3xl border border-[#f0d2d2] bg-[#fff7f7] py-16 text-center">
                 <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#fdecec] text-[#b42318]">
@@ -471,10 +471,7 @@ export default function AdminOrdersPageClient() {
                 </div>
                 {hasNextPage ? <div ref={sentinelRef} className="h-px" aria-hidden="true" /> : null}
                 {isFetchingNextPage ? (
-                  <div className="mt-5 flex items-center justify-center gap-2 text-sm text-[#6b7280]" role="status" aria-live="polite">
-                    <Spinner aria-hidden="true" />
-                    Loading more orders...
-                  </div>
+                  <AdminRowsSkeleton className="mt-3" label="Loading more orders" />
                 ) : null}
                 {isFetchNextPageError ? (
                   <div className="mt-5 flex flex-col items-center justify-center gap-3 text-sm text-[#b42318] sm:flex-row">

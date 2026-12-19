@@ -45,6 +45,7 @@ import { ErrorAlert } from '@/components/ui/error-alert';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 import { SortableHandle, useAdminSortable } from '@/components/admin/product/sortable-admin-item';
 import { cn } from '@/lib/utils';
+import { AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
 
 interface IFeaturedOrderSectionProps {
   featuredCollection: IProductCollection;
@@ -525,7 +526,7 @@ export function FeaturedOrderSection({
       ) : null}
 
       {isLoading && !editor.isInitialized ? (
-        <div className="p-10 text-center text-sm text-muted-foreground">Loading Featured products...</div>
+        <AdminRowsSkeleton rows={6} label="Loading Featured products" />
       ) : isError && !editor.isInitialized ? (
         <div className="space-y-3 p-6">
           <ErrorAlert message="Unable to load Featured products. Please refresh and try again." />

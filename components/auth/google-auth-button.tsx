@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Sentry from '@sentry/nextjs';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import MutationConfigs from '@/configs/api/mutation-config';
 import getPublicEnvConfig from '@/configs/public-env';
@@ -215,9 +216,8 @@ export function GoogleAuthButton({
     <div className="relative flex min-h-11 w-full items-center justify-center">
       <div ref={buttonContainerRef} className="flex w-full justify-center" />
       {isLoadingScript ? (
-        <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground" role="status">
-          <Spinner className="mr-2" />
-          Loading Google sign-in…
+        <div className="absolute inset-0" role="status" aria-label="Loading Google sign-in">
+          <Skeleton className="h-full w-full rounded-full" />
         </div>
       ) : null}
       {isPending ? (

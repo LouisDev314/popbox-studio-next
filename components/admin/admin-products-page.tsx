@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { ListOrdered, Plus } from 'lucide-react';
-import { AdminPageLoadingOverlay } from '@/components/admin/admin-page-loading-overlay';
 import QueryConfigs from '@/configs/api/query-config';
 import MutationConfigs from '@/configs/api/mutation-config';
 import { AdminProductsFilterBar } from '@/components/admin/admin-products-filter-bar';
@@ -32,7 +31,7 @@ import {
 } from '@/lib/admin-query-keys';
 import { cn } from '@/lib/utils';
 import { AdminSearchForm } from '@/components/admin/admin-search-form';
-import { Spinner } from '@/components/ui/spinner';
+import { AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
 import type {
   IAdminProduct,
   IAdminProductListItem,
@@ -161,11 +160,6 @@ export default function AdminProductsPage() {
     [collections],
   );
   const hasActiveViewState = hasActiveRefinements;
-  const isPageBusy = isCollectionsPending
-    || isCollectionsFetching
-    || isTagsPending
-    || isTagsFetching
-    || isPatching;
   const tableStatusFilter = filters.status === ADMIN_PRODUCT_DEFAULT_STATUS
     ? undefined
     : filters.status as productStatus;
@@ -173,7 +167,12 @@ export default function AdminProductsPage() {
   const productCountLabel = totalCount !== undefined
     ? `${totalCount} ${totalCount === 1 ? 'product' : 'products'}`
     : isPending
-      ? 'Loading product count…'
+      ? (
+        <>
+          <span aria-hidden="true" className="inline-block h-3.5 w-24 animate-pulse rounded-full bg-muted align-middle" />
+          <span className="sr-only">Loading product count…</span>
+        </>
+      )
       : 'Product count unavailable';
 
   const handleStatusChange = (productId: string, newStatus: productStatus) => {
@@ -214,12 +213,7 @@ export default function AdminProductsPage() {
 
   return (
     <div className="relative">
-      <div
-        className={cn(
-          'space-y-5 transition-opacity duration-200',
-          isPageBusy && 'pointer-events-none select-none opacity-80',
-        )}
-      >
+      <div className="space-y-5">
         <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h1 className="text-3xl font-semibold tracking-tight text-[#111827]">Products</h1>
@@ -336,10 +330,7 @@ export default function AdminProductsPage() {
             )}
             {hasNextPage ? <div ref={sentinelRef} className="h-px" aria-hidden="true" /> : null}
             {isFetchingNextPage ? (
-              <div className="mt-5 flex items-center justify-center gap-2 text-sm text-[#6b7280]" role="status" aria-live="polite">
-                <Spinner aria-hidden="true" />
-                Loading more products...
-              </div>
+              <AdminRowsSkeleton className="mt-3" label="Loading more products" />
             ) : null}
             {isFetchNextPageError ? (
               <div className="mt-5 flex flex-col items-center justify-center gap-3 text-sm text-[#b42318] sm:flex-row">
@@ -357,13 +348,6 @@ export default function AdminProductsPage() {
           </div>
         </section>
       </div>
-
-      {isPageBusy && (
-        <AdminPageLoadingOverlay
-          title="Updating products..."
-          message="Please wait while the catalog view refreshes."
-        />
-      )}
     </div>
   );
 }

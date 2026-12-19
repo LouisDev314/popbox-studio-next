@@ -4,7 +4,7 @@ import { type ReactNode } from 'react';
 import Link from 'next/link';
 import { FreeShippingStatus } from '@/components/cart/free-shipping-status';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 import { usePublicShippingSettings } from '@/hooks/use-public-shipping-settings';
 import { type ICartSummary } from '@/interfaces/cart';
 import { type CheckoutQuoteData } from '@/interfaces/checkout';
@@ -72,7 +72,6 @@ function getPrimaryTaxLabel(taxRows: ReturnType<typeof getTaxRows>): string {
 
 function CartSummaryHeader(props: {
   heading: string | null;
-  isQuotePending?: boolean;
   note?: ReactNode;
 }) {
   if (props.heading === null && !props.note) {
@@ -84,12 +83,6 @@ function CartSummaryHeader(props: {
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         {props.heading !== null ? (
           <h2 className="text-2xl font-semibold tracking-tight text-foreground">{props.heading}</h2>
-        ) : null}
-        {props.isQuotePending ? (
-          <span className="inline-flex items-center gap-1.5 pt-1 text-xs font-medium text-muted-foreground">
-            <Spinner className="size-3.5" />
-            Updating
-          </span>
         ) : null}
       </div>
       {props.note ? (
@@ -145,7 +138,6 @@ function getResolvedNote(props: ICartSummaryProps): ReactNode {
 
 function getShippingLabel(params: {
   currency: string;
-  isQuotePending: boolean;
   quote: CheckoutQuoteData | null;
 }): string {
   if (params.quote) {
@@ -154,10 +146,6 @@ function getShippingLabel(params: {
     }
 
     return formatPrice(params.quote.shippingCents, params.currency);
-  }
-
-  if (params.isQuotePending) {
-    return 'Updating…';
   }
 
   return 'Calculated after details are provided';
@@ -169,9 +157,9 @@ export function CartSummary(props: ICartSummaryProps) {
   const resolvedNote = getResolvedNote(props);
   const hasHeaderContent = resolvedHeading !== null || Boolean(resolvedNote);
   const quote = props.quote ?? null;
+  const isQuoteLoading = Boolean(props.isQuotePending) && !quote;
   const shippingLabel = getShippingLabel({
     currency: props.summary.currency,
-    isQuotePending: Boolean(props.isQuotePending),
     quote,
   });
   const subtotalCents = quote?.subtotalCents ?? props.summary.subtotalCents;
@@ -180,11 +168,13 @@ export function CartSummary(props: ICartSummaryProps) {
     <div className={cn('rounded-4xl border border-border/60 bg-card p-6 shadow-sm', props.className)} data-testid="cart-summary">
       <CartSummaryHeader
         heading={resolvedHeading}
-        isQuotePending={props.isQuotePending}
         note={resolvedNote}
       />
 
-      <div className={cn('space-y-3', hasHeaderContent ? 'mt-4' : '')}>
+      <div
+        className={cn('space-y-3', hasHeaderContent ? 'mt-4' : '')}
+        aria-busy={isQuoteLoading}
+      >
         <div className="flex items-center justify-between rounded-2xl bg-muted/35 px-4 py-3 text-sm">
           <span className="text-muted-foreground">Items</span>
           <span className="font-medium text-foreground">{props.summary.totalItems}</span>
@@ -199,7 +189,11 @@ export function CartSummary(props: ICartSummaryProps) {
 
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
           <span className="text-muted-foreground">Shipping</span>
-          <span className="font-medium text-foreground">{shippingLabel}</span>
+          {isQuoteLoading ? (
+            <Skeleton aria-label="Calculating shipping" role="status" className="h-4 w-16 rounded-full" />
+          ) : (
+            <span className="font-medium text-foreground">{shippingLabel}</span>
+          )}
         </div>
 
         {quote ? (
@@ -226,6 +220,11 @@ export function CartSummary(props: ICartSummaryProps) {
               <span className="text-xl font-bold text-foreground">
                 {formatPrice(quote.totalCents, props.summary.currency)}
               </span>
+            </div>
+          ) : isQuoteLoading ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span className="text-base font-semibold text-foreground">Total</span>
+              <Skeleton aria-label="Calculating total" role="status" className="h-6 w-24 rounded-full" />
             </div>
           ) : (
             <div className="space-y-1">

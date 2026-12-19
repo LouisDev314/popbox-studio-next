@@ -123,9 +123,36 @@ describe('StorefrontImage', () => {
 
     expect(image).toHaveAttribute('src', 'https://example.com/products/kuji-product-product-webp');
 
+    // First failure retries the same file without the optimizer.
     fireEvent.error(image);
 
+    expect(screen.getByAltText('Kuji product')).toHaveAttribute('src', 'https://example.com/products/kuji-product-product-webp');
+    expect(screen.getByAltText('Kuji product')).toHaveAttribute('data-unoptimized', 'true');
+
+    fireEvent.error(screen.getByAltText('Kuji product'));
+
     expect(screen.getByAltText('Kuji product')).toHaveAttribute('src', 'https://example.com/products/kuji-product-cover-webp');
+  });
+
+  it('retries the original file once before showing the text fallback', () => {
+    render(
+      <StorefrontImage
+        src="https://example.com/products/plush.webp"
+        alt="Hello Kitty plush"
+        label="Sanrio Hello Kitty"
+        sizes="20rem"
+      />,
+    );
+
+    fireEvent.error(screen.getByAltText('Hello Kitty plush'));
+
+    expect(screen.getByAltText('Hello Kitty plush')).toHaveAttribute('data-unoptimized', 'true');
+    expect(screen.getByTestId('storefront-image-skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('SH')).not.toBeInTheDocument();
+
+    fireEvent.error(screen.getByAltText('Hello Kitty plush'));
+
+    expect(screen.getByText('SH')).toBeInTheDocument();
   });
 
   it('can bypass optimization for internal thumbnail surfaces', () => {

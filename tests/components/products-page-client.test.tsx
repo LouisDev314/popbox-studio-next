@@ -17,7 +17,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(navigationMock.search),
 }));
 
-function renderListing(page: IProductListPage, initialPageNumber?: number) {
+function renderListing(page: IProductListPage, initialPageNumber?: number, initialTags: string[] = []) {
   navigationMock.search = initialPageNumber ? `page=${initialPageNumber}` : '';
 
   return renderWithProviders(
@@ -26,7 +26,7 @@ function renderListing(page: IProductListPage, initialPageNumber?: number) {
       initialPage={page}
       initialPageNumber={initialPageNumber}
       initialSort="newest"
-      initialTags={[]}
+      initialTags={initialTags}
     />,
   );
 }
@@ -56,7 +56,6 @@ describe('ProductsPageClient pagination', () => {
   it('numbers the first block of pages and pins the last page', () => {
     renderListing(createListPage());
 
-    expect(screen.getByText('200 products')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Page 5' })).toHaveAttribute('href', '/products?page=5');
     expect(screen.queryByRole('link', { name: 'Page 6' })).not.toBeInTheDocument();
@@ -89,6 +88,17 @@ describe('ProductsPageClient pagination', () => {
     renderListing(createListPage(), 10);
 
     expect(screen.getByLabelText('Go to next page')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('shows the product count only while filters are applied', () => {
+    const { unmount } = renderListing(createListPage());
+
+    expect(screen.queryByText('200 products')).not.toBeInTheDocument();
+    unmount();
+
+    renderListing(createListPage({ totalCount: 7 }), undefined, ['one-piece']);
+
+    expect(screen.getByText('7 products')).toBeInTheDocument();
   });
 
   it('hides pagination when everything fits on one page', () => {

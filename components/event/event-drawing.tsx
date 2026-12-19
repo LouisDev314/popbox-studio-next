@@ -9,6 +9,7 @@ import useCustomizeQuery from '@/hooks/use-customize-query';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
 import TicketDrawing from '@/components/kuji/ticket-drawing';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useQueryClient } from '@tanstack/react-query';
 
 const revealAll = (publicId: string) => MutationConfigs.revealEventDraw({ publicId });
@@ -64,7 +65,18 @@ export default function EventDrawing({ publicId }: { publicId: string }) {
   }, [refetch]);
 
   const draw = data?.data.data;
-  if (isPending) return <p role="status">Loading your tickets…</p>;
+  if (isPending) {
+    return (
+      <div role="status" aria-label="Loading your tickets" className="space-y-4">
+        <Skeleton className="h-8 w-56 max-w-full rounded-xl" />
+        <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
+          {Array.from({ length: 10 }).map((_, index) => (
+            <Skeleton key={index} className="aspect-[3/4] rounded-xl" />
+          ))}
+        </div>
+      </div>
+    );
+  }
   if (isError || !draw) return (
     <div className="flex flex-wrap items-center gap-4">
       <p role="status">This drawing is unavailable.</p>

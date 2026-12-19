@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn, formatPrice } from '@/lib/utils';
 import { resolveAdminImageSrc } from '@/utils/admin';
+import { Skeleton } from '@/components/ui/skeleton';
 import type {
   IAdminProductListItem,
   IAdminProductListPrimaryImage,
@@ -424,21 +425,25 @@ function AdminProductsEmptyState(props: IAdminProductsEmptyStateProps) {
 
 export function AdminProductsLoadingSkeleton() {
   return (
-    <div className="overflow-hidden rounded-[20px] border border-[#ece4d8] bg-white">
+    <div
+      role="status"
+      aria-label="Loading products"
+      className="overflow-hidden rounded-[20px] border border-[#ece4d8] bg-white"
+    >
       <div className="px-4 py-2.5">
-        <div className="h-3 w-full rounded bg-muted" />
+        <Skeleton className="h-3 w-full rounded" />
       </div>
-      {Array.from({ length: 5 }).map((_, index) => (
+      {Array.from({ length: 10 }).map((_, index) => (
         <div key={index} className="flex items-center gap-3 px-4 py-3">
-          <div className="h-8 w-8 shrink-0 rounded-[12px] bg-muted" />
+          <Skeleton className="h-8 w-8 shrink-0 rounded-[12px]" />
           <div className="min-w-[180px] flex-1 space-y-2">
-            <div className="h-3.5 w-2/5 rounded bg-muted" />
+            <Skeleton className="h-3.5 w-2/5 rounded" />
           </div>
-          <div className="h-3 w-16 rounded bg-muted" />
-          <div className="h-5 w-14 rounded-full bg-muted" />
-          <div className="h-3 w-20 rounded bg-muted" />
-          <div className="h-5 w-28 rounded-full bg-muted" />
-          <div className="h-3 w-20 rounded bg-muted" />
+          <Skeleton className="h-3 w-16 rounded" />
+          <Skeleton className="h-5 w-14 rounded-full" />
+          <Skeleton className="h-3 w-20 rounded" />
+          <Skeleton className="h-5 w-28 rounded-full" />
+          <Skeleton className="h-3 w-20 rounded" />
         </div>
       ))}
     </div>

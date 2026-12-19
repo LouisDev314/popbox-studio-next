@@ -9,7 +9,8 @@ import { FILTERED_PRODUCT_IMAGE_SIZES } from '@/components/product/product-tile-
 import { FilterPanelContent } from '@/components/product/filter-panel-content';
 import { ProductFilterSidebar } from '@/components/product/product-filter-sidebar';
 import { Button } from '@/components/ui/button';
-import { Loader2, SlidersHorizontal } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { SlidersHorizontal } from 'lucide-react';
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import {
   Pagination,
@@ -55,6 +56,7 @@ interface IProductsListingSectionProps extends IProductsResultsProps {
   totalCount?: number;
   buildPageHref: (page: number) => string;
   currentPage: number;
+  hasActiveFilters: boolean;
   isRoutePending: boolean;
   onPageChange: (page: number) => void;
   pendingSkeletonCount: number;
@@ -109,6 +111,9 @@ function resolveProductsListId(props: Pick<IProductsPageClientProps, 'initialCol
 
   return 'catalog_all_products';
 }
+
+// Backend default page size (popbox-studio-node DEFAULT_LIMIT) — a full page of tiles fills any viewport.
+const LISTING_PAGE_SIZE = 20;
 
 function readProductListPage(page: IProductListPage | null) {
   return {
@@ -203,20 +208,22 @@ function ProductsPagination(props: IProductsPaginationProps) {
 function ProductsListingSection(props: IProductsListingSectionProps) {
   return (
     <section className="min-w-0" aria-busy={props.isRoutePending}>
-      <div className="mb-4">
-        <p className="text-sm text-muted-foreground">
-          {props.isInitialError
-            ? 'Catalog unavailable'
-            : formatProductCount(props.totalCount ?? props.products.length)}
-        </p>
-      </div>
+      {props.isInitialError || props.hasActiveFilters ? (
+        <div className="mb-4 h-5">
+          {props.isRoutePending ? (
+            <Skeleton aria-hidden="true" className="h-4 w-24 rounded-full" />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {props.isInitialError
+                ? 'Catalog unavailable'
+                : formatProductCount(props.totalCount ?? props.products.length)}
+            </p>
+          )}
+        </div>
+      ) : null}
 
       {props.isRoutePending ? (
-        <div className="space-y-4" role="status" aria-live="polite">
-          <div className='inline-flex items-center gap-1'>
-            <Loader2 className="h-4 w-4 animate-spin text-primary" />
-            <p className="text-sm font-medium text-muted-foreground">Updating...</p>
-          </div>
+        <div role="status" aria-label="Loading products">
           <ProductGridDenseSkeleton count={props.pendingSkeletonCount} className="px-0.5" />
         </div>
       ) : (
@@ -267,7 +274,8 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const hasDraftChanges = draftType !== props.initialType || serializedDraftTags !== serializedSelectedTags;
   const { products, totalCount, totalPages } = readProductListPage(props.initialPage);
   const currentPage = props.initialPageNumber ?? 1;
-  const pendingSkeletonCount = products.length > 0 ? products.length : 12;
+  const pendingSkeletonCount = props.initialPage?.pageSize ?? LISTING_PAGE_SIZE;
+  const hasActiveFilters = optimisticDesktopTags.length > 0;
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -515,6 +523,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
         <ProductsListingSection
           buildPageHref={buildPageHref}
           currentPage={currentPage}
+          hasActiveFilters={hasActiveFilters}
           isInitialError={isInitialError}
           isRoutePending={isRoutePending}
           listId={listId}

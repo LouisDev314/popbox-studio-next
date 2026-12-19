@@ -7,7 +7,7 @@ import { AccountEmptyState } from '@/components/account/account-empty-state';
 import { AccountProductIdentity } from '@/components/account/account-product-identity';
 import { KujiPrizeTiles } from '@/components/kuji/kuji-prize-tiles';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 import QueryConfigs from '@/configs/api/query-config';
 import type { IKujiHistoryItem, IKujiHistoryPage } from '@/interfaces/account';
 import { formatStoreDate } from '@/utils/store-date';
@@ -111,7 +111,14 @@ export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) 
           </div>
         </section>
       ))}
-      {query.hasNextPage ? <div className="flex flex-col items-center gap-3"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? <Spinner className="mr-2" /> : null}Load More</Button>{query.isFetchNextPageError ? <p className="text-sm text-destructive">More prizes could not be loaded. Try again.</p> : null}</div> : null}
+      {query.isFetchingNextPage ? (
+        <div className="space-y-3" role="status" aria-label="Loading more prizes">
+          {Array.from({ length: 2 }).map((_, index) => (
+            <Skeleton key={index} className="h-32 w-full rounded-2xl" />
+          ))}
+        </div>
+      ) : null}
+      {query.hasNextPage ? <div className="flex flex-col items-center gap-3"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>Load More</Button>{query.isFetchNextPageError ? <p className="text-sm text-destructive">More prizes could not be loaded. Try again.</p> : null}</div> : null}
     </div>
   );
 }
