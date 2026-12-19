@@ -62,10 +62,11 @@ When either side changes one of these, update the other in the same task:
 - `pnpm check`: `eslint . --fix`, `vitest run`, `next build`. **Must be clean, with no warnings.** Note that `lint` auto-fixes, so review the diff afterwards.
 - `pnpm test`: Vitest + Testing Library + MSW (jsdom). Checkout coverage is in `tests/components/cart-checkout-panel.test.tsx` and `tests/utils/checkout.test.ts`.
 - `pnpm test:e2e`: Playwright, with mocked services in `tests/e2e/fixtures/mock-services.ts`. Checkout e2e is in `tests/e2e/checkout-auth.spec.ts`. Visual baselines are in `tests/e2e/visual.spec.ts-snapshots`.
+- Local stack: dev never touches production. Start the backend's Docker stack first with `pnpm --dir ../popbox-studio-node db:start` (and `db:reset` for fresh seed data: prod catalog snapshot, synthetic orders). Studio :54323, Mailpit :54324 (auth emails). Logins: `admin@example.com` / `popbox-local-admin`, `customer@example.com` / `popbox-local-customer`.
 - Dev servers (`.claude/launch.json`; use the preview tools, not Bash):
-  - `web`: `pnpm dev` on :3001 against `NEXT_PUBLIC_API_BASE_URL` from `.env.local`.
-  - `api-local`: the backend on :3000.
-  - `web-local-api`: :3002 against `http://localhost:3000`. Start `api-local` first.
+  - `api-local`: the backend on :3000, against the local stack. Start it first.
+  - `web`: `pnpm dev` on :3001 against `http://localhost:3000` and local Supabase (`.env`).
+- `next dev` refuses non-localhost API/Supabase URLs and live Stripe keys (`next.config.ts`); `ALLOW_REMOTE_SERVICES=1` overrides it on purpose. Never point local env files at production.
 - Deploys go to Cloudflare Workers via OpenNext (`build:cloudflare`, `deploy:cloudflare`). Never deploy unless asked.
 
 ## UI conventions worth knowing

@@ -150,6 +150,60 @@ describe('Cloudflare production build configuration', () => {
   });
 });
 
+describe('local development guard', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('ALLOW_REMOTE_SERVICES', undefined);
+    vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'http://localhost:3000');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://127.0.0.1:54321');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_local');
+    vi.stubEnv('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY', 'pk_test_local');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('runs next dev against the local stack and allows its local image host', async () => {
+    const { default: config } = await import('@/next.config');
+
+    expect(config.images?.remotePatterns).toContainEqual({
+      protocol: 'http',
+      hostname: '127.0.0.1',
+      port: '54321',
+      pathname: '/storage/v1/object/public/product-images/products/**',
+    });
+    expect(config.images?.dangerouslyAllowLocalIP).toBe(true);
+  });
+
+  it.each([
+    { variable: 'NEXT_PUBLIC_API_BASE_URL', value: 'https://backend.example.com' },
+    { variable: 'NEXT_PUBLIC_SUPABASE_URL', value: 'https://fixture.supabase.co' },
+    { variable: 'NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY', value: 'pk_live_fixture' },
+  ])('refuses a remote or live $variable in next dev', async ({ variable, value }) => {
+    vi.stubEnv(variable, value);
+
+    await expect(import('@/next.config')).rejects.toThrow(`next dev must use local services, but ${variable}`);
+  });
+
+  it('allows remote services in next dev only when ALLOW_REMOTE_SERVICES=1', async () => {
+    vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'https://backend.example.com');
+    vi.stubEnv('ALLOW_REMOTE_SERVICES', '1');
+
+    await expect(import('@/next.config')).resolves.toHaveProperty('default');
+  });
+
+  it('keeps local IP images disabled for a hosted Supabase project', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://fixture.supabase.co');
+
+    const { default: config } = await import('@/next.config');
+
+    expect(config.images?.dangerouslyAllowLocalIP).toBeUndefined();
+  });
+});
+
 describe('Next.js redirects', () => {
   it('permanently redirects the legacy home route before rendering', async () => {
     const redirects = await nextConfig.redirects?.();

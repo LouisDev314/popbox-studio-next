@@ -33,6 +33,42 @@ function requireHttpsOrigin(value: string, variableName: string) {
   }
 }
 
+const localHostnames = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+function isLocalUrl(value: string | undefined) {
+  if (!value?.trim()) {
+    return true;
+  }
+  try {
+    return localHostnames.has(new URL(value).hostname);
+  } catch {
+    // Invalid URLs are reported by their own validation.
+    return true;
+  }
+}
+
+// `next dev` must run against the local stack so development never touches production data, auth or
+// live payments. ALLOW_REMOTE_SERVICES=1 is the deliberate escape hatch.
+if (process.env.NODE_ENV === 'development' && process.env.ALLOW_REMOTE_SERVICES?.trim() !== '1') {
+  const remoteSettings = [
+    ['NEXT_PUBLIC_API_BASE_URL', resolveApiBaseUrl()],
+    ['NEXT_PUBLIC_SUPABASE_URL', process.env.NEXT_PUBLIC_SUPABASE_URL],
+  ].filter(([, value]) => !isLocalUrl(value)).map(([name]) => name);
+
+  if (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim().startsWith('pk_live_')) {
+    remoteSettings.push('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY (live key)');
+  }
+
+  if (remoteSettings.length) {
+    throw new Error(
+      `next dev must use local services, but ${remoteSettings.join(', ')} `
+      + `${remoteSettings.length > 1 ? 'point' : 'points'} elsewhere. `
+      + 'Start the local stack (pnpm --dir ../popbox-studio-node db:start) and use the values in .env.example, '
+      + 'or set ALLOW_REMOTE_SERVICES=1 on purpose.',
+    );
+  }
+}
+
 if (isCloudflareProductionBuild) {
   if (process.env.POPBOX_PREVIEW_READ_ONLY === 'true') {
     throw new Error('Cloudflare production builds must leave POPBOX_PREVIEW_READ_ONLY disabled.');
@@ -75,8 +111,8 @@ if (isCloudflareProductionBuild) {
   }
 }
 
-const configuredSupabaseHostname = process.env.NEXT_PUBLIC_SUPABASE_URL
-  ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
+const configuredSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL)
   : undefined;
 const configuredSupabaseStorageBucket = getPublicEnvConfig().supabaseStorageBucket;
 
@@ -88,13 +124,18 @@ const supabaseProductImagePathname = (
   `/storage/v1/object/public/${configuredSupabaseStorageBucket}/products/**`
 );
 
-const supabaseImageHostnames = Array.from(
-  new Set(
-    ['bpclnekuanwtojarniyc.supabase.co', configuredSupabaseHostname].filter(
-      (hostname): hostname is string => Boolean(hostname),
-    ),
-  ),
-);
+const supabaseImageOrigins = [
+  { protocol: 'https' as const, hostname: 'bpclnekuanwtojarniyc.supabase.co', port: '' },
+  ...(configuredSupabaseUrl && configuredSupabaseUrl.hostname !== 'bpclnekuanwtojarniyc.supabase.co'
+    ? [{
+      protocol: configuredSupabaseUrl.protocol === 'http:' ? 'http' as const : 'https' as const,
+      hostname: configuredSupabaseUrl.hostname,
+      port: configuredSupabaseUrl.port,
+    }]
+    : []),
+];
+// The local Supabase stack serves images from 127.0.0.1, which Next.js blocks unless allowed.
+const isLocalSupabaseImageHost = Boolean(configuredSupabaseUrl && isLocalUrl(configuredSupabaseUrl.href));
 
 if (
   shouldEnableSentryBuild
@@ -180,11 +221,13 @@ const nextConfig: NextConfig = {
     imageSizes: [32, 48, 64, 96, 128, 256],
     minimumCacheTTL: 2678400,
     qualities: [75],
-    remotePatterns: supabaseImageHostnames.map((hostname) => ({
-      protocol: 'https',
+    remotePatterns: supabaseImageOrigins.map(({ protocol, hostname, port }) => ({
+      protocol,
       hostname,
+      ...(port ? { port } : {}),
       pathname: supabaseProductImagePathname,
     })),
+    ...(isLocalSupabaseImageHost ? { dangerouslyAllowLocalIP: true } : {}),
   },
   typescript: {
     tsconfigPath: process.env.NEXT_TYPESCRIPT_CONFIG?.trim() || 'tsconfig.json',

@@ -166,16 +166,30 @@ flowchart TD
 
 ## Local Setup
 
-Requirements: Node.js 24.x, pnpm 10.30.2, and the separate PopBox backend running on port 3000 for local API flows.
+Requirements: Node.js 24.x, pnpm 10.30.2, Docker, and the sibling backend repo (`../popbox-studio-node`).
+
+Local development never touches production: the storefront talks to the local backend, which runs against a local
+Supabase stack seeded with a read-only snapshot of the production catalog (see the backend README, "Local Setup").
 
 ```bash
-cp .env.example .env.local
-# Set NEXT_PUBLIC_API_BASE_URL=http://localhost:3000 and fill in public credentials.
+# Backend, once per machine (then `pnpm db:reset` whenever you want fresh data)
+pnpm --dir ../popbox-studio-node db:start
+pnpm --dir ../popbox-studio-node db:reset
+pnpm --dir ../popbox-studio-node dev      # API on :3000
+
+# Storefront
+cp .env.example .env                      # local defaults
 pnpm install
 pnpm dev
 ```
 
-Dev server: [http://localhost:3001](http://localhost:3001)
+Dev server: [http://localhost:3001](http://localhost:3001). Sign in as `admin@example.com` / `popbox-local-admin` or
+`customer@example.com` / `popbox-local-customer`. Auth emails (sign-up confirmation, password reset, magic links) land in
+Mailpit at [http://127.0.0.1:54324](http://127.0.0.1:54324). Google sign-in is not configured locally.
+
+`next dev` refuses to start when `NEXT_PUBLIC_API_BASE_URL` or `NEXT_PUBLIC_SUPABASE_URL` is not localhost, or when the
+Stripe publishable key is a live key. Set `ALLOW_REMOTE_SERVICES=1` only if you mean it. Production values live in the
+Cloudflare Workers Builds variables, not in local env files.
 
 For production-style local runs:
 
@@ -190,7 +204,7 @@ pnpm start --port 3001
 
 ## Environment Variables
 
-Use `.env.local` locally. `.env.example` shows the required public configuration.
+Use `.env` locally, copied from `.env.example` (local-stack defaults).
 
 | Variable                               | Purpose                                                                                                                       |
 |----------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
