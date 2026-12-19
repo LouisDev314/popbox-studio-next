@@ -7,7 +7,7 @@ import { type IGuestOrderDetail, type IOrderStatus } from '@/interfaces/order';
 import { formatPrice } from '@/lib/utils';
 import { GuestOrderMeta } from './guest-order-meta';
 import { getGuestTicketsPath } from './guest-order-routing';
-import { formatStoreDate } from '@/utils/store-date';
+import { LocalDate } from '@/components/storefront/local-date';
 
 interface IGuestOrderDetailProps {
   order: IGuestOrderDetail;
@@ -227,7 +227,7 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
                   ) : null}
                   {order.shipment?.deliveredAt ? (
                     <span className="mt-2 block">
-                      Delivered {formatStoreDate(order.shipment.deliveredAt)}
+                      Delivered <LocalDate value={order.shipment.deliveredAt} />
                     </span>
                   ) : null}
                 </p>

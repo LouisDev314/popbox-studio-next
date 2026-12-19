@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { cn } from '@/lib/utils';
-import { formatStoreDate } from '@/utils/store-date';
+import { LocalDate } from '@/components/storefront/local-date';
 
 interface IGuestOrderMetaProps {
   placedAt: string | null;
@@ -65,7 +65,7 @@ export function GuestOrderMeta(props: IGuestOrderMetaProps) {
       <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted-foreground lg:justify-start">
         <span>Placed on</span>
         <span className="font-medium text-foreground">
-          {formatStoreDate(props.placedAt) ?? 'N/A'}
+          <LocalDate value={props.placedAt} fallback="N/A" />
         </span>
       </div>
     </div>

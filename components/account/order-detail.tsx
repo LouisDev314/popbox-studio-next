@@ -19,7 +19,7 @@ import {
   normalizeAccountOrderDetail,
 } from '@/lib/account-order-normalizers';
 import { formatPrice } from '@/lib/utils';
-import { formatStoreDateTime } from '@/utils/store-date';
+import { LocalDate } from '@/components/storefront/local-date';
 
 function readAddressValue(address: Record<string, unknown>, ...keys: string[]) {
   for (const key of keys) {
@@ -44,7 +44,7 @@ function ShipmentSection({ shipment }: { shipment: IShipment }) {
   const carrierLabel = shipment.carrierName ?? (shipment.deliveredAt ? 'Hand delivered by PopBox Studio' : 'Carrier pending');
 
   return (
-    <section className="border-t border-border pt-8"><h2 className="text-lg font-semibold">Shipment</h2><div className="mt-3 text-sm leading-6 text-muted-foreground">{shipment.deliveredAt ? <p className="font-medium text-foreground">Delivered {formatStoreDateTime(shipment.deliveredAt)}</p> : null}<p>{carrierLabel}</p>{shipment.trackingNumber ? <p>Tracking {shipment.trackingNumber}</p> : null}{trackingUrl ? <a href={trackingUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline">View tracking <ExternalLink className="h-3.5 w-3.5" /></a> : null}</div></section>
+    <section className="border-t border-border pt-8"><h2 className="text-lg font-semibold">Shipment</h2><div className="mt-3 text-sm leading-6 text-muted-foreground">{shipment.deliveredAt ? <p className="font-medium text-foreground">Delivered <LocalDate value={shipment.deliveredAt} withTime /></p> : null}<p>{carrierLabel}</p>{shipment.trackingNumber ? <p>Tracking {shipment.trackingNumber}</p> : null}{trackingUrl ? <a href={trackingUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline">View tracking <ExternalLink className="h-3.5 w-3.5" /></a> : null}</div></section>
   );
 }
 
@@ -185,7 +185,7 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
             {order.discountCents > 0 ? <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Discount</dt><dd>-{formatPrice(order.discountCents, order.currency)}</dd></div> : null}
             <div className="flex justify-between gap-4 border-t border-border pt-4 text-base font-semibold"><dt>Total</dt><dd>{formatPrice(order.totalCents, order.currency)}</dd></div>
           </dl>
-          <dl className="mt-8 space-y-2 border-t border-border pt-6 text-sm"><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Placed</dt><dd className="text-right">{formatStoreDateTime(order.placedAt ?? order.createdAt)}</dd></div>{order.paidAt ? <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Paid</dt><dd className="text-right">{formatStoreDateTime(order.paidAt)}</dd></div> : null}{order.cancelledAt ? <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Cancelled</dt><dd className="text-right">{formatStoreDateTime(order.cancelledAt)}</dd></div> : null}{order.refundedAt ? <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Refunded</dt><dd className="text-right">{formatStoreDateTime(order.refundedAt)}</dd></div> : null}</dl>
+          <dl className="mt-8 space-y-2 border-t border-border pt-6 text-sm"><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Placed</dt><dd className="text-right"><LocalDate value={order.placedAt ?? order.createdAt} withTime /></dd></div>{order.paidAt ? <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Paid</dt><dd className="text-right"><LocalDate value={order.paidAt} withTime /></dd></div> : null}{order.cancelledAt ? <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Cancelled</dt><dd className="text-right"><LocalDate value={order.cancelledAt} withTime /></dd></div> : null}{order.refundedAt ? <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Refunded</dt><dd className="text-right"><LocalDate value={order.refundedAt} withTime /></dd></div> : null}</dl>
         </aside>
       </div>
     </div>

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import QueryConfigs from '@/configs/api/query-config';
 import type { IKujiHistoryItem, IKujiHistoryPage } from '@/interfaces/account';
-import { formatStoreDate } from '@/utils/store-date';
+import { LocalDate } from '@/components/storefront/local-date';
 
 interface IKujiGroup { key: string; orderPublicId: string; placedAt: string | null; product: IKujiHistoryItem['product']; results: IKujiHistoryItem[] }
 
@@ -57,7 +57,7 @@ export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) 
               />
               <p className="mt-2 text-sm text-muted-foreground">
                 <Link href={`/account/orders/${encodeURIComponent(group.orderPublicId)}`} className="underline-offset-4 hover:text-foreground hover:underline">Order {group.orderPublicId}</Link>
-                {group.placedAt ? ` · ${formatStoreDate(group.placedAt)}` : ''}
+                {group.placedAt ? <> · <LocalDate value={group.placedAt} /></> : null}
                 {` · ${group.results.length} ${group.results.length === 1 ? 'prize' : 'prizes'}`}
               </p>
             </div>
@@ -86,7 +86,7 @@ export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) 
                       ]}
                     />
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Revealed {formatStoreDate(result.revealedAt)}
+                      Revealed <LocalDate value={result.revealedAt} />
                     </p>
                   </div>
                 );

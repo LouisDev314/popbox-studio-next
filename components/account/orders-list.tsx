@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import QueryConfigs from '@/configs/api/query-config';
 import type { IAccountOrderListPage } from '@/interfaces/account';
 import { cn, formatPrice } from '@/lib/utils';
-import { formatStoreDate } from '@/utils/store-date';
+import { LocalDate } from '@/components/storefront/local-date';
 
 const orderGridColumns = 'md:grid-cols-[minmax(9.5rem,1.15fr)_minmax(0,1.9fr)_minmax(7.5rem,.85fr)_minmax(6.75rem,.75fr)_minmax(3.5rem,.4fr)_minmax(6.5rem,.7fr)]';
 
@@ -72,7 +72,7 @@ export function OrdersList({ initialPage }: { initialPage: IAccountOrderListPage
             <span className="col-span-2 row-start-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-muted-foreground md:contents">
               <span className="md:text-nowrap">
                 <span className="sr-only">Order date: </span>
-                {formatStoreDate(order.placedAt ?? order.createdAt)}
+                <LocalDate value={order.placedAt ?? order.createdAt} />
               </span>
               <span aria-hidden="true" className="md:hidden">·</span>
               <span className="flex items-center"><OrderStatusBadge status={order.status} /></span>
