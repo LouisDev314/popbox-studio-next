@@ -4,6 +4,7 @@ import openNext, {
   DOQueueHandler as OpenNextQueueHandler,
   DOShardedTagCache,
 } from './.open-next/worker.js';
+import { fetchWithProductImageCache } from './worker-image-cache.mjs';
 import { createRendererIncrementalCache } from './worker-incremental-cache.mjs';
 import { fetchWithImageFallback, handleWorkerRequest } from './worker-preview-policy.mjs';
 import { serveKujiVideo } from './worker-video-range.mjs';
@@ -32,14 +33,16 @@ export class PopBoxNextRenderer extends DurableObject {
 }
 
 const storefront = {
-  fetch(request, env) {
+  fetch(request, env, ctx) {
     const video = serveKujiVideo(request, env.ASSETS);
     if (video) {
       return video;
     }
     // One fixed renderer bounds aggregate compute duration on Workers Free.
-    const renderer = env.POPBOX_NEXT_RENDERER.getByName('storefront');
-    return renderer.fetch(request);
+    return fetchWithProductImageCache(request, env, ctx, () => {
+      const renderer = env.POPBOX_NEXT_RENDERER.getByName('storefront');
+      return renderer.fetch(request);
+    });
   },
 };
 
