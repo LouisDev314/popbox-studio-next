@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { MobileSearchPanel } from '@/components/layout/mobile-search-panel';
 import { renderWithProviders } from '../test-utils';
 
-function renderMobileSearchPanel(overrides: Partial<ComponentProps<typeof MobileSearchPanel>> = {}) {
-  const props: ComponentProps<typeof MobileSearchPanel> = {
+function baseProps(): ComponentProps<typeof MobileSearchPanel> {
+  return {
     autocompleteSuggestions: [],
     isAutocompleteError: false,
     isAutocompletePending: false,
@@ -17,8 +17,11 @@ function renderMobileSearchPanel(overrides: Partial<ComponentProps<typeof Mobile
     searchInputId: 'mobile-search',
     searchQuery: '',
     setSearchQuery: vi.fn(),
-    ...overrides,
   };
+}
+
+function renderMobileSearchPanel(overrides: Partial<ComponentProps<typeof MobileSearchPanel>> = {}) {
+  const props = { ...baseProps(), ...overrides };
 
   renderWithProviders(<MobileSearchPanel {...props} />);
 
@@ -44,38 +47,51 @@ describe('MobileSearchPanel', () => {
     expect(props.onNavigate).toHaveBeenNthCalledWith(2, '/search/results?q=One%20Piece');
   });
 
-  it('shows how many products match and offers every result, not just the suggestions', () => {
+  it('asks for more characters instead of suggesting for a one- or two-character query', () => {
+    for (const searchQuery of ['g', 'go', ' go ']) {
+      const { unmount } = renderWithProviders(
+        <MobileSearchPanel {...baseProps()} searchQuery={searchQuery} isAutocompletePending />,
+      );
+
+      expect(screen.getByRole('status')).toHaveTextContent('Enter at least 3 characters to search.');
+      expect(screen.queryByText('Suggestions')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Shop all products' })).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('suggests products without a count and links to every result', () => {
     const props = renderMobileSearchPanel({
       searchQuery: 'chii',
-      autocompleteTotalCount: 2,
       autocompleteSuggestions: [
         { id: 'a', name: 'Ichiban Kuji CHIIKAWA: Public Bath', slug: 'public-bath', thumbnailUrl: null, priceCents: 2000, currency: 'CAD' },
         { id: 'b', name: 'Ichiban Kuji Chiikawa: Sweets Shop', slug: 'sweets-shop', thumbnailUrl: null, priceCents: 2000, currency: 'CAD' },
       ],
     });
 
-    expect(screen.getByTestId('search-suggestions-count')).toHaveTextContent('2 results');
+    expect(screen.getByText('Suggestions')).toBeInTheDocument();
+    expect(screen.queryByText(/\d+ results?/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'See all 2 results for “chii”' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View all results' }));
     expect(props.onSeeAllResults).toHaveBeenCalledTimes(1);
   });
 
   it('says plainly when nothing matches', () => {
-    renderMobileSearchPanel({ searchQuery: 'zzzz', autocompleteTotalCount: 0 });
+    renderMobileSearchPanel({ searchQuery: 'zzzz' });
 
-    expect(screen.getByTestId('search-suggestions-count')).toHaveTextContent('0 results');
     expect(screen.getByText('No products match “zzzz”.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'View all results' })).not.toBeInTheDocument();
   });
 
-  it('keeps the count hidden while suggestions are loading or unavailable', () => {
-    renderMobileSearchPanel({ searchQuery: 'g', isAutocompletePending: true });
-    expect(screen.getByTestId('search-suggestions-count')).toBeEmptyDOMElement();
+  it('shows placeholders while suggestions load', () => {
+    renderMobileSearchPanel({ searchQuery: 'gojo', isAutocompletePending: true });
+
+    expect(screen.getByRole('status', { name: 'Searching' })).toBeInTheDocument();
   });
 
   it('points to a full search when suggestions are unavailable', () => {
-    renderMobileSearchPanel({ searchQuery: 'g', isAutocompleteError: true });
+    renderMobileSearchPanel({ searchQuery: 'gojo', isAutocompleteError: true });
 
-    expect(screen.getByTestId('search-suggestions-count')).toBeEmptyDOMElement();
     expect(screen.getByText('Suggestions are unavailable right now.')).toBeInTheDocument();
     expect(screen.queryByText(/autocomplete/i)).not.toBeInTheDocument();
   });

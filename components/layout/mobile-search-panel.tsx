@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 import { type IProductSuggestion } from '@/interfaces/product';
 import { formatPrice } from '@/lib/utils';
+import { getSearchQueryState, SEARCH_QUERY_TOO_SHORT_MESSAGE } from '@/utils/search';
 
 interface IMobileSearchQuickLink {
   href?: string;
@@ -16,8 +17,6 @@ interface IMobileSearchQuickLink {
 
 interface IMobileSearchPanelProps {
   autocompleteSuggestions: IProductSuggestion[];
-  // Products the full search returns for the typed query; undefined until the API answers.
-  autocompleteTotalCount?: number;
   isAutocompleteError: boolean;
   isAutocompletePending: boolean;
   onNavigate: (href: string) => void;
@@ -49,13 +48,8 @@ const MOBILE_SEARCH_QUICK_LINKS: IMobileSearchQuickLink[] = [
   },
 ];
 
-function formatResultCount(count: number) {
-  return `${count} ${count === 1 ? 'result' : 'results'}`;
-}
-
 export function MobileSearchPanel(props: IMobileSearchPanelProps) {
   const autocompleteSuggestions = props.autocompleteSuggestions;
-  const autocompleteTotalCount = props.autocompleteTotalCount;
   const isAutocompleteError = props.isAutocompleteError;
   const isAutocompletePending = props.isAutocompletePending;
   const onNavigate = props.onNavigate;
@@ -65,8 +59,7 @@ export function MobileSearchPanel(props: IMobileSearchPanelProps) {
   const searchInputId = props.searchInputId;
   const searchQuery = props.searchQuery;
   const trimmedQuery = searchQuery.trim();
-  const resultCount = autocompleteTotalCount ?? autocompleteSuggestions.length;
-  const hasResultCount = !isAutocompletePending && !isAutocompleteError;
+  const queryState = getSearchQueryState(searchQuery);
 
   const handleQuickLinkSelect = (quickLink: IMobileSearchQuickLink) => {
     if (quickLink.href) {
@@ -111,7 +104,7 @@ export function MobileSearchPanel(props: IMobileSearchPanelProps) {
         </div>
 
         <div className="max-h-[calc(100dvh-8rem)] overflow-y-auto px-4 py-4 md:px-8 mb-4">
-          {!trimmedQuery ? (
+          {queryState === 'empty' ? (
             <div className="space-y-4">
               <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground ml-2">
                 Quick Picks
@@ -131,22 +124,15 @@ export function MobileSearchPanel(props: IMobileSearchPanelProps) {
                 ))}
               </div>
             </div>
+          ) : queryState === 'too_short' ? (
+            <p className="mb-4 px-2 py-3 text-sm text-muted-foreground" role="status">
+              {SEARCH_QUERY_TOO_SHORT_MESSAGE}
+            </p>
           ) : (
             <div className="space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground ml-2">
-                  Suggestions
-                  </p>
-                </div>
-                <p
-                  className="mr-2 text-xs text-muted-foreground empty:hidden"
-                  aria-live="polite"
-                  data-testid="search-suggestions-count"
-                >
-                  {hasResultCount ? formatResultCount(resultCount) : null}
-                </p>
-              </div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground ml-2">
+                Suggestions
+              </p>
 
               {isAutocompletePending ? (
                 <div className="space-y-2 mb-8" role="status" aria-label="Searching">
@@ -196,9 +182,7 @@ export function MobileSearchPanel(props: IMobileSearchPanelProps) {
                     className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm font-medium text-foreground transition-colors duration-200 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer"
                     onClick={props.onSeeAllResults}
                   >
-                    <span className="min-w-0 break-words">
-                      See all {hasResultCount ? `${formatResultCount(resultCount)} ` : 'results '}for “{trimmedQuery}”
-                    </span>
+                    <span className="min-w-0 break-words">View all results</span>
                     <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                   </button>
                 </div>

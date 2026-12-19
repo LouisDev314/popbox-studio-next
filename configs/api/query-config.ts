@@ -21,6 +21,7 @@ import type {
   IKujiHistoryPage,
 } from '@/interfaces/account';
 import { customerGet } from '@/lib/api/customer-client';
+import { AUTOCOMPLETE_SUGGESTION_LIMIT } from '@/utils/search';
 
 function normalizeAdminFaqItems(
   payload: IAdminFaqItem[] | IFaqListResponse<IAdminFaqItem> | null | undefined,
@@ -48,6 +49,7 @@ const QueryConfigs = {
     return httpClient.get('/api/v1/search/autocomplete', {
       params: {
         q: query,
+        limit: AUTOCOMPLETE_SUGGESTION_LIMIT,
       },
     });
   },

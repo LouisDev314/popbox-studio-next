@@ -7,9 +7,11 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
+import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreHeaderClient } from '@/components/layout/store-header-client';
 import { useCheckoutUiStore } from '@/hooks/use-checkout-ui';
+import { server } from '../msw/server';
 import { renderWithProviders, resetStores } from '../test-utils';
 
 const navigationMock = vi.hoisted(() => ({
@@ -187,6 +189,49 @@ describe('StoreHeaderClient', () => {
     expect(overlayMock.shouldRestoreFocus['Search PopBox Studio products']?.()).toBe(false);
     // The flag is read once, so a later Esc close still returns focus.
     expect(overlayMock.shouldRestoreFocus['Search PopBox Studio products']?.()).toBe(true);
+  });
+
+  it('does not search for a query shorter than three characters', () => {
+    renderWithProviders(<StoreHeaderClient collectionNavItems={[]} />);
+
+    act(() => {
+      mobileSearchMock.props?.onSearchQueryChange(' go ');
+    });
+
+    fireEvent(screen.getByTestId('header-search-form'), new Event('submit', { bubbles: true, cancelable: true }));
+
+    expect(analyticsMock.trackSearch).not.toHaveBeenCalled();
+    expect(navigationMock.push).not.toHaveBeenCalled();
+  });
+
+  it('asks for suggestions only once three characters are typed, after the debounce', async () => {
+    const requests: string[] = [];
+    server.use(
+      http.get(/\/api\/v1\/search\/autocomplete/, ({ request }) => {
+        requests.push(new URL(request.url).search);
+        return HttpResponse.json({ code: 200, success: true, message: 'ok', data: { items: [] } });
+      }),
+    );
+    renderWithProviders(<StoreHeaderClient collectionNavItems={[]} />);
+    // Let the mount-time "close every panel" microtask run before opening search.
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Open search' }));
+
+    act(() => {
+      mobileSearchMock.props?.onSearchQueryChange('go');
+    });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(requests).toEqual([]);
+
+    act(() => {
+      mobileSearchMock.props?.onSearchQueryChange('goj');
+    });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(requests).toEqual([]);
+
+    await waitFor(() => {
+      expect(requests).toEqual(['?q=goj&limit=5']);
+    });
   });
 
   it('closes every header overlay when the route changes', async () => {

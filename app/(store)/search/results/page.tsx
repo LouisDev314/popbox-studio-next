@@ -21,6 +21,7 @@ import {
 } from '@/lib/seo';
 import { parsePageParam } from '@/lib/storefront-product-filters';
 import { getPaginationItems, getTotalPages } from '@/utils/pagination';
+import { getSearchQueryState, SEARCH_QUERY_TOO_SHORT_MESSAGE, type TSearchQueryState } from '@/utils/search';
 
 type SearchResultsPageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -111,6 +112,7 @@ interface ISearchView {
   isError: boolean;
   products: IProductCard[];
   query: string;
+  queryState: TSearchQueryState;
   requestedPage: number;
   totalCount: number;
   totalPages: number;
@@ -135,6 +137,7 @@ function readSearchView(
     isError,
     products,
     query,
+    queryState: getSearchQueryState(query),
     requestedPage,
     totalCount,
     totalPages,
@@ -153,10 +156,21 @@ const textLinkClassName = 'text-foreground underline underline-offset-4';
 function SearchResultsBody(props: { view: ISearchView }) {
   const view = props.view;
 
-  if (!view.query) {
+  if (view.queryState === 'empty') {
     return (
       <div className={emptyStateClassName}>
         <p className="text-lg text-muted-foreground">Enter a search term to browse products.</p>
+      </div>
+    );
+  }
+
+  if (view.queryState === 'too_short') {
+    return (
+      <div className={emptyStateClassName}>
+        <p className="text-lg text-muted-foreground">{SEARCH_QUERY_TOO_SHORT_MESSAGE}</p>
+        <Link href="/search" className={`mt-3 inline-block text-sm font-medium ${textLinkClassName}`}>
+          Search again
+        </Link>
       </div>
     );
   }
@@ -218,7 +232,7 @@ export default async function SearchResultsPage(props: SearchResultsPageProps) {
   let results: ISearchResultsPage | null = null;
   let isError = false;
 
-  if (query) {
+  if (getSearchQueryState(query) === 'ready') {
     try {
       results = await getPublicSearchResults(query, requestedPage);
     } catch {
@@ -232,7 +246,7 @@ export default async function SearchResultsPage(props: SearchResultsPageProps) {
     <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
       <div className="mb-8">
         <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Search Results</h1>
-        {query && !isError ? (
+        {view.queryState === 'ready' && !isError ? (
           <p className="mt-2 text-muted-foreground" data-testid="search-results-summary">{formatSearchSummary(view)}</p>
         ) : null}
       </div>

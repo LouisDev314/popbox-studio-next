@@ -77,12 +77,22 @@ describe('search results page', () => {
   it('explains a failed search in plain words with a way to retry', async () => {
     vi.mocked(getPublicSearchResults).mockRejectedValue(new Error('Request failed with status code 400'));
 
-    await renderPage({ q: 'g' });
+    await renderPage({ q: 'gojo' });
 
     expect(screen.getByRole('alert')).toHaveTextContent('Search isn’t available right now.');
     expect(screen.queryByText(/failed to fetch/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/search/results?q=g');
+    expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/search/results?q=gojo');
     expect(screen.getByRole('link', { name: 'Browse all products' })).toHaveAttribute('href', '/products');
+  });
+
+  it('asks for more characters instead of searching for a one- or two-character query', async () => {
+    await renderPage({ q: ' go ' });
+
+    expect(getPublicSearchResults).not.toHaveBeenCalled();
+    expect(screen.getByText('Enter at least 3 characters to search.')).toBeInTheDocument();
+    expect(screen.queryByTestId('search-results-summary')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Search again' })).toHaveAttribute('href', '/search');
   });
 
   it('links back to the first page when a page past the end is requested', async () => {

@@ -7,6 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { trackSearch } from '@/lib/analytics';
+import { getSearchQueryState, SEARCH_QUERY_TOO_SHORT_MESSAGE } from '@/utils/search';
+
+const SEARCH_HINT_ID = 'search-query-hint';
 
 export default function SearchPageClient() {
   const router = useRouter();
@@ -14,10 +17,12 @@ export default function SearchPageClient() {
   const [query, setQuery] = useState('');
   const [isPending, startTransition] = useTransition();
   const trimmedQuery = query.trim();
+  const queryState = getSearchQueryState(query);
+  const isQueryTooShort = queryState === 'too_short';
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
-    if (trimmedQuery) {
+    if (queryState === 'ready') {
       trackSearch(trimmedQuery);
       startTransition(() => {
         router.push(`/search/results?q=${encodeURIComponent(trimmedQuery)}`);
@@ -44,6 +49,8 @@ export default function SearchPageClient() {
               ref={inputRef}
               className="h-12 rounded-xl border-border/80 pl-10 pr-12 text-lg"
               placeholder="Search figures, kuji, series..."
+              aria-label="Search products"
+              aria-describedby={isQueryTooShort ? SEARCH_HINT_ID : undefined}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -58,11 +65,14 @@ export default function SearchPageClient() {
               </button>
             ) : null}
           </div>
-          <Button type="submit" size="lg" className="h-12 rounded-xl px-8 sm:shrink-0" disabled={isPending || !trimmedQuery}>
+          <Button type="submit" size="lg" className="h-12 rounded-xl px-8 sm:shrink-0" disabled={isPending || queryState !== 'ready'}>
             {isPending ? <Spinner className="size-4" /> : null}
             {isPending ? 'Searching...' : 'Search'}
           </Button>
         </form>
+        <p id={SEARCH_HINT_ID} className="mt-3 text-sm text-muted-foreground empty:mt-0" role="status">
+          {isQueryTooShort ? SEARCH_QUERY_TOO_SHORT_MESSAGE : null}
+        </p>
       </div>
     </div>
   );

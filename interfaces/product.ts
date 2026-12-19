@@ -147,8 +147,6 @@ export interface IProductSuggestion {
 
 export interface IProductSuggestionResponse {
   items: IProductSuggestion[];
-  // Products the full search returns for the same query; absent from older API versions.
-  totalCount?: number;
 }
 
 export interface ISearchResultsPage extends IProductListPage {

@@ -37,6 +37,7 @@ import { trackSearch } from '@/lib/analytics';
 import { formatQuantity } from '@/lib/format-quantity';
 import { FLY_TARGET_REQUEST_EVENT } from '@/lib/ui/fly-to-target';
 import { cn } from '@/lib/utils';
+import { AUTOCOMPLETE_DEBOUNCE_MS, getSearchQueryState } from '@/utils/search';
 import { AccountHeaderAction } from '@/components/layout/account-header-action';
 
 type TMobilePanel = 'menu' | 'search' | null;
@@ -199,8 +200,9 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
   // Set when the search panel closes because a search or suggestion opened a new page.
   const isClosingForNavigationRef = useRef(false);
 
-  const debouncedSearchQuery = useDebouncedValue(searchQuery.trim(), 220);
-  const shouldFetchAutocomplete = activeMobilePanel === 'search' && debouncedSearchQuery.length >= 1;
+  const debouncedSearchQuery = useDebouncedValue(searchQuery.trim(), AUTOCOMPLETE_DEBOUNCE_MS);
+  const shouldFetchAutocomplete =
+    activeMobilePanel === 'search' && getSearchQueryState(debouncedSearchQuery) === 'ready';
 
   const { data: autocompleteResponse, isError: isAutocompleteError, isPending: isAutocompletePending } =
     useCustomizeQuery<IProductSuggestionResponse>({
@@ -344,7 +346,8 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
 
   const submitSearch = () => {
     const trimmedQuery = searchQuery.trim();
-    if (!trimmedQuery) {
+    // The panel already asks for more characters, so a short query stays put.
+    if (getSearchQueryState(trimmedQuery) !== 'ready') {
       return;
     }
 
@@ -514,7 +517,6 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
       >
         <MobileSearchPanel
           autocompleteSuggestions={autocompleteSuggestions}
-          autocompleteTotalCount={autocompleteData?.totalCount}
           isAutocompleteError={isAutocompleteError}
           isAutocompletePending={isAutocompletePending}
           onNavigate={navigateWithMobileClose}
