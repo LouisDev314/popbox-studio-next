@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/dialog';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
+import { AdminDetailSkeleton, AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 
 function formatPrice(product: Pick<IAdminProductListItem, 'currency' | 'priceCents'>) {
@@ -283,10 +283,7 @@ function AddProductsDialog({
             className="max-h-[52vh] overflow-y-auto rounded-xl border border-border/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {isProductsListPending ? (
-              <div className="flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground" role="status" aria-live="polite">
-                <Spinner aria-hidden="true" />
-                Loading products...
-              </div>
+              <AdminRowsSkeleton rows={6} label="Loading products" />
             ) : isInitialError ? (
               <div className="space-y-3 p-4">
                 <ErrorAlert message="Unable to load products. Please try again." />
@@ -338,10 +335,7 @@ function AddProductsDialog({
                 </div>
                 <div ref={sentinelRef} className="h-px" aria-hidden="true" />
                 {isFetchingNextPage ? (
-                  <div className="flex items-center justify-center gap-2 px-4 py-3 text-xs text-muted-foreground" role="status" aria-live="polite">
-                    <Spinner aria-hidden="true" />
-                    Loading more products...
-                  </div>
+                  <AdminRowsSkeleton label="Loading more products" />
                 ) : null}
                 {isFetchNextPageError ? (
                   <div className="flex items-center justify-center gap-3 px-4 py-3 text-sm text-destructive">
@@ -480,7 +474,7 @@ function CollectionProductsSection({
 
       {/* TODO: Add collection-specific product ordering endpoint before exposing manual product order controls. */}
       {isAssignedProductsPending ? (
-        <div className="p-10 text-center text-sm text-muted-foreground">Loading products...</div>
+        <AdminRowsSkeleton rows={6} label="Loading products" />
       ) : isAssignedProductsError ? (
         <div className="space-y-3 p-6">
           <ErrorAlert message="Unable to load products for this collection. Please refresh and try again." />
@@ -563,10 +557,7 @@ function CollectionProductsSection({
           </div>
           {hasNextPage ? <div ref={loadMoreRef} className="h-px" aria-hidden="true" /> : null}
           {isFetchingNextPage ? (
-            <div className="flex items-center justify-center gap-2 px-4 py-4 text-sm text-muted-foreground" role="status" aria-live="polite">
-              <Spinner aria-hidden="true" />
-              Loading more products...
-            </div>
+            <AdminRowsSkeleton label="Loading more products" />
           ) : null}
           {isFetchNextPageError ? (
             <div className="flex flex-col items-center justify-center gap-3 px-4 py-4 text-sm text-destructive sm:flex-row">
@@ -772,7 +763,7 @@ export default function AdminCollectionDetailPageClient({ collectionId }: { coll
   };
 
   if (isCollectionPending) {
-    return <div className="p-12 text-center text-muted-foreground">Loading collection...</div>;
+    return <AdminDetailSkeleton label="Loading collection" />;
   }
 
   if (isCollectionError || !collection) {

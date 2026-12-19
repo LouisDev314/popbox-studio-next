@@ -15,6 +15,7 @@ import { QuantityStepper } from '@/components/ui/quantity-stepper';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { EventConfirmation, EventPaymentMethod } from '@/interfaces/event';
 import type { IProduct } from '@/interfaces/product';
 import { formatPrice } from '@/lib/utils';
@@ -141,6 +142,42 @@ function StartDrawing({ product, refresh }: { product: IProduct; refresh: () => 
   );
 }
 
+function EventCatalogSkeleton(props: { isDetail: boolean }) {
+  if (props.isDetail) {
+    return (
+      <div role="status" aria-label="Loading event" className="space-y-6">
+        <Skeleton className="h-5 w-32 rounded-full" />
+        <div className="grid gap-8 md:grid-cols-2">
+          <Skeleton className="aspect-square w-full rounded-xl" />
+          <div className="space-y-5">
+            <Skeleton className="h-10 w-4/5 rounded-xl" />
+            <Skeleton className="h-6 w-40 rounded-full" />
+            <Skeleton className="h-5 w-28 rounded-full" />
+            <Skeleton className="h-12 w-full rounded-full" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div role="status" aria-label="Loading event" className="space-y-7">
+      <Skeleton className="h-10 w-64 max-w-full rounded-xl" />
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div key={index} className="overflow-hidden rounded-xl border border-border/60">
+            <Skeleton className="aspect-square w-full rounded-none" />
+            <div className="space-y-2 p-4">
+              <Skeleton className="h-4 w-3/4 rounded-full" />
+              <Skeleton className="h-4 w-1/3 rounded-full" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function EventStorefront({ slug }: { slug?: string }) {
   const catalog = useCustomizeQuery({
     queryKey: catalogKey, queryFn: QueryConfigs.fetchEventCatalog, retry: false, gcTime: 0,
@@ -160,7 +197,7 @@ export default function EventStorefront({ slug }: { slug?: string }) {
     void catalog.refetch();
     void drawing.refetch();
   }} />;
-  if (catalog.isPending) return <p role="status">Loading event…</p>;
+  if (catalog.isPending) return <EventCatalogSkeleton isDetail={Boolean(slug)} />;
   if (!data || catalog.isError) {
     return <div className="space-y-4">
       <p role="alert">{errorMessage(catalog.error, 'Event Mode is unavailable.')}</p>

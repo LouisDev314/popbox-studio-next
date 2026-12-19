@@ -24,6 +24,7 @@ import type {
   LegalDocumentType,
 } from '@/interfaces/legal';
 import { cn } from '@/lib/utils';
+import { AdminDetailSkeleton } from '@/components/admin/admin-skeletons';
 
 const CANONICAL_LABELS: Record<AdminLegalType, string> = {
   faq: 'FAQ',
@@ -133,9 +134,7 @@ function AdminLegalDocumentEditor({ type }: { type: LegalDocumentType }) {
 
   if (isListPending) {
     return (
-      <div className="flex h-40 items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-foreground border-t-transparent" />
-      </div>
+      <AdminDetailSkeleton label="Loading document" />
     );
   }
 
@@ -340,9 +339,7 @@ function AdminFaqEditor() {
 
   if (isPending) {
     return (
-      <div className="flex h-40 items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-foreground border-t-transparent" />
-      </div>
+      <AdminDetailSkeleton label="Loading document" />
     );
   }
 

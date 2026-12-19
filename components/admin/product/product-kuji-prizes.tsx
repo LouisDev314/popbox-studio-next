@@ -68,6 +68,7 @@ import {
   validateKujiPrizeFormData,
 } from './kuji-prize-form-utils';
 import { SortableHandle, useAdminSortable } from './sortable-admin-item';
+import { AdminListSkeleton } from '@/components/admin/admin-skeletons';
 
 type KujiPrizeToast = {
   id: number;
@@ -626,7 +627,7 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
 
         <div className="space-y-4 mb-8">
           {isPending ? (
-            <div className="py-8 text-center text-sm text-muted-foreground">Loading prizes...</div>
+            <AdminListSkeleton rows={4} label="Loading prizes" />
           ) : sortedPrizes.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center shadow-sm">
               <p className="text-sm text-muted-foreground">No prizes added to this pull list yet.</p>

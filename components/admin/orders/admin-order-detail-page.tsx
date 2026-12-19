@@ -32,6 +32,7 @@ import {
   type IShipmentFormValues,
 } from '@/utils/admin-order';
 import { adminOrderKeys } from '@/lib/admin-query-keys';
+import { AdminDetailSkeleton } from '@/components/admin/admin-skeletons';
 
 const REVIEW_REASONS: Record<ShippingAddressReviewReason, string> = {
   customer_confirmed: 'Customer confirmed the exact address',
@@ -846,7 +847,7 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
     }),
   });
 
-  if (isPending) return <div className="p-12 text-center text-muted-foreground">Loading order details...</div>;
+  if (isPending) return <AdminDetailSkeleton label="Loading order details" />;
   if (!order) return <div className="p-12 text-center text-red-500">Failed to load order.</div>;
 
   const handleUpdateStatus = (newStatus: IOrderStatus) => {

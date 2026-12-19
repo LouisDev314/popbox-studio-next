@@ -498,7 +498,7 @@ export function ProductsListingSkeleton(props: {
     headingWidthClassName = 'w-56 sm:w-72',
     showDescription = false,
     showSidebar = true,
-    gridCount = 12,
+    gridCount = 20,
   } = props;
 
   return (
@@ -523,9 +523,6 @@ export function ProductsListingSkeleton(props: {
         ) : null}
 
         <section className="min-w-0">
-          <div className="mb-4">
-            <Skeleton className="h-4 w-28 rounded-full" />
-          </div>
           <ProductGridDenseSkeleton count={gridCount} className="px-0.5" />
           <div className="mt-12 flex justify-center gap-3">
             <Skeleton className="h-10 w-28 rounded-full" />
@@ -563,7 +560,7 @@ export function SearchResultsSkeleton() {
         <Skeleton className="h-4 w-52 rounded-full sm:w-72" />
       </div>
 
-      <ProductGridDenseSkeleton count={10} className="px-0.5" />
+      <ProductGridDenseSkeleton count={24} className="px-0.5" />
     </div>
   );
 }

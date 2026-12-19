@@ -41,12 +41,15 @@ export function StorefrontImage(props: IStorefrontImageProps) {
   const [currentSrc, setCurrentSrc] = useState(props.src ?? null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
+  // The optimizer can fail transiently (timeouts, cold cache); retry the original file once before giving up.
+  const [isUnoptimizedRetry, setIsUnoptimizedRetry] = useState(false);
   const imageRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
     setCurrentSrc(props.src ?? null);
     setIsLoaded(false);
     setHasError(false);
+    setIsUnoptimizedRetry(false);
   }, [props.src, props.fallbackSrc, props.priority]);
 
   useEffect(() => {
@@ -90,8 +93,15 @@ export function StorefrontImage(props: IStorefrontImageProps) {
           )}
           fetchPriority={props.fetchPriority}
           onError={() => {
+            if (!props.unoptimized && !isUnoptimizedRetry) {
+              setIsUnoptimizedRetry(true);
+              setIsLoaded(false);
+              return;
+            }
+
             if (props.fallbackSrc && currentSrc !== props.fallbackSrc) {
               setCurrentSrc(props.fallbackSrc);
+              setIsUnoptimizedRetry(false);
               setIsLoaded(false);
               return;
             }
@@ -104,7 +114,7 @@ export function StorefrontImage(props: IStorefrontImageProps) {
             onImageLoad?.(event.currentTarget);
           }}
           priority={props.priority ?? false}
-          unoptimized={props.unoptimized}
+          unoptimized={props.unoptimized || isUnoptimizedRetry}
         />
       </div>
     );

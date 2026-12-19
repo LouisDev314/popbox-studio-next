@@ -7,7 +7,7 @@ import { AccountEmptyState } from '@/components/account/account-empty-state';
 import { AccountProductIdentity } from '@/components/account/account-product-identity';
 import { getAccountOrderItemCount, OrderStatusBadge } from '@/components/account/order-status-badge';
 import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 import QueryConfigs from '@/configs/api/query-config';
 import type { IAccountOrderListPage } from '@/interfaces/account';
 import { cn, formatPrice } from '@/lib/utils';
@@ -88,9 +88,16 @@ export function OrdersList({ initialPage }: { initialPage: IAccountOrderListPage
           </Link>
         ))}
       </div>
+      {query.isFetchingNextPage ? (
+        <div className="mt-3 space-y-3" role="status" aria-label="Loading more orders">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <Skeleton key={index} className="h-24 w-full rounded-2xl" />
+          ))}
+        </div>
+      ) : null}
       {query.hasNextPage ? (
         <div className="mt-8 flex flex-col items-center gap-3">
-          <Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? <Spinner className="mr-2" /> : null}Load More</Button>
+          <Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>Load More</Button>
           {query.isFetchNextPageError ? <p className="text-sm text-destructive">More orders could not be loaded. Try again.</p> : null}
         </div>
       ) : null}

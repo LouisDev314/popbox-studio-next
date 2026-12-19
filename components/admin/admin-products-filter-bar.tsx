@@ -32,7 +32,7 @@ export function AdminProductsFilterBar(props: IAdminProductsFilterBarProps) {
     ...(props.filters.collectionId !== 'all' && !props.collectionNameById.has(props.filters.collectionId)
       ? [{ label: 'Selected collection', value: props.filters.collectionId }]
       : []),
-    { label: props.isCollectionsLoading ? 'Loading collections...' : 'All collections', value: 'all' },
+    { label: 'All collections', value: 'all' },
     ...props.collections.map((collection) => ({
       label: collection.name,
       value: collection.id,
@@ -42,7 +42,7 @@ export function AdminProductsFilterBar(props: IAdminProductsFilterBarProps) {
     ...(props.filters.tagId !== 'all' && !props.tags.some((tag) => tag.id === props.filters.tagId)
       ? [{ label: 'Selected tag', value: props.filters.tagId }]
       : []),
-    { label: props.isTagsLoading ? 'Loading tags...' : 'All tags', value: 'all' },
+    { label: 'All tags', value: 'all' },
     ...props.tags.map((tag) => ({
       label: `${tag.name} (${getTagTypeLabel(tag.tagType)})`,
       value: tag.id,

@@ -11,6 +11,7 @@ import useCustomizeMutation from '@/hooks/use-customize-mutation';
 import useCustomizeQuery from '@/hooks/use-customize-query';
 import type { AdminEvent } from '@/interfaces/event';
 import { formatPrice } from '@/lib/utils';
+import { AdminListSkeleton, AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
 
 const eventsKey = ['admin', 'events'] as const;
 
@@ -87,7 +88,7 @@ function EventEditor({ event, onSaved }: { event?: AdminEvent; onSaved: () => vo
       </label>
       <fieldset className="space-y-3">
         <legend className="mb-2 font-semibold">Kuji sets</legend>
-        {products.isPending && <p role="status">Loading products…</p>}
+        {products.isPending && <AdminRowsSkeleton rows={4} label="Loading products" />}
         {products.isError && <p role="alert">Could not load all products.</p>}
         {available.filter((product) => product.currency === 'CAD').map((product) => {
           const selected = Object.hasOwn(prices, product.id);
@@ -129,7 +130,7 @@ export default function AdminEventsPage() {
           <Button onClick={() => setSelected('new')}>New event</Button>
         </div>
       </div>
-      {events.isPending && <p role="status">Loading events…</p>}
+      {events.isPending && <AdminListSkeleton rows={4} label="Loading events" />}
       {events.isError && <p role="alert">Could not load events.</p>}
       {events.isSuccess && configured.length === 0 && <p role="status">No events found.</p>}
       {configured.length > 0 && <ul className="divide-y rounded-xl border border-border bg-card">

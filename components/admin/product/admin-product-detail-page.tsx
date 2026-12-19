@@ -14,6 +14,7 @@ import { ProductCoreForm } from './product-core-form';
 import { ProductVariantsForm } from './product-variants-form';
 import { ProductMediaForm } from './product-media-form';
 import { ProductKujiPrizes } from './product-kuji-prizes';
+import { AdminDetailSkeleton } from '@/components/admin/admin-skeletons';
 
 export default function AdminProductDetailPageClient({ productId }: { productId: string }) {
   const { data: productRes, isPending, isError } = useCustomizeQuery<IAdminProductDetail>({
@@ -53,7 +54,7 @@ export default function AdminProductDetailPageClient({ productId }: { productId:
     ? productOverride.product
     : hydratedProduct;
 
-  if (isPending) return <div className="p-12 text-center text-muted-foreground">Loading product details...</div>;
+  if (isPending) return <AdminDetailSkeleton label="Loading product details" />;
   if (isError) return <div className="p-12 text-center text-red-500">Failed to load product.</div>;
   if (!product) return <div className="p-12 text-center text-muted-foreground">Product not found.</div>;
 

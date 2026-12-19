@@ -16,6 +16,7 @@ import { PasswordRequirements } from '@/components/auth/password-requirements';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import MutationConfigs from '@/configs/api/mutation-config';
 import { getAccountProfileQueryOptions } from '@/lib/auth/account-profile-query';
@@ -558,12 +559,14 @@ export function ResetPasswordForm() {
 
   if (isChecking) {
     return (
-      <div
-        className="flex items-center justify-center gap-2 text-sm text-muted-foreground"
-        aria-live="polite"
-      >
-        <Spinner />
-        Checking reset link…
+      <div className="space-y-5" role="status" aria-label="Checking reset link">
+        {Array.from({ length: 2 }).map((_, index) => (
+          <div key={index} className="space-y-2">
+            <Skeleton className="h-4 w-28 rounded-full" />
+            <Skeleton className="h-11 w-full rounded-xl" />
+          </div>
+        ))}
+        <Skeleton className="h-11 w-full rounded-full" />
       </div>
     );
   }

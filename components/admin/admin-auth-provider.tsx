@@ -15,6 +15,7 @@ import {
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { AdminSidebar } from '@/components/admin/admin-sidebar';
+import { AdminShellSkeleton } from '@/components/admin/admin-skeletons';
 import { ADMIN_SIDEBAR_WIDTH } from '@/lib/admin-navigation';
 import { Toaster } from '@/components/ui/sonner';
 import {
@@ -23,14 +24,6 @@ import {
   validateAdminSession,
 } from '@/lib/auth/admin-session-client';
 import { signOutSupabaseSession } from '@/lib/auth/supabase-logout';
-
-function LoadingScreen() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f6f3ec]">
-      <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#e7ddd0] border-t-[#111827]" />
-    </div>
-  );
-}
 
 export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const [resolvedPathname, setResolvedPathname] = useState<string | null>(null);
@@ -155,7 +148,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   }, [isLoginPage, pathname, supabase, transitionToLogin]);
 
   if (isLoading) {
-    return <LoadingScreen />;
+    return isLoginPage ? null : <AdminShellSkeleton />;
   }
 
   if (isLoginPage) {

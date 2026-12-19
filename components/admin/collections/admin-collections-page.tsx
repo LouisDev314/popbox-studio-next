@@ -41,6 +41,7 @@ import { moveSortableItems } from '@/components/admin/product/reorder-utils';
 import { adminCollectionKeys } from '@/lib/admin-query-keys';
 import { cn } from '@/lib/utils';
 import { getFriendlyErrorMessage } from '@/utils/api-errors';
+import { AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
 
 type FormState = {
   id?: string;
@@ -415,7 +416,7 @@ export default function AdminCollectionsPageClient() {
 
       <div className="rounded-xl border border-border/30 bg-card">
         {isPending ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">Loading collections...</div>
+          <AdminRowsSkeleton rows={8} label="Loading collections" />
         ) : sortedCollections.length === 0 ? (
           <div className="p-12 text-center">
             <p className="text-sm text-muted-foreground">No collections found. Create your first collection to organize products.</p>

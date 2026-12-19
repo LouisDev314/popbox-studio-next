@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { getTagTypeLabel, isTagType, TAG_TYPE_OPTIONS, TagType } from '@/lib/tag-types';
 import { adminTagKeys } from '@/lib/admin-query-keys';
+import { AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
 
 type FormState = {
   id?: string;
@@ -101,7 +102,7 @@ export default function AdminTagsPageClient() {
 
       <div className="rounded-xl border border-border/30 bg-card">
         {isPending ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">Loading tags...</div>
+          <AdminRowsSkeleton rows={8} label="Loading tags" />
         ) : sortedTags.length === 0 ? (
           <div className="p-12 text-center">
             <p className="text-sm text-muted-foreground">No tags found. Create tags to organize products.</p>
