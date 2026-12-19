@@ -10,7 +10,7 @@ import { FilterPanelContent } from '@/components/product/filter-panel-content';
 import { ProductFilterSidebar } from '@/components/product/product-filter-sidebar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { SlidersHorizontal } from 'lucide-react';
+import { Loader2, SlidersHorizontal } from 'lucide-react';
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import {
   Pagination,
@@ -223,7 +223,11 @@ function ProductsListingSection(props: IProductsListingSectionProps) {
       ) : null}
 
       {props.isRoutePending ? (
-        <div role="status" aria-label="Loading products">
+        <div className="space-y-4" role="status" aria-live="polite">
+          <div className="inline-flex items-center gap-1">
+            <Loader2 className="h-4 w-4 animate-spin text-primary" />
+            <p className="text-sm font-medium text-muted-foreground">Updating...</p>
+          </div>
           <ProductGridDenseSkeleton count={props.pendingSkeletonCount} className="px-0.5" />
         </div>
       ) : (
