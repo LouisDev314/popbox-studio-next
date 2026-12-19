@@ -4,7 +4,7 @@ import useEmblaCarousel from 'embla-carousel-react';
 import Autoplay from 'embla-carousel-autoplay';
 import type { EmblaCarouselType } from 'embla-carousel';
 import Link from 'next/link';
-import { ChevronDown, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { StorefrontImage } from '@/components/ui/storefront-image';
@@ -35,8 +35,7 @@ function getCarouselEyebrowLabel(product: IProductCard) {
   return product.collections[0]?.name ?? 'PopBox Studio Pick';
 }
 
-// Long enough to read a title and price before the slide moves on.
-const AUTOPLAY_DELAY_MS = 6000;
+const AUTOPLAY_DELAY_MS = 5000;
 
 function areNumberArraysEqual(first: number[], second: number[]) {
   if (first.length !== second.length) {
@@ -53,18 +52,14 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
     Autoplay({
       delay: AUTOPLAY_DELAY_MS,
       stopOnInteraction: true,
-      // Keyboard focus inside the hero means someone is reading; the Play button resumes it.
+      // Keyboard focus inside the hero means someone is reading, so the slideshow stays put.
       stopOnFocusIn: true,
     }),
   );
   // The plugin's own stopOnMouseEnter never resumes while stopOnInteraction is on, so hover is handled here:
-  // a resting pointer pauses, leaving resumes, and the button keeps showing the shopper's own choice.
+  // a resting pointer pauses and leaving resumes.
   const isPausedByHoverRef = useRef(false);
-  // What the shopper last chose with the button; null until they press it.
-  const shopperChoiceRef = useRef<'pause' | 'play' | null>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
-  // Assume playing so server and client render the same label; the autoplay events correct it.
-  const [isAutoplaying, setIsAutoplaying] = useState(true);
   const lastReportedState = useRef<IStorefrontCarouselState | null>(null);
   const emblaOptions = useMemo(
     () => ({
@@ -80,25 +75,6 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
 
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [scrollSnaps, setScrollSnaps] = useState<number[]>([]);
-
-  const syncAutoplay = useCallback(() => {
-    setIsAutoplaying(autoplay.current.isPlaying() || isPausedByHoverRef.current);
-  }, []);
-
-  const toggleAutoplay = useCallback(() => {
-    if (isPausedByHoverRef.current) {
-      // Paused only because the pointer is over the hero: pressing Pause makes that the shopper's choice.
-      isPausedByHoverRef.current = false;
-      shopperChoiceRef.current = 'pause';
-      syncAutoplay();
-    } else if (autoplay.current.isPlaying()) {
-      shopperChoiceRef.current = 'pause';
-      autoplay.current.stop();
-    } else {
-      shopperChoiceRef.current = 'play';
-      autoplay.current.play();
-    }
-  }, [syncAutoplay]);
 
   const pauseForHover = useCallback(() => {
     if (autoplay.current.isPlaying()) {
@@ -174,22 +150,7 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
       return;
     }
 
-    syncAutoplay();
-    emblaApi.on('autoplay:play', syncAutoplay);
-    emblaApi.on('autoplay:stop', syncAutoplay);
-
-    return () => {
-      emblaApi.off('autoplay:play', syncAutoplay);
-      emblaApi.off('autoplay:stop', syncAutoplay);
-    };
-  }, [emblaApi, syncAutoplay]);
-
-  useEffect(() => {
-    if (!emblaApi) {
-      return;
-    }
-
-    // The slideshow never starts by itself for people who asked for less motion; the play button still works.
+    // The slideshow never moves by itself for people who asked for less motion.
     if (prefersReducedMotion) {
       isPausedByHoverRef.current = false;
       autoplay.current.stop();
@@ -197,11 +158,7 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
 
     // Embla re-runs its plugins on reInit (a resize, a rotation), which would quietly restart autoplay.
     const keepPausedAfterReInit = () => {
-      const shouldStayStill = shopperChoiceRef.current === 'pause'
-        || isPausedByHoverRef.current
-        || (prefersReducedMotion && shopperChoiceRef.current !== 'play');
-
-      if (shouldStayStill) {
+      if (isPausedByHoverRef.current || prefersReducedMotion) {
         autoplay.current.stop();
       }
     };
@@ -331,17 +288,6 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
           <ChevronDown className="h-5 w-5" />
         </div>
       </div>
-
-      {featuredProducts.length > 1 ? (
-        <button
-          type="button"
-          onClick={toggleAutoplay}
-          aria-label={isAutoplaying ? 'Pause slideshow' : 'Play slideshow'}
-          className="absolute right-3 bottom-3 z-30 flex size-9 cursor-pointer items-center justify-center rounded-full bg-black/35 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/40 sm:right-5 sm:bottom-5 lg:right-8 lg:bottom-8"
-        >
-          {isAutoplaying ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="size-4 translate-x-px" />}
-        </button>
-      ) : null}
 
       <div className="pointer-events-none absolute inset-y-0 left-4 right-4 z-20 hidden items-center justify-between opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-within:opacity-100 md:flex lg:left-0 lg:right-0 lg:w-full lg:px-10">
         <Button

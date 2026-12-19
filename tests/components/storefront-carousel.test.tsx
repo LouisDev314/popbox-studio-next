@@ -274,30 +274,17 @@ describe('StorefrontCarousel', () => {
     );
   });
 
-  it('waits six seconds per slide and stops for a resting pointer or keyboard focus', async () => {
+  it('waits five seconds per slide and stops for a resting pointer or keyboard focus', async () => {
     const { default: Autoplay } = await import('embla-carousel-autoplay');
     renderWithProviders(
       <StorefrontCarousel featuredProducts={[createProductCard({ id: 'a', slug: 'a' }), createProductCard({ id: 'b', slug: 'b' })]} />,
     );
 
     expect(vi.mocked(Autoplay)).toHaveBeenCalledWith(expect.objectContaining({
-      delay: 6000,
+      delay: 5000,
       stopOnFocusIn: true,
       stopOnInteraction: true,
     }));
-  });
-
-  it('lets shoppers pause and resume the slideshow', () => {
-    renderWithProviders(
-      <StorefrontCarousel featuredProducts={[createProductCard({ id: 'a', slug: 'a' }), createProductCard({ id: 'b', slug: 'b' })]} />,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Pause slideshow' }));
-    expect(autoplayPlugin.stop).toHaveBeenCalled();
-
-    mockIsPlaying = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Pause slideshow' }));
-    expect(autoplayPlugin.play).toHaveBeenCalled();
   });
 
   it('pauses while the pointer rests on the hero and resumes when it leaves', () => {
@@ -308,33 +295,17 @@ describe('StorefrontCarousel', () => {
 
     fireEvent.mouseEnter(hero);
     expect(autoplayPlugin.stop).toHaveBeenCalledTimes(1);
-    // Still the shopper's choice to keep playing, so the control keeps offering Pause.
-    expect(screen.getByRole('button', { name: 'Pause slideshow' })).toBeInTheDocument();
 
     fireEvent.mouseLeave(hero);
     expect(autoplayPlugin.play).toHaveBeenCalledTimes(1);
   });
 
-  it('stays paused after the pointer leaves when the shopper paused it', () => {
-    renderWithProviders(
-      <StorefrontCarousel featuredProducts={[createProductCard({ id: 'a', slug: 'a' }), createProductCard({ id: 'b', slug: 'b' })]} />,
-    );
-    const hero = screen.getByRole('region', { name: 'Featured products' });
-
-    fireEvent.mouseEnter(hero);
-    fireEvent.click(screen.getByRole('button', { name: 'Pause slideshow' }));
-    fireEvent.mouseLeave(hero);
-
-    expect(autoplayPlugin.play).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Play slideshow' })).toBeInTheDocument();
-  });
-
-  it('keeps a paused slideshow paused when Embla re-initialises after a resize', () => {
+  it('stays paused when Embla re-initialises while the pointer rests on the hero', () => {
     renderWithProviders(
       <StorefrontCarousel featuredProducts={[createProductCard({ id: 'a', slug: 'a' }), createProductCard({ id: 'b', slug: 'b' })]} />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pause slideshow' }));
+    fireEvent.mouseEnter(screen.getByRole('region', { name: 'Featured products' }));
     autoplayPlugin.stop.mockClear();
 
     // Embla restarts its plugins on reInit; the carousel must stop autoplay again.
@@ -348,8 +319,10 @@ describe('StorefrontCarousel', () => {
     expect(autoplayPlugin.stop).toHaveBeenCalled();
   });
 
-  it('does not offer a pause control for a single slide', () => {
-    renderWithProviders(<StorefrontCarousel featuredProducts={[createProductCard()]} />);
+  it('does not render a play/pause control', () => {
+    renderWithProviders(
+      <StorefrontCarousel featuredProducts={[createProductCard({ id: 'a', slug: 'a' }), createProductCard({ id: 'b', slug: 'b' })]} />,
+    );
 
     expect(screen.queryByRole('button', { name: /slideshow/i })).not.toBeInTheDocument();
   });
