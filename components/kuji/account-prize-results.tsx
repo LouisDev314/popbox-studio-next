@@ -22,7 +22,7 @@ export function AccountPrizeResults({
   if (results.length === 0) return null;
 
   return (
-    <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
       {results.map((result) => {
         const revealedPrize = result.revealedAt ? result.prize : null;
 
@@ -32,7 +32,7 @@ export function AccountPrizeResults({
               key={result.id}
               compact
               gridClassName="grid-cols-1 sm:grid-cols-1 lg:grid-cols-1 xl:grid-cols-1"
-              imageSizes="(max-width: 639px) 92vw, (max-width: 1023px) 46vw, (max-width: 1151px) 23vw, 272px"
+              imageSizes="(max-width: 1023px) 46vw, (max-width: 1151px) 23vw, 272px"
               items={[
                 {
                   id: result.id,
@@ -56,7 +56,7 @@ export function AccountPrizeResults({
           return (
             <article key={result.id} className="flex min-h-36 flex-col justify-center rounded-xl border border-border/70 bg-muted/20 p-4">
               <Sparkles className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-              <p className="mt-3 font-medium">Prize unavailable</p>
+              <p className="mt-3 text-sm font-medium">Prize unavailable</p>
               {result.voidReason ? <p className="mt-1 text-sm text-muted-foreground">{result.voidReason}</p> : null}
             </article>
           );
@@ -65,7 +65,7 @@ export function AccountPrizeResults({
         return (
           <article key={result.id} className="flex min-h-36 flex-col justify-center rounded-xl border border-border/70 bg-muted/20 p-4">
             <Gift className="h-5 w-5 text-primary" aria-hidden="true" />
-            <p className="mt-3 font-medium">Prize ready to reveal</p>
+            <p className="mt-3 text-sm font-medium">Prize ready to reveal</p>
             <Button
               id={`reveal-prize-${result.id}`}
               type="button"

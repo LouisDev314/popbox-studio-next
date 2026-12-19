@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { ChevronRight, PackageOpen } from 'lucide-react';
+import { PackageOpen } from 'lucide-react';
 import { AccountEmptyState } from '@/components/account/account-empty-state';
 import { AccountProductIdentity } from '@/components/account/account-product-identity';
 import { getAccountOrderItemCount, OrderStatusBadge } from '@/components/account/order-status-badge';
@@ -36,57 +36,59 @@ export function OrdersList({ initialPage }: { initialPage: IAccountOrderListPage
         <span>Order</span><span>Products</span><span>Date</span><span>Status</span><span>Items</span><span className="text-right">Total</span>
       </div>
       <div className="divide-y divide-border">
-        {orders.map((order) => (
-          <Link
-            key={order.publicId}
-            data-testid={`order-row-${order.publicId}`}
-            href={`/account/orders/${encodeURIComponent(order.publicId)}`}
-            className={cn(
-              'group/order grid min-h-24 cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-4 px-4 py-5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:items-center md:gap-4 md:py-4',
-              orderGridColumns,
-            )}
-          >
-            <span className="col-start-1 row-start-1 flex min-w-0 items-center justify-between gap-2 font-semibold transition-colors group-hover/order:text-primary md:col-auto md:row-auto">
-              <span className="min-w-0 truncate">{order.publicId}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-hover/order:translate-x-0.5" aria-hidden="true" />
-            </span>
-            <div className="col-span-2 row-start-2 min-w-0 space-y-2 md:col-auto md:row-auto">
-              {order.products.slice(0, 2).map((product) => (
-                <AccountProductIdentity
-                  key={`${product.productId}:${product.variantId ?? 'product'}`}
-                  size="compact"
-                  name={product.productName}
-                  productSlug={product.productSlug}
-                  isStorefrontAccessible={product.isStorefrontAccessible}
-                  imageUrl={product.imageUrl}
-                  imageAltText={product.imageAltText}
-                  variantName={product.variantName}
-                  variantSku={product.variantSku}
-                  storefrontLinkEnabled={false}
-                />
-              ))}
-              {order.products.length > 2 ? (
-                <p className="text-xs text-muted-foreground">+{order.products.length - 2} more</p>
-              ) : null}
-            </div>
-            <span className="col-span-2 row-start-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-muted-foreground md:contents">
-              <span className="md:text-nowrap">
-                <span className="sr-only">Order date: </span>
-                <LocalDate value={order.placedAt ?? order.createdAt} />
+        {orders.map((order) => {
+          const itemCount = getAccountOrderItemCount(order.products);
+          return (
+            <Link
+              key={order.publicId}
+              data-testid={`order-row-${order.publicId}`}
+              href={`/account/orders/${encodeURIComponent(order.publicId)}`}
+              className={cn(
+                'group/order grid min-h-24 cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-4 px-4 py-5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:items-center md:gap-4 md:py-4',
+                orderGridColumns,
+              )}
+            >
+              <span className="col-start-1 row-start-1 min-w-0 truncate font-semibold transition-colors group-hover/order:text-primary md:col-auto md:row-auto">
+                {order.publicId}
               </span>
-              <span aria-hidden="true" className="md:hidden">·</span>
-              <span className="flex items-center"><OrderStatusBadge status={order.status} /></span>
-              <span aria-hidden="true" className="md:hidden">·</span>
-              <span className="md:text-center">
-                {getAccountOrderItemCount(order.products)}<span className="md:sr-only"> items</span>
+              <div className="col-span-2 row-start-2 min-w-0 space-y-2 md:col-auto md:row-auto">
+                {order.products.slice(0, 2).map((product) => (
+                  <AccountProductIdentity
+                    key={`${product.productId}:${product.variantId ?? 'product'}`}
+                    size="compact"
+                    name={product.productName}
+                    productSlug={product.productSlug}
+                    isStorefrontAccessible={product.isStorefrontAccessible}
+                    imageUrl={product.imageUrl}
+                    imageAltText={product.imageAltText}
+                    variantName={product.variantName}
+                    variantSku={product.variantSku}
+                    storefrontLinkEnabled={false}
+                  />
+                ))}
+                {order.products.length > 2 ? (
+                  <p className="text-xs text-muted-foreground">+{order.products.length - 2} more</p>
+                ) : null}
+              </div>
+              <span className="col-span-2 row-start-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-muted-foreground md:contents">
+                <span className="md:text-nowrap">
+                  <span className="sr-only">Order date: </span>
+                  <LocalDate value={order.placedAt ?? order.createdAt} />
+                </span>
+                <span aria-hidden="true" className="md:hidden">·</span>
+                <span className="flex items-center"><OrderStatusBadge status={order.status} /></span>
+                <span aria-hidden="true" className="md:hidden">·</span>
+                <span className="md:text-center">
+                  {itemCount}<span className="md:sr-only"> {itemCount === 1 ? 'item' : 'items'}</span>
+                </span>
               </span>
-            </span>
-            <span className="col-start-2 row-start-1 text-right font-medium tabular-nums md:col-auto md:row-auto">
-              <span className="sr-only">Total: </span>
-              {formatPrice(order.totalCents, order.currency)}
-            </span>
-          </Link>
-        ))}
+              <span className="col-start-2 row-start-1 text-right font-medium tabular-nums md:col-auto md:row-auto">
+                <span className="sr-only">Total: </span>
+                {formatPrice(order.totalCents, order.currency)}
+              </span>
+            </Link>
+          );
+        })}
       </div>
       {query.isFetchingNextPage ? (
         <div className="mt-3 space-y-3" role="status" aria-label="Loading more orders">

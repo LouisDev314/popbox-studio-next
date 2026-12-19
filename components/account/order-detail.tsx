@@ -20,6 +20,7 @@ import {
 } from '@/lib/account-order-normalizers';
 import { formatPrice } from '@/lib/utils';
 import { LocalDate } from '@/components/storefront/local-date';
+import { formatCanadianPhone } from '@/utils/phone';
 
 function readAddressValue(address: Record<string, unknown>, ...keys: string[]) {
   for (const key of keys) {
@@ -44,7 +45,15 @@ function ShipmentSection({ shipment }: { shipment: IShipment }) {
   const carrierLabel = shipment.carrierName ?? (shipment.deliveredAt ? 'Hand delivered by PopBox Studio' : 'Carrier pending');
 
   return (
-    <section className="border-t border-border pt-8"><h2 className="text-lg font-semibold">Shipment</h2><div className="mt-3 text-sm leading-6 text-muted-foreground">{shipment.deliveredAt ? <p className="font-medium text-foreground">Delivered <LocalDate value={shipment.deliveredAt} withTime /></p> : null}<p>{carrierLabel}</p>{shipment.trackingNumber ? <p>Tracking {shipment.trackingNumber}</p> : null}{trackingUrl ? <a href={trackingUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline">View tracking <ExternalLink className="h-3.5 w-3.5" /></a> : null}</div></section>
+    <div>
+      <h2 className="text-sm font-semibold">Shipment</h2>
+      <div className="mt-2 text-sm leading-6 text-muted-foreground">
+        {shipment.deliveredAt ? <p className="font-medium text-foreground">Delivered <LocalDate value={shipment.deliveredAt} withTime /></p> : null}
+        <p>{carrierLabel}</p>
+        {shipment.trackingNumber ? <p>Tracking {shipment.trackingNumber}</p> : null}
+        {trackingUrl ? <a href={trackingUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline">View tracking <ExternalLink className="h-3.5 w-3.5" /></a> : null}
+      </div>
+    </div>
   );
 }
 
@@ -106,16 +115,28 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
     }
   };
 
+  const rawPhone = order.customer.phone ?? readAddressValue(address, 'phone');
+  const phone = formatCanadianPhone(rawPhone) ?? rawPhone;
+  const line2 = readAddressValue(address, 'line2');
+  const timeline = [
+    { label: 'Paid', value: order.paidAt },
+    { label: 'Cancelled', value: order.cancelledAt },
+    { label: 'Refunded', value: order.refundedAt },
+  ].filter((entry): entry is { label: string; value: string } => Boolean(entry.value));
+
   return (
     <div>
-      <Link href="/account/orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" />Back to Orders</Link>
-      <div className="mt-6 flex flex-col gap-3 border-b border-border pb-7 sm:flex-row sm:items-end sm:justify-between">
-        <div><p className="text-sm text-muted-foreground">Order</p><h1 className="mt-1 text-3xl font-semibold tracking-tight">{order.publicId}</h1></div>
-        <OrderStatusBadge status={order.status} />
-      </div>
+      <Link href="/account/orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft className="h-4 w-4" />Back to Orders</Link>
+      <header className="mt-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="min-w-0 break-all text-2xl font-semibold tracking-tight sm:text-3xl">{order.publicId}</h1>
+          <OrderStatusBadge status={order.status} />
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">Placed <LocalDate value={order.placedAt ?? order.createdAt} withTime /></p>
+      </header>
 
-      <div className="grid gap-10 py-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="space-y-10">
+      <div className="mt-10 grid gap-10 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-12">
+        <div className="space-y-12">
           <section id="kuji-prizes" className="scroll-mt-28">
             <div className="flex items-center justify-between gap-4">
               <h2 className="text-lg font-semibold">Items</h2>
@@ -131,61 +152,71 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
                 </Button>
               ) : null}
             </div>
-            <div className="mt-4 divide-y divide-border border-y border-border">
+            <ul className="mt-5 space-y-8">
               {order.items.map((item) => (
-                <div key={`${item.productId}:${item.variantId ?? 'product'}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 py-5">
-                  <div className="min-w-0">
-                    <AccountProductIdentity
-                      name={item.productName}
-                      productSlug={item.productSlug}
-                      isStorefrontAccessible={item.isStorefrontAccessible}
-                      imageUrl={item.imageUrl}
-                      imageAltText={item.imageAltText}
-                      variantName={item.variantName}
-                      variantSku={item.variantSku}
-                    />
-                    <p className="mt-2 text-sm text-muted-foreground sm:pl-[5.25rem]">
-                      Qty {item.quantity} · {formatPrice(item.unitPriceCents, order.currency)} each
-                    </p>
-                    {item.productType === 'kuji' ? (
-                      <AccountPrizeResults
-                        results={item.kujiResults
-                          .filter(isAccountKujiResult)
-                          .map((result) => resultById.get(result.id) ?? result)}
-                        pendingResultId={pendingResultId}
-                        disabled={pendingResultId !== null || isRevealingAll}
-                        onReveal={(resultId) => void revealOne(resultId)}
+                <li key={`${item.productId}:${item.variantId ?? 'product'}`}>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+                    <div className="min-w-0">
+                      <AccountProductIdentity
+                        name={item.productName}
+                        productSlug={item.productSlug}
+                        isStorefrontAccessible={item.isStorefrontAccessible}
+                        imageUrl={item.imageUrl}
+                        imageAltText={item.imageAltText}
+                        variantName={item.variantName}
+                        variantSku={item.variantSku}
                       />
-                    ) : null}
+                      <p className="mt-1 pl-[5.25rem] text-sm text-muted-foreground tabular-nums">
+                        Qty {item.quantity} · {formatPrice(item.unitPriceCents, order.currency)} each
+                      </p>
+                    </div>
+                    <p className="font-medium tabular-nums">{formatPrice(item.lineTotalCents, order.currency)}</p>
                   </div>
-                  <p className="font-medium">{formatPrice(item.lineTotalCents, order.currency)}</p>
-                </div>
+                  {item.productType === 'kuji' ? (
+                    <AccountPrizeResults
+                      results={item.kujiResults
+                        .filter(isAccountKujiResult)
+                        .map((result) => resultById.get(result.id) ?? result)}
+                      pendingResultId={pendingResultId}
+                      disabled={pendingResultId !== null || isRevealingAll}
+                      onReveal={(resultId) => void revealOne(resultId)}
+                    />
+                  ) : null}
+                </li>
               ))}
-            </div>
+            </ul>
             {revealError ? <p role="alert" className="mt-3 text-sm text-destructive">{revealError}</p> : null}
           </section>
 
-          <section className="grid gap-8 border-t border-border pt-8 sm:grid-cols-2">
-            <div><h2 className="text-lg font-semibold">Contact</h2><p className="mt-3 text-sm leading-6 text-muted-foreground">{order.customer.email}<br />{order.customer.phone ?? readAddressValue(address, 'phone')}</p></div>
-            <div><h2 className="text-lg font-semibold">Shipping Address</h2><address className="mt-3 text-sm not-italic leading-6 text-muted-foreground">{fullName ? <>{fullName}<br /></> : null}{readAddressValue(address, 'line1')}<br />{readAddressValue(address, 'line2') ? <>{readAddressValue(address, 'line2')}<br /></> : null}{[city, province, postalCode].filter(Boolean).join(', ')}<br />{readAddressValue(address, 'countryCode', 'country_code')}</address></div>
+          <section aria-label="Delivery details" className="grid gap-8 sm:grid-cols-2">
+            <div>
+              <h2 className="text-sm font-semibold">Contact</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{order.customer.email}{phone ? <><br />{phone}</> : null}</p>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold">Shipping Address</h2>
+              <address className="mt-2 text-sm not-italic leading-6 text-muted-foreground">{fullName ? <>{fullName}<br /></> : null}{readAddressValue(address, 'line1')}<br />{line2 ? <>{line2}<br /></> : null}{[city, province, postalCode].filter(Boolean).join(', ')}<br />{readAddressValue(address, 'countryCode', 'country_code')}</address>
+            </div>
+            {order.shipment ? <ShipmentSection shipment={order.shipment} /> : null}
           </section>
-
-          {order.shipment ? (
-            <ShipmentSection shipment={order.shipment} />
-          ) : null}
-
         </div>
 
-        <aside className="h-fit border-t border-border pt-6 xl:border-t-0 xl:border-l xl:pl-8">
+        <aside className="h-fit rounded-2xl bg-muted/50 p-6">
           <h2 className="text-lg font-semibold">Summary</h2>
-          <dl className="mt-5 space-y-3 text-sm">
+          <dl className="mt-5 space-y-3 text-sm tabular-nums">
             <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Subtotal</dt><dd>{formatPrice(order.subtotalCents, order.currency)}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Shipping</dt><dd>{formatPrice(order.shippingCents, order.currency)}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Tax</dt><dd>{formatPrice(order.taxCents, order.currency)}</dd></div>
             {order.discountCents > 0 ? <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Discount</dt><dd>-{formatPrice(order.discountCents, order.currency)}</dd></div> : null}
-            <div className="flex justify-between gap-4 border-t border-border pt-4 text-base font-semibold"><dt>Total</dt><dd>{formatPrice(order.totalCents, order.currency)}</dd></div>
+            <div className="flex justify-between gap-4 pt-3 text-base font-semibold"><dt>Total</dt><dd>{formatPrice(order.totalCents, order.currency)}</dd></div>
           </dl>
-          <dl className="mt-8 space-y-2 border-t border-border pt-6 text-sm"><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Placed</dt><dd className="text-right"><LocalDate value={order.placedAt ?? order.createdAt} withTime /></dd></div>{order.paidAt ? <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Paid</dt><dd className="text-right"><LocalDate value={order.paidAt} withTime /></dd></div> : null}{order.cancelledAt ? <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Cancelled</dt><dd className="text-right"><LocalDate value={order.cancelledAt} withTime /></dd></div> : null}{order.refundedAt ? <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Refunded</dt><dd className="text-right"><LocalDate value={order.refundedAt} withTime /></dd></div> : null}</dl>
+          {timeline.length > 0 ? (
+            <dl className="mt-6 space-y-1.5 text-xs text-muted-foreground">
+              {timeline.map((entry) => (
+                <div key={entry.label} className="flex justify-between gap-4"><dt>{entry.label}</dt><dd className="text-right"><LocalDate value={entry.value} withTime /></dd></div>
+              ))}
+            </dl>
+          ) : null}
         </aside>
       </div>
     </div>

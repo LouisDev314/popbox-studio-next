@@ -1,8 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
 const accountItems = [
@@ -17,39 +16,32 @@ export function getAccountNavigationItem(pathname: string) {
   return accountItems[0];
 }
 
+// One link list: a segmented control below lg, a sticky sidebar from lg up.
 export function AccountNavigation() {
-  const pathname = usePathname();
-  const router = useRouter();
-  const activeItem = getAccountNavigationItem(pathname);
-  const activeHref = activeItem.href;
+  const activeHref = getAccountNavigationItem(usePathname()).href;
 
   return (
-    <>
-      <div className="mb-8 lg:hidden">
-        <Select value={activeHref} onValueChange={(value) => value && router.push(value)}>
-          <SelectTrigger className="h-11 w-full"><SelectValue>{activeItem.label}</SelectValue></SelectTrigger>
-          <SelectContent align="start" className="w-full">
-            {accountItems.map((item) => <SelectItem key={item.href} value={item.href}>{item.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
+    <nav aria-label="Account" className="mb-8 lg:mb-0">
+      <div className="flex gap-1 rounded-full bg-muted p-1 lg:sticky lg:top-28 lg:block lg:space-y-1 lg:rounded-none lg:border-r lg:border-border/70 lg:bg-transparent lg:p-0 lg:pr-6">
+        {accountItems.map((item) => {
+          const isActive = item.href === activeHref;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={isActive ? 'page' : undefined}
+              className={cn(
+                'flex h-10 flex-1 items-center justify-center whitespace-nowrap rounded-full px-3 text-sm font-medium transition-[color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-auto lg:justify-start lg:rounded-lg lg:py-2.5',
+                isActive
+                  ? 'bg-background text-foreground shadow-[0_1px_2px_rgba(25,28,30,0.06),0_4px_12px_-4px_rgba(25,28,30,0.08)] lg:bg-muted lg:shadow-none'
+                  : 'text-muted-foreground hover:text-foreground lg:hover:bg-muted/60',
+              )}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
       </div>
-      <nav aria-label="Account" className="hidden lg:block">
-        <div className="sticky top-28 space-y-1 border-r border-border/70 pr-6">
-          {accountItems.map((item) => {
-            const isActive = item.href === activeHref;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isActive ? 'page' : undefined}
-                className={cn('block rounded-lg px-3 py-2.5 text-sm font-medium transition-colors', isActive ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground')}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-    </>
+    </nav>
   );
 }
