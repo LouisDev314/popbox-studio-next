@@ -8,6 +8,8 @@ import { formatPrice } from '@/lib/utils';
 import { GuestOrderMeta } from './guest-order-meta';
 import { getGuestTicketsPath } from './guest-order-routing';
 import { LocalDate } from '@/components/storefront/local-date';
+import { getTrackingUrl } from '@/utils/shipping';
+import { TrackPackageButton } from '@/components/storefront/track-package-button';
 
 interface IGuestOrderDetailProps {
   order: IGuestOrderDetail;
@@ -81,6 +83,7 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
   const ticketsHref = getGuestTicketsPath(order.publicId);
   const statusCopy = getGuestOrderStatusCopy(order.status);
   const isClosed = order.status === 'cancelled' || order.status === 'refunded' || order.status === 'expired';
+  const trackingUrl = order.shipment ? getTrackingUrl(order.shipment) : null;
 
   return (
     <div className="container mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
@@ -218,19 +221,23 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
 
               <div>
                 <h3 className="mb-2 text-sm font-medium text-foreground">Shipment Status</h3>
-                <p className="text-sm text-muted-foreground">
-                  {ORDER_STATUS_LABELS[order.status]}
+                <div className="space-y-1 text-sm text-muted-foreground">
+                  <p>{ORDER_STATUS_LABELS[order.status]}</p>
+                  {order.shipment?.carrierName ? <p>{order.shipment.carrierName}</p> : null}
                   {order.shipment?.trackingNumber ? (
-                    <span className="mt-2 block font-medium text-primary">
-                      Tracking: {order.shipment.trackingNumber}
-                    </span>
+                    <p className="font-medium text-foreground">Tracking: {order.shipment.trackingNumber}</p>
                   ) : null}
+                  <TrackPackageButton
+                    className="pt-2"
+                    trackingNumber={order.shipment?.trackingNumber ?? null}
+                    trackingUrl={trackingUrl}
+                  />
                   {order.shipment?.deliveredAt ? (
-                    <span className="mt-2 block">
+                    <p>
                       Delivered <LocalDate value={order.shipment.deliveredAt} />
-                    </span>
+                    </p>
                   ) : null}
-                </p>
+                </div>
               </div>
             </div>
           </div>

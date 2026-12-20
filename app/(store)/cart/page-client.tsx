@@ -6,6 +6,7 @@ import { InvalidCartItems } from '@/components/cart/invalid-cart-items';
 import { CartPageItem } from '@/components/cart/cart-page-item';
 import { CartMigrationNotice } from '@/components/cart/cart-migration-notice';
 import { CartCheckoutPanel } from '@/components/cart/cart-checkout-panel';
+import { CartLinesWithUndo, RemovedLineNotice, useUndoableCartRemove } from '@/components/cart/removed-line-notice';
 import { CartPageSkeleton } from '@/components/store/storefront-page-skeletons';
 import { Button } from '@/components/ui/button';
 import { useCartStore } from '@/hooks/use-cart';
@@ -18,7 +19,6 @@ export default function CartPageClient() {
   const invalidItems = useCartStore((state) => state.invalidItems);
   const items = useCartStore((state) => state.items);
   const getCartSummary = useCartStore((state) => state.getCartSummary);
-  const removeItem = useCartStore((state) => state.removeItem);
   const removeInvalidItem = useCartStore((state) => state.removeInvalidItem);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const migrationNotice = useCartStore((state) => state.migrationNotice);
@@ -26,11 +26,8 @@ export default function CartPageClient() {
   const isCheckingOut = useCheckoutUiStore((state) => state.isCheckingOut);
   const isHydrated = useCartStore((state) => state.hasHydrated);
   const summary = getCartSummary();
-  const hasKujiItems = items.some((item) => item.product.productType === 'kuji');
 
-  const handleRemoveItem = (cartItemId: string) => {
-    removeItem(cartItemId);
-  };
+  const { removed, remove: handleRemoveItem, undo } = useUndoableCartRemove();
 
   if (!isHydrated) {
     return <CartPageSkeleton />;
@@ -46,6 +43,9 @@ export default function CartPageClient() {
               onDismiss={dismissMigrationNotice}
             />
           </div>
+        ) : null}
+        {removed ? (
+          <RemovedLineNotice item={removed.item} onUndo={undo} className="mx-auto mb-5 w-full max-w-xl bg-card" />
         ) : null}
         <div className="mx-auto flex w-full max-w-xl flex-col items-center rounded-2xl border border-dashed border-border/70 bg-card px-8 py-14 text-center shadow-sm">
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted/60">
@@ -83,14 +83,6 @@ export default function CartPageClient() {
 
           <CartCheckoutPanel
             summary={summary}
-            summaryNote={(
-              <span>
-                {hasKujiItems ? 'Kuji items are random draw and final sale. ' : ''}
-                <Link href="/legal/shipping-returns" className="underline underline-offset-4 transition-colors hover:text-foreground">
-                  Shipping &amp; Returns
-                </Link>
-              </span>
-            )}
           >
             <section className="space-y-4" aria-label="Cart items">
               {migrationNotice ? (
@@ -104,31 +96,37 @@ export default function CartPageClient() {
                 items={invalidItems}
                 onRemove={removeInvalidItem}
               />
-              {items.map((item) => (
-                (() => {
-                  const quantityLimit = item.product.productType === 'standard'
-                    ? MAX_CART_LINE_QUANTITY
-                    : getProductCartQuantityLimit(item.product);
-                  const limitMessage = item.product.productType === 'standard'
-                    ? item.quantity >= MAX_CART_LINE_QUANTITY
-                      ? 'Maximum quantity reached. Exact availability is confirmed at checkout.'
-                      : null
-                    : getProductCartLimitMessage(item.product, item.quantity);
+              <CartLinesWithUndo
+                items={items}
+                removed={removed}
+                onUndo={undo}
+                noticeClassName="bg-card"
+                renderItem={(item) => (
+                  (() => {
+                    const quantityLimit = item.product.productType === 'standard'
+                      ? MAX_CART_LINE_QUANTITY
+                      : getProductCartQuantityLimit(item.product);
+                    const limitMessage = item.product.productType === 'standard'
+                      ? item.quantity >= MAX_CART_LINE_QUANTITY
+                        ? 'Maximum quantity reached. Exact availability is confirmed at checkout.'
+                        : null
+                      : getProductCartLimitMessage(item.product, item.quantity);
 
-                  return (
-                    <CartPageItem
-                      key={item.id}
-                      disabled={isCheckingOut}
-                      item={item}
-                      maxQuantity={quantityLimit}
-                      limitMessage={limitMessage}
-                      onDecrease={() => updateQuantity(item.id, item.quantity - 1)}
-                      onIncrease={() => updateQuantity(item.id, item.quantity + 1)}
-                      onRemove={() => handleRemoveItem(item.id)}
-                    />
-                  );
-                })()
-              ))}
+                    return (
+                      <CartPageItem
+                        key={item.id}
+                        disabled={isCheckingOut}
+                        item={item}
+                        maxQuantity={quantityLimit}
+                        limitMessage={limitMessage}
+                        onDecrease={() => updateQuantity(item.id, item.quantity - 1)}
+                        onIncrease={() => updateQuantity(item.id, item.quantity + 1)}
+                        onRemove={() => handleRemoveItem(item.id)}
+                      />
+                    );
+                  })()
+                )}
+              />
             </section>
           </CartCheckoutPanel>
         </div>

@@ -84,12 +84,12 @@ describe('ProductActions', () => {
     expect(screen.queryByText('Random draw item. All sales final.')).not.toBeInTheDocument();
   });
 
-  it('renders compact kuji helper copy with legal links', () => {
+  it('keeps the Kuji purchase card free of legal helper copy', () => {
     renderWithProviders(<ProductActions product={createProduct({ productType: 'kuji' })} />);
 
-    expect(screen.getByText(/Random draw item\. All sales final\./i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Shipping & Returns' })).toHaveAttribute('href', '/legal/shipping-returns');
-    expect(screen.getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/faq');
+    expect(screen.queryByText(/Random draw item/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Shipping & Returns' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'FAQ' })).not.toBeInTheDocument();
   });
 
   it('stops the Kuji quantity at 20 tickets per order when more remain', () => {

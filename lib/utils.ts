@@ -51,18 +51,11 @@ export function getPrizeStockLabel(count: number, total: number): string {
   return `${count} / ${total} left`;
 }
 
-export function getPrizeStockClasses(count: number, total: number): string {
-  if (count <= 0) {
-    return 'border-border bg-muted text-foreground';
-  }
-
-  const percentage = total > 0 ? count / total : 0;
-
-  if (percentage <= 0.4 || count <= 5) {
-    return 'border-primary bg-accent text-foreground';
-  }
-
-  return 'border-border bg-background text-muted-foreground';
+/** Prize count badges share one neutral style; only sold-out prizes look different. */
+export function getPrizeStockClasses(count: number): string {
+  return count <= 0
+    ? 'border-border bg-muted text-foreground'
+    : 'border-border bg-background text-muted-foreground';
 }
 
 export function getPrizeBadgeLabel(prizeCode: string): string {

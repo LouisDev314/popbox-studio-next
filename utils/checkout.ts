@@ -50,6 +50,42 @@ export function isCanadianProvinceCode(value: string): value is CanadianProvince
   return CANADIAN_PROVINCE_CODES.has(value as CanadianProvinceCode);
 }
 
+// Mirrors the backend's postal rules (`src/services/checkout/address.ts`) for instant feedback only;
+// the backend validates again and stays authoritative.
+const CANADIAN_POSTAL_PATTERN = /^[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTVWXYZ] ?\d[ABCEGHJ-NPRSTVWXYZ]\d$/;
+const PROVINCES_BY_POSTAL_PREFIX: Record<string, CanadianProvinceCode> = {
+  A: 'NL', B: 'NS', C: 'PE', E: 'NB', G: 'QC', H: 'QC', J: 'QC', K: 'ON', L: 'ON', M: 'ON', N: 'ON', P: 'ON',
+  R: 'MB', S: 'SK', T: 'AB', V: 'BC', Y: 'YT', X0A: 'NU', X0B: 'NU', X0C: 'NU', X0E: 'NT', X0G: 'NT', X1A: 'NT',
+};
+
+export const CANADIAN_POSTAL_INVALID_MESSAGE = 'Enter a valid Canadian postal code, like T2P 1J9.';
+export const CANADIAN_POSTAL_PROVINCE_MISMATCH_MESSAGE =
+  'This postal code is in a different province. Check the postal code or province.';
+
+function compactPostalCode(value: string): string {
+  return value.trim().toUpperCase().replace(/[\s-]/g, '');
+}
+
+export function isCanadianPostalCode(value: string): boolean {
+  const compact = compactPostalCode(value);
+  return compact.length === 6 && CANADIAN_POSTAL_PATTERN.test(compact);
+}
+
+/** "t2p1j9" or "T2P-1J9" becomes "T2P 1J9"; anything that isn't a postal code is returned trimmed. */
+export function formatCanadianPostalCode(value: string): string {
+  if (!isCanadianPostalCode(value)) return value.trim();
+  const compact = compactPostalCode(value);
+  return `${compact.slice(0, 3)} ${compact.slice(3)}`;
+}
+
+/** The province a valid postal code belongs to, or null when it can't be told. */
+export function getProvinceForPostalCode(value: string): CanadianProvinceCode | null {
+  if (!isCanadianPostalCode(value)) return null;
+  const compact = compactPostalCode(value);
+  const prefix = compact.startsWith('X') ? compact.slice(0, 3) : compact[0];
+  return PROVINCES_BY_POSTAL_PREFIX[prefix] ?? null;
+}
+
 function trimRequired(value: string | null | undefined): string {
   return value?.trim() ?? '';
 }
@@ -138,7 +174,11 @@ const checkoutRequestSchema = z.object({
       .min(1, 'Province is required.')
       .max(80)
       .refine(isCanadianProvinceCode, 'Choose a Canadian province or territory.'),
-    postalCode: z.string().trim().min(1, 'Postal code is required.').max(20),
+    postalCode: z.string()
+      .trim()
+      .min(1, 'Postal code is required.')
+      .max(20)
+      .refine(isCanadianPostalCode, CANADIAN_POSTAL_INVALID_MESSAGE),
     countryCode: z.string()
       .trim()
       .length(2)

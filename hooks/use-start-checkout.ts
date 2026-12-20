@@ -147,6 +147,9 @@ function getCheckoutDialogConfig(error: AxiosError) {
   return null;
 }
 
+export const CHECKOUT_PAYMENT_PENDING_MESSAGE =
+  'Your payment is being confirmed. Check your email for confirmation or contact support before paying again.';
+
 function getCheckoutStatusMessage(code: string | null): string | null {
   switch (code) {
     case 'CHECKOUT_CREATION_PENDING':
@@ -155,7 +158,7 @@ function getCheckoutStatusMessage(code: string | null): string | null {
     case 'CHECKOUT_RESUME_UNAVAILABLE':
       return 'Checkout is still being verified. Please retry from this page shortly.';
     case 'CHECKOUT_PAYMENT_PENDING':
-      return 'Your payment is being confirmed. Check your email for confirmation or contact support before paying again.';
+      return CHECKOUT_PAYMENT_PENDING_MESSAGE;
     case 'CHECKOUT_NOT_PAYABLE':
     case 'CHECKOUT_IDEMPOTENCY_CONFLICT':
     case 'CHECKOUT_SESSION_CONFLICT':

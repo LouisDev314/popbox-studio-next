@@ -87,6 +87,11 @@ describe('CheckoutSuccessPage', () => {
 
     expect(screen.getByRole('heading', { name: 'Order Confirmed!' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View Order Details' })).toHaveAttribute('href', '/orders/pbs-ORDER');
+    expect(screen.getByText(/We sent a confirmation to customer@example\.com/)).toBeInTheDocument();
+    expect(screen.getByText('Total charged')).toBeInTheDocument();
+    expect(screen.getByText('$49.99')).toBeInTheDocument();
+    expect(screen.getByText('Toronto, ON')).toBeInTheDocument();
+    expect(screen.getByText(/processed within 2 business days/)).toBeInTheDocument();
   });
 
   it('links to ticket reveal for Kuji orders', async () => {
@@ -115,6 +120,7 @@ describe('CheckoutSuccessPage', () => {
     await renderPage();
 
     expect(screen.getByRole('link', { name: 'Reveal My Tickets!' })).toHaveAttribute('href', '/orders/pbs-ORDER/tickets');
+    expect(screen.getByRole('link', { name: 'View order details' })).toHaveAttribute('href', '/orders/pbs-ORDER');
   });
 
   it('renders a customer-safe paid-needs-attention confirmation', async () => {

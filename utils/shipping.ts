@@ -90,3 +90,42 @@ export function calculateFreeShippingProgress(params: {
     region: params.region,
   };
 }
+
+/** Only https tracking links are shown, so a bad carrier value can't become a javascript: link. */
+export function getSafeTrackingUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+const CARRIER_TRACKING_PAGES: ReadonlyArray<{ match: RegExp; build: (trackingNumber: string) => string }> = [
+  { match: /canada\s*post|postes\s*canada/i, build: (n) => `https://www.canadapost-postescanada.ca/track-reperage/en#/search?searchFor=${n}` },
+  { match: /purolator/i, build: (n) => `https://www.purolator.com/en/shipping/tracker?pin=${n}` },
+  { match: /\bups\b/i, build: (n) => `https://www.ups.com/track?loc=en_CA&tracknum=${n}` },
+  { match: /fedex/i, build: (n) => `https://www.fedex.com/fedextrack/?trknbr=${n}` },
+  { match: /\bdhl\b/i, build: (n) => `https://www.dhl.com/ca-en/home/tracking.html?tracking-id=${n}&submit=1` },
+];
+
+/**
+ * The tracking page for a shipment: the link saved on the order if there is one,
+ * otherwise the carrier's own tracking page with the number filled in.
+ */
+export function getTrackingUrl(shipment: {
+  carrierName: string | null;
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+}): string | null {
+  const savedUrl = getSafeTrackingUrl(shipment.trackingUrl);
+  if (savedUrl) return savedUrl;
+
+  const trackingNumber = shipment.trackingNumber?.trim();
+  const carrierName = shipment.carrierName;
+  if (!trackingNumber || !carrierName) return null;
+
+  const carrier = CARRIER_TRACKING_PAGES.find((entry) => entry.match.test(carrierName));
+  return carrier ? carrier.build(encodeURIComponent(trackingNumber)) : null;
+}

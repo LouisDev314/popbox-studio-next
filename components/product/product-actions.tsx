@@ -559,20 +559,13 @@ export function ProductActions(props: IProductActionsProps) {
         />
       </div>
 
-      <p className="text-sm leading-6 text-muted-foreground">
-        {isKuji ? 'Random draw item. All sales final. ' : null}
-        <Link href="/legal/shipping-returns" className="underline underline-offset-4 transition-colors hover:text-foreground">
-          Shipping &amp; Returns
-        </Link>
-        {isKuji ? (
-          <>
-            {' and '}
-            <Link href="/faq" className="underline underline-offset-4 transition-colors hover:text-foreground">
-              FAQ
-            </Link>
-          </>
-        ) : null}
-      </p>
+      {isKuji ? null : (
+        <p className="text-sm leading-6 text-muted-foreground">
+          <Link href="/legal/shipping-returns" className="underline underline-offset-4 transition-colors hover:text-foreground">
+            Shipping &amp; Returns
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

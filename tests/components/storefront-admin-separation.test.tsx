@@ -88,7 +88,7 @@ describe('storefront and admin identity separation', () => {
     );
 
     expect(html).toContain('aria-label="Checking account status"');
-    expect(html).not.toContain('Sign In / Create Account');
+    expect(html).not.toContain('Sign in / Create account');
   });
 
   it('treats an admin Supabase session as signed out in desktop and mobile storefront UI', async () => {
@@ -105,7 +105,7 @@ describe('storefront and admin identity separation', () => {
         '/account/sign-in?next=%2Fproducts',
       );
     });
-    expect(screen.getByRole('link', { name: 'Sign In / Create Account' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Sign in / Create account' })).toHaveAttribute(
       'href',
       '/account/sign-in?next=%2Fproducts',
     );

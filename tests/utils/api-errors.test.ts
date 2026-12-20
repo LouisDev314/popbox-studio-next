@@ -215,3 +215,43 @@ describe('getCheckoutQuoteErrorMessage', () => {
     );
   });
 });
+
+describe('getCheckoutQuoteErrorMessage for unreachable pricing', () => {
+  it('says the details look fine on a network or server failure', () => {
+    const unreachable = 'We couldn’t reach our pricing service. Your details look fine, so please try again.';
+
+    expect(getCheckoutQuoteErrorMessage(new AxiosError('Network Error'))).toBe(unreachable);
+    expect(getCheckoutQuoteErrorMessage(createAxiosError({ success: false }, 502))).toBe(unreachable);
+  });
+});
+
+describe('getCheckoutAddressError field errors', () => {
+  it('keeps the backend message and blamed field for ADDRESS_INVALID', () => {
+    const error = createAxiosError({
+      code: 400,
+      errors: {
+        code: 'ADDRESS_INVALID',
+        message: 'Enter a valid Canadian postal code.',
+        fieldErrors: { postalCode: 'ADDRESS_INVALID' },
+      },
+      message: 'Enter a valid Canadian postal code.',
+      success: false,
+    }, 400);
+
+    expect(getCheckoutAddressError(error)).toMatchObject({
+      code: 'ADDRESS_INVALID',
+      field: 'postalCode',
+      message: 'Enter a valid Canadian postal code.',
+    });
+  });
+
+  it('ignores fields that are not shipping address fields', () => {
+    const error = createAxiosError({
+      code: 400,
+      errors: { code: 'ADDRESS_INVALID', message: 'Unknown', fieldErrors: { secret: 'ADDRESS_INVALID' } },
+      success: false,
+    }, 400);
+
+    expect(getCheckoutAddressError(error)?.field).toBeUndefined();
+  });
+});

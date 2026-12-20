@@ -54,9 +54,24 @@ export function CheckoutHandoffOverlay(props: ICheckoutHandoffOverlayProps) {
     overlay.addEventListener('wheel', blockScroll, listenerOptions);
     overlay.addEventListener('touchmove', blockScroll, listenerOptions);
 
+    // Nothing behind the overlay can be reached by keyboard or screen reader while checkout hands off.
+    const inertedElements = Array.from(document.body.children).filter((element): element is HTMLElement => (
+      element instanceof HTMLElement
+      && element !== overlay
+      && !element.hasAttribute('data-checkout-handoff-overlay')
+      && !element.inert
+    ));
+    inertedElements.forEach((element) => {
+      element.inert = true;
+    });
+    overlay.focus();
+
     return () => {
       overlay.removeEventListener('wheel', blockScroll);
       overlay.removeEventListener('touchmove', blockScroll);
+      inertedElements.forEach((element) => {
+        element.inert = false;
+      });
     };
   }, []);
 
@@ -67,8 +82,10 @@ export function CheckoutHandoffOverlay(props: ICheckoutHandoffOverlayProps) {
   return createPortal(
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-[2147483647] flex touch-none items-center justify-center overscroll-none bg-background/75 px-4 backdrop-blur-[2px] pointer-events-auto"
+      className="fixed inset-0 z-[2147483647] flex touch-none items-center justify-center overscroll-none bg-background/75 px-4 backdrop-blur-[2px] pointer-events-auto focus:outline-none"
       role="status"
+      tabIndex={-1}
+      data-checkout-handoff-overlay=""
       aria-label={title}
       aria-live="polite"
       aria-atomic="true"

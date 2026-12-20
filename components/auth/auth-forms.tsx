@@ -9,7 +9,6 @@ import { useRouter } from 'next/navigation';
 import { CheckCircle2, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { AuthFormDivider } from '@/components/auth/auth-form-divider';
 import { GoogleAuthButton } from '@/components/auth/google-auth-button';
 import { PasswordInput } from '@/components/auth/password-input';
 import { PasswordRequirements } from '@/components/auth/password-requirements';
@@ -67,6 +66,56 @@ function AuthSubmitButton({ children, isPending }: { children: string; isPending
   );
 }
 
+/**
+ * Unverified accounts get the same "Incorrect email or password" as wrong passwords (so the form
+ * never reveals which emails exist); this offers the way out without confirming either case.
+ */
+function ResendVerificationLink({ email, next }: { email: string; next: string }) {
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const trimmedEmail = email.trim();
+
+  if (!trimmedEmail) {
+    return null;
+  }
+
+  const handleResend = async () => {
+    const resendAt = Number(window.localStorage.getItem(RESEND_COOLDOWN_KEY) ?? 0);
+    if (resendAt > Date.now()) {
+      setStatus('sent');
+      return;
+    }
+
+    setStatus('sending');
+    await createClient().auth.resend({
+      type: 'signup',
+      email: trimmedEmail,
+      options: { emailRedirectTo: buildCallbackUrl(validateInternalNext(next)) },
+    });
+    window.localStorage.setItem(RESEND_COOLDOWN_KEY, String(Date.now() + 60_000));
+    setStatus('sent');
+  };
+
+  return (
+    <p aria-live="polite" className="-mt-2 text-sm text-muted-foreground">
+      {status === 'sent' ? (
+        'If that account still needs verifying, a new link is on its way.'
+      ) : (
+        <>
+          Haven’t verified your email?{' '}
+          <button
+            type="button"
+            className="cursor-pointer font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={status === 'sending'}
+            onClick={() => void handleResend()}
+          >
+            Resend the link
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
+
 export function SignInForm({ next, showResetSuccess = false }: { next: string; showResetSuccess?: boolean }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -114,8 +163,9 @@ export function SignInForm({ next, showResetSuccess = false }: { next: string; s
     }
   };
 
+  // Only empty fields fail client validation; say which, instead of a misleading "incorrect" message.
   const handleInvalidSubmit = () => {
-    form.setError('root', { message: SIGN_IN_CREDENTIAL_ERROR_MESSAGE });
+    form.clearErrors('root');
   };
 
   const handleGoogleError = (message: string) => {
@@ -134,37 +184,40 @@ export function SignInForm({ next, showResetSuccess = false }: { next: string; s
         </p>
       ) : null}
       <GoogleAuthButton next={next} onError={handleGoogleError} />
-      <AuthFormDivider />
       <form className="space-y-5" noValidate onSubmit={form.handleSubmit(handleSubmit, handleInvalidSubmit)}>
         <FieldGroup>
           <Controller
             name="email"
             control={form.control}
-            render={({ field }) => (
-              <Field>
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor="sign-in-email">Email</FieldLabel>
                 <Input
                   {...field}
                   id="sign-in-email"
                   type="email"
                   autoComplete="email"
-                  aria-invalid={undefined}
+                  aria-invalid={fieldState.invalid || undefined}
+                  aria-describedby={fieldState.invalid ? 'sign-in-email-error' : undefined}
                 />
+                {fieldState.invalid ? <FieldError id="sign-in-email-error" errors={[fieldState.error]} /> : null}
               </Field>
             )}
           />
           <Controller
             name="password"
             control={form.control}
-            render={({ field }) => (
-              <Field>
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor="sign-in-password">Password</FieldLabel>
                 <PasswordInput
                   {...field}
                   id="sign-in-password"
                   autoComplete="current-password"
-                  aria-invalid={undefined}
+                  aria-invalid={fieldState.invalid || undefined}
+                  aria-describedby={fieldState.invalid ? 'sign-in-password-error' : undefined}
                 />
+                {fieldState.invalid ? <FieldError id="sign-in-password-error" errors={[fieldState.error]} /> : null}
                 <Link href={`/account/forgot-password?next=${encodeURIComponent(next)}`} className="self-end text-right text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
                   Forgot password?
                 </Link>
@@ -173,7 +226,10 @@ export function SignInForm({ next, showResetSuccess = false }: { next: string; s
           />
         </FieldGroup>
         <FieldError id="sign-in-form-error" errors={[form.formState.errors.root]} />
-        <AuthSubmitButton isPending={form.formState.isSubmitting}>Login</AuthSubmitButton>
+        {form.formState.errors.root?.message === SIGN_IN_CREDENTIAL_ERROR_MESSAGE ? (
+          <ResendVerificationLink email={form.getValues('email')} next={next} />
+        ) : null}
+        <AuthSubmitButton isPending={form.formState.isSubmitting}>Sign in</AuthSubmitButton>
       </form>
       <p className="text-center text-sm text-muted-foreground">
         New to PopBox Studio?{' '}
@@ -226,7 +282,6 @@ export function SignUpForm({ next }: { next: string }) {
   return (
     <div className="mx-auto w-full max-w-[400px] space-y-6">
       <GoogleAuthButton next={next} onError={handleGoogleError} />
-      <AuthFormDivider />
       <form className="space-y-5" noValidate onSubmit={form.handleSubmit(handleSubmit)}>
         <FieldGroup>
           <Controller
@@ -291,7 +346,7 @@ export function SignUpForm({ next }: { next: string }) {
       </form>
       <p className="text-center text-sm text-muted-foreground">
         Already have an account?{' '}
-        <Link href={`/account/sign-in?next=${encodeURIComponent(next)}`} className="font-medium text-foreground underline-offset-4 hover:underline">Log in</Link>
+        <Link href={`/account/sign-in?next=${encodeURIComponent(next)}`} className="font-medium text-foreground underline-offset-4 hover:underline">Sign in</Link>
       </p>
     </div>
   );
@@ -454,7 +509,7 @@ export function ForgotPasswordForm() {
           href="/account/sign-in"
           className="block w-full text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
-          Back to Sign In
+          Back to sign in
         </Link>
       </div>
     );
@@ -490,7 +545,7 @@ export function ForgotPasswordForm() {
         href="/account/sign-in"
         className="block w-full text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
-        Back to Sign In
+        Back to sign in
       </Link>
     </form>
   );
@@ -718,7 +773,7 @@ export function AuthCallbackClient() {
           href="/account/sign-in"
           className="block w-full text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
-          Back to Sign In
+          Back to sign in
         </Link>
       </div>
     );

@@ -28,13 +28,14 @@ export function StandardProductPurchasePanel({ product }: { product: IProduct })
 
   return (
     <>
-      <div className="mt-5 flex flex-wrap items-end gap-2" aria-live="polite">
+      <div className="mt-5 flex flex-wrap items-baseline gap-2" aria-live="polite">
         <span className="text-2xl font-semibold text-primary">
           {formatPrice(
             selectedVariant?.priceCents ?? product.minPriceCents,
             product.currency,
           )}
         </span>
+        <span className="text-sm text-muted-foreground">{product.currency ?? 'CAD'}</span>
       </div>
 
       {showSelector ? (

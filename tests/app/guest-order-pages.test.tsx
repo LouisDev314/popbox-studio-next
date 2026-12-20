@@ -153,7 +153,22 @@ describe('guest order pages', () => {
       searchParams: Promise.resolve({}),
     }));
 
-    expect(screen.getByText('Order Not Found')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'We couldn’t open this order' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/account/sign-in?next=%2Faccount%2Forders');
+    expect(screen.getByRole('link', { name: 'Contact Support' })).toHaveAttribute('href', '/contact');
+    expect(screen.queryByText('Order Unavailable')).not.toBeInTheDocument();
+  });
+
+  it('shows the not found state when the browser has no order session (401)', async () => {
+    vi.mocked(getPublicGuestOrder).mockRejectedValue(new Error('unauthorized'));
+    vi.mocked(getPublicApiErrorStatus).mockReturnValue(401);
+
+    render(await GuestOrderPage({
+      params: Promise.resolve({ publicId: 'pbs-ORDER' }),
+      searchParams: Promise.resolve({}),
+    }));
+
+    expect(screen.getByRole('heading', { name: 'We couldn’t open this order' })).toBeInTheDocument();
     expect(screen.queryByText('Order Unavailable')).not.toBeInTheDocument();
   });
 
@@ -285,6 +300,46 @@ describe('guest order pages', () => {
     expect(screen.getByText('Delivered Jan 3, 2026')).toBeInTheDocument();
   });
 
+  it('links shipped guest orders to the carrier tracking page, https only', async () => {
+    vi.mocked(getPublicGuestOrder).mockResolvedValue({
+      attention: null,
+      billingAddress: null,
+      cancelledAt: null,
+      customer: { email: 'guest@example.com', firstName: null, id: 'c-1', lastName: null, phone: null },
+      customerNote: null,
+      currency: 'CAD',
+      id: 'order-2',
+      items: [],
+      paidAt: '2026-01-01T00:01:00.000Z',
+      placedAt: '2026-01-01T00:00:00.000Z',
+      publicId: 'PBX-SHIP-0001',
+      refundedAt: null,
+      shipment: {
+        carrierName: 'Canada Post',
+        trackingNumber: '1234567890',
+        trackingUrl: 'https://www.canadapost-postescanada.ca/track?pin=1234567890',
+        shippedAt: '2026-01-03T19:00:00.000Z',
+        deliveredAt: null,
+      },
+      shippingAddress: { city: 'Calgary', fullName: 'Pop Box', line1: '1 Main St', line2: '', postalCode: 'T2P 1J9', province: 'AB' },
+      shippingCents: 0,
+      status: 'shipped',
+      subtotalCents: 0,
+      taxCents: 0,
+      tickets: [],
+      totalCents: 0,
+    });
+
+    render(await GuestOrderPage({
+      params: Promise.resolve({ publicId: 'PBX-SHIP-0001' }),
+      searchParams: Promise.resolve({}),
+    }));
+
+    expect(screen.getByText('Canada Post')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Track package/ }))
+      .toHaveAttribute('href', 'https://www.canadapost-postescanada.ca/track?pin=1234567890');
+  });
+
   it.each([
     ['refunded', 'Order refunded', 'This order was refunded', true],
     ['cancelled', 'Order cancelled', 'This order was cancelled', true],
@@ -400,7 +455,7 @@ describe('guest order pages', () => {
       searchParams: Promise.resolve({}),
     }));
 
-    expect(screen.getByText('Tickets Not Found')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'We couldn’t find these tickets' })).toBeInTheDocument();
     expect(screen.queryByText('Tickets Unavailable')).not.toBeInTheDocument();
   });
 

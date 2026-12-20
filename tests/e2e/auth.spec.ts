@@ -17,7 +17,7 @@ test('account header hydrates into the signed-out control without console errors
   await page.goto('/');
   if (testInfo.project.name === 'mobile') {
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await expect(page.getByRole('link', { name: 'Sign In / Create Account' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in / Create account' })).toBeVisible();
   } else {
     await expect(page.getByRole('link', { name: 'Sign in or create an account' })).toBeVisible();
   }
@@ -33,7 +33,7 @@ test('sign-in keeps Google first and exposes accessible password visibility', as
   const password = page.locator('#sign-in-password');
   const forgotPassword = page.getByRole('link', { name: 'Forgot password?' });
   const googleBox = await getRequiredBoundingBox(googleButton);
-  const loginBox = await getRequiredBoundingBox(page.getByRole('button', { name: 'Login' }));
+  const loginBox = await getRequiredBoundingBox(page.getByRole('button', { name: 'Sign in' }));
   const dividerBox = await getRequiredBoundingBox(page.getByText('or', { exact: true }));
   const emailBox = await getRequiredBoundingBox(page.getByLabel('Email'));
   expect(googleBox.y).toBeLessThan(dividerBox.y);
@@ -107,12 +107,12 @@ test('sign-in uses only generic submitted validation without native browser vali
   await password.blur();
   await expect(page.getByText('Enter a valid email address.')).toHaveCount(0);
   await expect(page.getByText(/Password must/)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Login' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#sign-in-form-error')).toHaveText('Incorrect email or password.');
 
   await email.fill('');
   await password.fill('');
-  await page.getByRole('button', { name: 'Login' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#sign-in-form-error')).toHaveText('Incorrect email or password.');
   await expect(page.getByText('Email is required.')).toHaveCount(0);
   await expect(page.getByText('Password is required.')).toHaveCount(0);
@@ -127,7 +127,7 @@ test('all normal credential failures have one private error and raw provider tex
     await page.goto('/account/sign-in');
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Login' }).click();
+    await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.locator('#sign-in-form-error')).toHaveText('Incorrect email or password.');
     await expect(page.getByText(/Invalid login credentials|Email not confirmed|User not found/)).toHaveCount(0);
   }
@@ -137,7 +137,7 @@ test('clear service failures use the availability message', async ({ page }) => 
   await page.goto('/account/sign-in');
   await page.getByLabel('Email').fill('service@example.com');
   await page.getByLabel('Password', { exact: true }).fill('x');
-  await page.getByRole('button', { name: 'Login' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#sign-in-form-error')).toHaveText('Unable to sign in right now. Please try again.');
   await expect(page.getByText('raw upstream outage detail')).toHaveCount(0);
 });

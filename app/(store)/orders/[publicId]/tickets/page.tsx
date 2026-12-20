@@ -64,7 +64,8 @@ export default async function OrderTicketsPage(props: OrderTicketsPageProps) {
   }
 
   if (!ticketView) {
-    if (requestFailed && errorStatus !== 403 && errorStatus !== 404) {
+    // 401/403/404 all mean this browser can't open the order (no email link session, or no such order).
+    if (requestFailed && errorStatus !== 401 && errorStatus !== 403 && errorStatus !== 404) {
       return <GuestTicketsUnavailableState retryHref={getGuestTicketsPath(publicId)} />;
     }
 

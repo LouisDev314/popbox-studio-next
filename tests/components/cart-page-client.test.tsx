@@ -51,11 +51,11 @@ describe('CartPageClient', () => {
 
     renderWithProviders(<CartPageClient />);
 
-    expect(screen.getByRole('link', { name: 'Shipping & Returns' })).toHaveAttribute('href', '/legal/shipping-returns');
-    expect(screen.queryByText(/Kuji items are random draw and final sale/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Shipping & Returns' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Shipping & Returns Policy' })).toHaveAttribute('href', '/legal/shipping-returns');
   });
 
-  it('shows each product collection as a separate badge', () => {
+  it('keeps cart lines free of collection badges', () => {
     resetStores();
 
     act(() => {
@@ -85,8 +85,8 @@ describe('CartPageClient', () => {
 
     renderWithProviders(<CartPageClient />);
 
-    expect(screen.getByText('Featured')).toBeInTheDocument();
-    expect(screen.getByText('Limited Run')).toBeInTheDocument();
+    expect(screen.queryByText('Featured')).not.toBeInTheDocument();
+    expect(screen.queryByText('Limited Run')).not.toBeInTheDocument();
     expect(screen.queryByText('Featured +1')).not.toBeInTheDocument();
   });
 
@@ -103,11 +103,9 @@ describe('CartPageClient', () => {
 
     renderWithProviders(<CartPageClient />);
 
-    expect(screen.getAllByText('Calculated after details are provided').length).toBeGreaterThan(0);
-    expect(await screen.findByText(/\$77\.00 in Calgary/)).toBeInTheDocument();
-    expect(screen.getByText(/\$88\.00 in Alberta/)).toBeInTheDocument();
-    expect(screen.getByText(/\$149\.00 across Canada/)).toBeInTheDocument();
-    expect(screen.queryByText('$15.99')).not.toBeInTheDocument();
+    expect(screen.getByText('Enter address')).toBeInTheDocument();
+    expect(await screen.findByText(/away from free shipping across Canada/)).toBeInTheDocument();
+    expect(screen.queryByText(/in Calgary/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Backend quote/i)).not.toBeInTheDocument();
   });
 
@@ -146,7 +144,7 @@ describe('CartPageClient', () => {
 
     renderWithProviders(<CartPageClient />);
 
-    expect(await screen.findByText(/\$77\.00 in Calgary/)).toBeInTheDocument();
+    expect(await screen.findByText('Free shipping across Canada.')).toBeInTheDocument();
     expect(screen.queryByText(/^Free$/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Free shipping unlocked/)).not.toBeInTheDocument();
   });
@@ -164,8 +162,7 @@ describe('CartPageClient', () => {
 
     renderWithProviders(<CartPageClient />);
 
-    expect(screen.getByText(/Kuji items are random draw and final sale/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Shipping & Returns' })).toHaveAttribute('href', '/legal/shipping-returns');
+    expect(screen.getByTestId('cart-checkout-terms-notice')).toHaveTextContent('Kuji results are random and final.');
   });
 
   it('removes a cart item without showing a success alert', async () => {
@@ -217,5 +214,30 @@ describe('CartPageClient', () => {
     await userEvent.click(removeButton as HTMLButtonElement);
 
     expect(useCartStore.getState().items).toHaveLength(1);
+  });
+
+  it('keeps focus on the cart and restores a removed line in place with Undo', async () => {
+    resetStores();
+    act(() => {
+      useCartStore.setState({
+        hasHydrated: true,
+        invalidItems: [],
+        items: [
+          createCartItem({ id: 'line-a', product: { id: 'product-a', name: 'Alpha Figure', slug: 'alpha' } }),
+          createCartItem({ id: 'line-b', product: { id: 'product-b', name: 'Beta Plush', slug: 'beta' } }),
+        ],
+      });
+    });
+
+    renderWithProviders(<CartPageClient />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Alpha Figure from cart' }));
+
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+    expect(useCartStore.getState().items.map((item) => item.id)).toEqual(['line-b']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(useCartStore.getState().items.map((item) => item.id)).toEqual(['line-a', 'line-b']);
   });
 });

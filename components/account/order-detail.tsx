@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ExternalLink, Gift } from 'lucide-react';
+import { ArrowLeft, Gift } from 'lucide-react';
 import { AccountProductIdentity } from '@/components/account/account-product-identity';
 import { OrderStatusBadge } from '@/components/account/order-status-badge';
 import { AccountPrizeResults } from '@/components/kuji/account-prize-results';
@@ -20,6 +20,8 @@ import {
 } from '@/lib/account-order-normalizers';
 import { formatPrice } from '@/lib/utils';
 import { LocalDate } from '@/components/storefront/local-date';
+import { getTrackingUrl } from '@/utils/shipping';
+import { TrackPackageButton } from '@/components/storefront/track-package-button';
 import { formatCanadianPhone } from '@/utils/phone';
 
 function readAddressValue(address: Record<string, unknown>, ...keys: string[]) {
@@ -30,18 +32,8 @@ function readAddressValue(address: Record<string, unknown>, ...keys: string[]) {
   return '';
 }
 
-function safeTrackingUrl(value: string | null) {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
-
 function ShipmentSection({ shipment }: { shipment: IShipment }) {
-  const trackingUrl = safeTrackingUrl(shipment.trackingUrl);
+  const trackingUrl = getTrackingUrl(shipment);
   const carrierLabel = shipment.carrierName ?? (shipment.deliveredAt ? 'Hand delivered by PopBox Studio' : 'Carrier pending');
 
   return (
@@ -51,7 +43,7 @@ function ShipmentSection({ shipment }: { shipment: IShipment }) {
         {shipment.deliveredAt ? <p className="font-medium text-foreground">Delivered <LocalDate value={shipment.deliveredAt} withTime /></p> : null}
         <p>{carrierLabel}</p>
         {shipment.trackingNumber ? <p>Tracking {shipment.trackingNumber}</p> : null}
-        {trackingUrl ? <a href={trackingUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline">View tracking <ExternalLink className="h-3.5 w-3.5" /></a> : null}
+        <TrackPackageButton className="mt-3" trackingNumber={shipment.trackingNumber} trackingUrl={trackingUrl} />
       </div>
     </div>
   );

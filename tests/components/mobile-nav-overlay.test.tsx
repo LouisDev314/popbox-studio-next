@@ -72,4 +72,17 @@ describe('MobileNavOverlay', () => {
 
     expect(trigger).not.toHaveFocus();
   });
+
+  it('wraps Tab between the header and the panel instead of escaping into the page', async () => {
+    const trigger = await openOverlay();
+    const lastPanelButton = screen.getByRole('button', { name: 'Go to results' });
+
+    act(() => lastPanelButton.focus());
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(trigger).toHaveFocus();
+
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(lastPanelButton).toHaveFocus();
+    expect(screen.getByRole('dialog', { name: 'Search products' })).toBeVisible();
+  });
 });

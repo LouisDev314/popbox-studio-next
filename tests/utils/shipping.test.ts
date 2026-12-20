@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateFreeShippingProgress,
   DEFAULT_SHIPPING_SETTINGS,
+  getTrackingUrl,
   isValidShippingSettings,
   normalizePublicShippingSettings,
 } from '@/utils/shipping';
@@ -75,5 +76,31 @@ describe('calculateFreeShippingProgress', () => {
       region: 'calgary',
       thresholdCents: -1,
     })).toBeNull();
+  });
+});
+
+describe('getTrackingUrl', () => {
+  it('prefers the tracking link saved on the order', () => {
+    expect(getTrackingUrl({
+      carrierName: 'Canada Post',
+      trackingNumber: '123',
+      trackingUrl: 'https://example.com/track/123',
+    })).toBe('https://example.com/track/123');
+  });
+
+  it('builds the carrier tracking page from the carrier and number', () => {
+    expect(getTrackingUrl({ carrierName: 'Canada Post', trackingNumber: 'LOCAL2000000CA', trackingUrl: null }))
+      .toBe('https://www.canadapost-postescanada.ca/track-reperage/en#/search?searchFor=LOCAL2000000CA');
+    expect(getTrackingUrl({ carrierName: 'Purolator', trackingNumber: '335', trackingUrl: null }))
+      .toBe('https://www.purolator.com/en/shipping/tracker?pin=335');
+  });
+
+  it('returns null for an unknown carrier or a missing number', () => {
+    expect(getTrackingUrl({ carrierName: 'Local courier', trackingNumber: '1', trackingUrl: null })).toBeNull();
+    expect(getTrackingUrl({ carrierName: 'Canada Post', trackingNumber: null, trackingUrl: null })).toBeNull();
+  });
+
+  it('ignores unsafe saved links', () => {
+    expect(getTrackingUrl({ carrierName: 'Local courier', trackingNumber: '1', trackingUrl: 'javascript:alert(1)' })).toBeNull();
   });
 });

@@ -215,11 +215,11 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
 
           {product.productType === 'kuji' ? (
             <>
-              <div className="mt-5 flex flex-wrap items-end gap-2">
+              <div className="mt-5 flex flex-wrap items-baseline gap-2">
                 <span className="text-2xl font-semibold text-primary">
                   {formatPrice(product.priceCents, product.currency)}
                 </span>
-                <span className="text-sm text-muted-foreground">per ticket</span>
+                <span className="text-sm text-muted-foreground">{product.currency ?? 'CAD'} per ticket</span>
               </div>
               <ProductInventoryStatus product={product} variant="detail" />
               <ProductActions product={product} />

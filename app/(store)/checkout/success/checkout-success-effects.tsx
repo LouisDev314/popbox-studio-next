@@ -7,7 +7,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import QueryConfigs from '@/configs/api/query-config';
 import { CheckoutSuccessSkeleton } from '@/components/store/storefront-page-skeletons';
 import { useCartStore } from '@/hooks/use-cart';
@@ -47,8 +50,8 @@ export function CheckoutSuccessChromeReady(props: { sessionId: string }) {
   return null;
 }
 
-const CHECKOUT_FINALIZATION_RETRY_DELAY_MS = 1_500;
-const CHECKOUT_FINALIZATION_MAX_ATTEMPTS = 6;
+// Backs off over about a minute: payment webhooks are usually instant but can lag.
+const CHECKOUT_FINALIZATION_RETRY_DELAYS_MS = [1_500, 1_500, 2_000, 3_000, 5_000, 8_000, 10_000, 10_000, 10_000, 10_000];
 
 export function CheckoutSuccessFinalizing(props: { message: string; sessionId: string }) {
   const router = useRouter();
@@ -78,12 +81,14 @@ export function CheckoutSuccessFinalizing(props: { message: string; sessionId: s
         return;
       }
 
-      if (attempts >= CHECKOUT_FINALIZATION_MAX_ATTEMPTS) {
+      const delay = CHECKOUT_FINALIZATION_RETRY_DELAYS_MS[attempts - 1];
+
+      if (delay === undefined) {
         setIsRetryExhausted(true);
         return;
       }
 
-      timeoutId = window.setTimeout(pollForFinalizedOrder, CHECKOUT_FINALIZATION_RETRY_DELAY_MS);
+      timeoutId = window.setTimeout(pollForFinalizedOrder, delay);
     };
 
     void pollForFinalizedOrder();
@@ -98,17 +103,29 @@ export function CheckoutSuccessFinalizing(props: { message: string; sessionId: s
   }, [props.sessionId, router]);
 
   return (
-    <>
-      <h1 className="mb-4 text-3xl font-bold text-foreground">Finalizing your order…</h1>
+    <div role="status" className="flex flex-col items-center">
+      {isRetryExhausted ? null : (
+        <Loader2 aria-hidden="true" className="mb-6 size-8 animate-spin text-muted-foreground motion-reduce:animate-none" />
+      )}
+      <h1 className="mb-4 text-3xl font-bold text-foreground">
+        {isRetryExhausted ? 'Still confirming your payment' : 'Finalizing your order…'}
+      </h1>
       <p className="max-w-xl text-muted-foreground">
-        {props.message}
+        {isRetryExhausted
+          ? 'This is taking longer than usual. Your payment is safe and you won’t be charged twice. We’ll email your confirmation as soon as it’s ready.'
+          : props.message}
       </p>
       {isRetryExhausted ? (
-        <p className="mt-4 max-w-xl text-sm text-muted-foreground">
-          Your order is taking a little longer than expected. You can safely refresh this page, or contact support if it persists.
-        </p>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <Button type="button" size="lg" className="rounded-full" onClick={() => window.location.reload()}>
+            Refresh
+          </Button>
+          <Button asChild variant="outline" size="lg" className="rounded-full">
+            <Link href="/contact">Contact Support</Link>
+          </Button>
+        </div>
       ) : null}
-    </>
+    </div>
   );
 }
 

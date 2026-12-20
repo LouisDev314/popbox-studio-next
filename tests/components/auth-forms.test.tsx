@@ -293,13 +293,13 @@ describe('customer auth forms', () => {
     );
   });
 
-  it('surfaces and reports a Google script failure', async () => {
+  it('hides the Google option after a script failure and still reports it', async () => {
     googleIdentityMocks.initialize.mockRejectedValueOnce(new Error('script blocked'));
     render(<SignInForm next="/account" />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Google sign-in could not load. Please use email and password or try again.',
-    );
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading Google sign-in' })).not.toBeInTheDocument());
+    expect(screen.queryByText('or')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(sentryMocks.captureException).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
@@ -308,16 +308,15 @@ describe('customer auth forms', () => {
     );
     expect(screen.getByLabelText('Email')).toBeEnabled();
     expect(screen.getByLabelText('Password')).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Login' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
   });
 
-  it('fails safely when the Google client ID is missing', async () => {
+  it('renders nothing, not an error, when the Google client ID is missing', () => {
     const onError = vi.fn();
-    render(<GoogleAuthButton clientId="" next="/account" onError={onError} />);
+    const { container } = render(<GoogleAuthButton clientId="" next="/account" onError={onError} />);
 
-    await waitFor(() => expect(onError).toHaveBeenCalledWith(
-      'Google sign-in is not configured. Please use email and password.',
-    ));
+    expect(container).toBeEmptyDOMElement();
+    expect(onError).not.toHaveBeenCalled();
     expect(googleIdentityMocks.initialize).not.toHaveBeenCalled();
     expect(authMocks.signInWithIdToken).not.toHaveBeenCalled();
   });
@@ -382,21 +381,22 @@ describe('customer auth forms', () => {
 
     expect(screen.queryByText('Enter a valid email address.')).not.toBeInTheDocument();
     expect(screen.queryByText(/Password must/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Login' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(authMocks.signInWithPassword).toHaveBeenCalledWith({
       email: 'not-an-email',
       password: 'x',
     }));
   });
 
-  it('blocks an empty submission with one generic root error', async () => {
+  it('says which fields are empty instead of "incorrect" on an empty submission', async () => {
     const user = userEvent.setup();
     render(<SignInForm next="/account" />);
-    await user.click(screen.getByRole('button', { name: 'Login' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password.');
-    expect(screen.queryByText('Email is required.')).not.toBeInTheDocument();
-    expect(screen.queryByText('Password is required.')).not.toBeInTheDocument();
+    expect(await screen.findByText('Email is required.')).toBeInTheDocument();
+    expect(screen.getByText('Password is required.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Incorrect email or password.')).not.toBeInTheDocument();
     expect(authMocks.signInWithPassword).not.toHaveBeenCalled();
   });
 
@@ -408,7 +408,7 @@ describe('customer auth forms', () => {
 
     await user.type(email, 'customer@example.com');
     await user.type(password, 'x');
-    await user.click(screen.getByRole('button', { name: 'Login' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     await waitFor(() => expect(authMocks.signInWithPassword).toHaveBeenCalledWith({
       email: 'customer@example.com',
@@ -432,7 +432,7 @@ describe('customer auth forms', () => {
     fireEvent.blur(screen.getByLabelText('Email'));
     await user.type(screen.getByLabelText('Password'), 'valid123');
     fireEvent.blur(screen.getByLabelText('Password'));
-    await user.click(screen.getByRole('button', { name: 'Login' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password.');
     expect(screen.queryByText(providerError.message)).not.toBeInTheDocument();
@@ -446,7 +446,7 @@ describe('customer auth forms', () => {
     render(<SignInForm next="/account" />);
     await user.type(screen.getByLabelText('Email'), 'customer@example.com');
     await user.type(screen.getByLabelText('Password'), 'x');
-    await user.click(screen.getByRole('button', { name: 'Login' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to sign in right now. Please try again.');
     expect(screen.queryByText('sensitive raw Supabase detail')).not.toBeInTheDocument();

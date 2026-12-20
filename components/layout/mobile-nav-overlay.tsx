@@ -17,6 +17,38 @@ interface IMobileNavOverlayProps {
   shouldRestoreFocus?: () => boolean;
 }
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',');
+
+/**
+ * The header stays usable while the panel is open (it holds the close and search controls), so
+ * Tab cycles through the header and the panel instead of escaping into the page behind.
+ */
+function containTabFocus(event: KeyboardEvent, regions: Array<Element | null | undefined>) {
+  const focusables = regions
+    .flatMap((region) => (region ? Array.from(region.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)) : []))
+    .filter((element) => !element.closest('[inert], [aria-hidden="true"], [hidden]'));
+  if (focusables.length === 0) return;
+
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+
+  if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 export function MobileNavOverlay(props: IMobileNavOverlayProps) {
   const ariaLabel = props.ariaLabel;
   const children = props.children;
@@ -57,6 +89,11 @@ export function MobileNavOverlay(props: IMobileNavOverlayProps) {
       if (event.key === 'Escape') {
         event.preventDefault();
         onClose();
+        return;
+      }
+
+      if (event.key === 'Tab') {
+        containTabFocus(event, [header, panelRef.current]);
       }
     };
     const handleFocusIn = (event: FocusEvent) => {

@@ -50,7 +50,7 @@ function InvalidLinkState({ type }: { type?: AuthConfirmType }) {
       <FieldError>{INVALID_LINK_MESSAGE}</FieldError>
       <Button asChild size="lg" className="w-full">
         <Link href={isPasswordLink ? '/account/forgot-password' : '/account/sign-in'}>
-          {isPasswordLink ? 'Request a New Link' : 'Back to Sign In'}
+          {isPasswordLink ? 'Request a New Link' : 'Back to sign in'}
         </Link>
       </Button>
     </div>

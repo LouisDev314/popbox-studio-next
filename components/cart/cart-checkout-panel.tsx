@@ -31,7 +31,7 @@ import {
   type GoogleAddressAutocompleteOption,
   useGoogleAddressAutocomplete,
 } from '@/hooks/use-google-address-autocomplete';
-import { useStartCheckout } from '@/hooks/use-start-checkout';
+import { CHECKOUT_PAYMENT_PENDING_MESSAGE, useStartCheckout } from '@/hooks/use-start-checkout';
 import { type ICartSummary } from '@/interfaces/cart';
 import {
   type CheckoutQuoteData,
@@ -51,7 +51,12 @@ import {
   areShippingAddressesEquivalent,
   buildCheckoutRequest,
   CHECKOUT_DRAFT_STORAGE_KEY,
+  CANADIAN_POSTAL_INVALID_MESSAGE,
+  CANADIAN_POSTAL_PROVINCE_MISMATCH_MESSAGE,
   CANADIAN_PROVINCES,
+  formatCanadianPostalCode,
+  getProvinceForPostalCode,
+  isCanadianPostalCode,
   shouldConfirmSuggestedAddress,
 } from '@/utils/checkout';
 import {
@@ -79,8 +84,17 @@ const checkoutFormSchema = z.object({
     province: z.enum(CANADIAN_PROVINCES.map((province) => province.code), {
       message: 'Choose a Canadian province or territory.',
     }),
-    postalCode: z.string().trim().min(1, 'Postal code is required.').max(20, 'Postal code must be 20 characters or fewer.'),
+    postalCode: z.string()
+      .trim()
+      .min(1, 'Postal code is required.')
+      .max(20, 'Postal code must be 20 characters or fewer.')
+      .refine(isCanadianPostalCode, CANADIAN_POSTAL_INVALID_MESSAGE),
     countryCode: z.literal('CA'),
+  }).superRefine((address, context) => {
+    const postalProvince = getProvinceForPostalCode(address.postalCode);
+    if (postalProvince && address.province && postalProvince !== address.province) {
+      context.addIssue({ code: 'custom', path: ['postalCode'], message: CANADIAN_POSTAL_PROVINCE_MISMATCH_MESSAGE });
+    }
   }),
 });
 
@@ -391,7 +405,7 @@ function CheckoutCustomerNoteField(props: {
             disabled={props.disabled}
             aria-invalid={fieldState.invalid}
             className={cn(
-              'min-h-24 resize-y',
+              'min-h-24 resize-y placeholder:text-sm md:placeholder:text-xs',
               fieldState.invalid && invalidControlClassName,
             )}
           />
@@ -448,6 +462,17 @@ function AddressConfirmationPrompt(props: {
       </div>
     </div>
   );
+}
+
+function getBlockingAlertTitle(
+  message: string | null | undefined,
+  context: { isQuoteErrorShown: boolean; quoteNotice: string | null },
+): string | undefined {
+  if (!message) return undefined;
+  if (message === CHECKOUT_PAYMENT_PENDING_MESSAGE) return 'Payment in progress';
+  if (message === context.quoteNotice) return 'Totals updated';
+  if (context.isQuoteErrorShown) return 'We couldn’t calculate your total';
+  return undefined;
 }
 
 // eslint-disable-next-line complexity -- Checkout coordinates quote, confirmation, and Stripe handoff states in one form boundary.
@@ -842,6 +867,9 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
               return;
             }
 
+            if (checkoutAddressError.field) {
+              form.setError(`shippingAddress.${checkoutAddressError.field}`, { message: checkoutAddressError.message });
+            }
             setQuoteState({
               data: null,
               errorMessage: checkoutAddressError.message,
@@ -917,6 +945,11 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
       || quoteNotice
       || authBlockingMessage
       || checkoutErrorMessage;
+  const isQuoteErrorShown = isQuoteCurrent
+    && quoteState.status === 'error'
+    && !activeConfirmation
+    && blockingMessage === quoteState.errorMessage;
+  const blockingTitle = getBlockingAlertTitle(blockingMessage, { isQuoteErrorShown, quoteNotice });
 
   function clearAddressConfirmationForManualEdit() {
     checkoutSessionSucceededRef.current = false;
@@ -1150,11 +1183,6 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                 onEdit={handleEditSuggestedAddress}
               />
 
-              {isQuoteCurrent && quoteState.status === 'error' && !activeConfirmation ? (
-                <Button type="button" variant="outline" size="sm" onClick={() => setQuoteRefresh((value) => value + 1)}>
-                  Refresh quote
-                </Button>
-              ) : null}
               {quote?.addressValidationStatus === 'unverified' ? (
                 <p className="text-sm text-muted-foreground" role="status">We’ll review this address before shipping.</p>
               ) : null}
@@ -1283,6 +1311,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                           ref={field.ref}
                           id="checkout-province"
                           name={field.name}
+                          autoComplete="address-level1"
                           value={field.value ?? ''}
                           disabled={isCheckingOut}
                           aria-required="true"
@@ -1296,6 +1325,9 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                           onChange={(event) => {
                             clearAddressConfirmationForManualEdit();
                             field.onChange(event.target.value);
+                            if (form.getFieldState('shippingAddress.postalCode').isTouched) {
+                              void form.trigger('shippingAddress.postalCode');
+                            }
                           }}
                         >
                           <option value="">Choose</option>
@@ -1320,6 +1352,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                           {...field}
                           id="checkout-postal-code"
                           autoComplete="postal-code"
+                          autoCapitalize="characters"
                           disabled={isCheckingOut}
                           aria-required="true"
                           aria-invalid={fieldState.invalid}
@@ -1328,6 +1361,15 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                           onChange={(event) => {
                             clearAddressConfirmationForManualEdit();
                             field.onChange(event.target.value);
+                          }}
+                          onBlur={() => {
+                            const formatted = formatCanadianPostalCode(field.value ?? '');
+                            if (formatted !== field.value) field.onChange(formatted);
+                            const postalProvince = getProvinceForPostalCode(formatted);
+                            if (postalProvince && !form.getValues('shippingAddress.province')) {
+                              form.setValue('shippingAddress.province', postalProvince, { shouldDirty: true, shouldValidate: true });
+                            }
+                            field.onBlur();
                           }}
                         />
                         {fieldState.invalid ? <FieldError id="checkout-postal-code-error" errors={[fieldState.error]} /> : null}
@@ -1379,7 +1421,17 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
             </p>
           ) : null}
 
-          <ErrorAlert message={blockingMessage} />
+          <ErrorAlert message={blockingMessage} title={blockingTitle} />
+          {isQuoteErrorShown ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full rounded-full"
+              onClick={() => setQuoteRefresh((value) => value + 1)}
+            >
+              Try again
+            </Button>
+          ) : null}
 
           <CheckoutButton
             size="lg"

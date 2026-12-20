@@ -693,7 +693,7 @@ describe('CartCheckoutPanel', () => {
       expect(screen.getByText('$15.99')).toBeInTheDocument();
       expect(screen.getByText('$7.44')).toBeInTheDocument();
       expect(screen.getByText('$73.42')).toBeInTheDocument();
-      expect(screen.getByText('Free shipping from $77.00 in Calgary, $88.00 in Alberta, or $149.00 across Canada.')).toBeInTheDocument();
+      expect(screen.getByText('You’re $99.01 away from free shipping across Canada.')).toBeInTheDocument();
     });
     expect(screen.getByText('GST 5%')).toBeInTheDocument();
     expect(screen.getByText('PST 7%')).toBeInTheDocument();
@@ -996,6 +996,93 @@ describe('CartCheckoutPanel', () => {
     expect(analyticsMocks.trackBeginCheckout).not.toHaveBeenCalled();
   });
 
+  it('says the details look fine when the quote service fails, with Try again beside the error', async () => {
+    resetStores();
+    let quoteCalls = 0;
+
+    server.use(
+      http.post(QUOTE_URL, async () => {
+        quoteCalls += 1;
+        return quoteCalls === 1
+          ? HttpResponse.json({ code: 503, message: 'Unavailable', success: false }, { status: 503 })
+          : HttpResponse.json(createQuoteResponse());
+      }),
+    );
+
+    act(() => {
+      useCartStore.setState({ hasHydrated: true, invalidItems: [], items: [createCartItem()] });
+    });
+
+    renderWithProviders(<CartCheckoutPanel />);
+    await fillValidCheckoutForm();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('We couldn’t calculate your total');
+    expect(alert).toHaveTextContent('Your details look fine, so please try again.');
+    expect(screen.queryByRole('button', { name: 'Refresh quote' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(quoteCalls).toBe(2);
+  });
+
+  it('marks the field the backend blamed with its own message', async () => {
+    resetStores();
+
+    server.use(
+      http.post(QUOTE_URL, async () => HttpResponse.json({
+        code: 400,
+        errors: {
+          code: 'ADDRESS_INVALID',
+          message: 'The postal code must match the shipping province or territory.',
+          fieldErrors: { postalCode: 'ADDRESS_INVALID' },
+        },
+        message: 'The postal code must match the shipping province or territory.',
+        success: false,
+      }, { status: 400 })),
+    );
+
+    act(() => {
+      useCartStore.setState({ hasHydrated: true, invalidItems: [], items: [createCartItem()] });
+    });
+
+    renderWithProviders(<CartCheckoutPanel />);
+    await fillValidCheckoutForm();
+
+    await waitFor(() => expect(screen.getByLabelText('Postal code')).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getAllByText('The postal code must match the shipping province or territory.').length)
+      .toBeGreaterThan(0);
+  });
+
+  it('checks postal code format and province on blur, formats it, and fills an empty province', async () => {
+    resetStores();
+    act(() => {
+      useCartStore.setState({ hasHydrated: true, invalidItems: [], items: [createCartItem()] });
+    });
+
+    renderWithProviders(<CartCheckoutPanel />);
+
+    const postal = screen.getByLabelText('Postal code');
+    expect(postal).toHaveAttribute('autocapitalize', 'characters');
+    expect(screen.getByLabelText('Province')).toHaveAttribute('autocomplete', 'address-level1');
+
+    await userEvent.type(postal, '12345');
+    await userEvent.tab();
+    expect(await screen.findByText('Enter a valid Canadian postal code, like T2P 1J9.')).toBeInTheDocument();
+
+    await userEvent.clear(postal);
+    await userEvent.type(postal, 't2p1j9');
+    await userEvent.tab();
+    expect(postal).toHaveValue('T2P 1J9');
+    expect(screen.getByLabelText('Province')).toHaveValue('AB');
+
+    await userEvent.selectOptions(screen.getByLabelText('Province'), 'BC');
+    expect(
+      await screen.findByText('This postal code is in a different province. Check the postal code or province.'),
+    ).toBeInTheDocument();
+  });
+
   it('shows address and tax copy for an ADDRESS_INVALID quote 400, never payment-link copy', async () => {
     resetStores();
 
@@ -1067,7 +1154,7 @@ describe('CartCheckoutPanel', () => {
 
     await waitFor(() => {
       expect(quoteBodies.some((body) => body.confirmedAddress === true)).toBe(true);
-      expect(screen.getByText('Free shipping from $77.00 in Calgary, $88.00 in Alberta, or $149.00 across Canada.')).toBeInTheDocument();
+      expect(screen.getByText('You’re $27.01 away from free shipping in Calgary.')).toBeInTheDocument();
     });
 
     const confirmedBody = quoteBodies.find((body) => body.confirmedAddress === true);
@@ -1511,7 +1598,7 @@ describe('CartCheckoutPanel', () => {
 
     await waitFor(() => {
       expect(screen.getByText('$125.42')).toBeInTheDocument();
-      expect(screen.getByText('Free shipping from $77.00 in Calgary, $88.00 in Alberta, or $149.00 across Canada.')).toBeInTheDocument();
+      expect(screen.getByText('You’re $49.02 away from free shipping across Canada.')).toBeInTheDocument();
     });
     expect(screen.getByRole('button', { name: 'Check Out' })).toBeEnabled();
 
@@ -1523,8 +1610,7 @@ describe('CartCheckoutPanel', () => {
       expect(firstQuoteReturned).toBe(true);
     });
     expect(screen.getByText('$125.42')).toBeInTheDocument();
-    expect(screen.getByText('Free shipping from $77.00 in Calgary, $88.00 in Alberta, or $149.00 across Canada.')).toBeInTheDocument();
-    expect(screen.queryByText(/away from free shipping/i)).not.toBeInTheDocument();
+    expect(screen.getByText('You’re $49.02 away from free shipping across Canada.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check Out' })).toBeEnabled();
   });
 

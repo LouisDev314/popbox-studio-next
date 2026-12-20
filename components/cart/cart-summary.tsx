@@ -128,14 +128,6 @@ function BackendQuoteTotals(props: {
   );
 }
 
-function getResolvedNote(props: ICartSummaryProps): ReactNode {
-  if (props.note !== undefined || props.heading === null) {
-    return props.note;
-  }
-
-  return 'Shipping and checkout totals are calculated after details are provided.';
-}
-
 function getShippingLabel(params: {
   currency: string;
   quote: CheckoutQuoteData | null;
@@ -148,13 +140,13 @@ function getShippingLabel(params: {
     return formatPrice(params.quote.shippingCents, params.currency);
   }
 
-  return 'Calculated after details are provided';
+  return 'Enter address';
 }
 
 export function CartSummary(props: ICartSummaryProps) {
   const shippingSettings = usePublicShippingSettings();
   const resolvedHeading = props.heading === undefined ? 'Order summary' : props.heading;
-  const resolvedNote = getResolvedNote(props);
+  const resolvedNote = props.note;
   const hasHeaderContent = resolvedHeading !== null || Boolean(resolvedNote);
   const quote = props.quote ?? null;
   const isQuoteLoading = Boolean(props.isQuotePending) && !quote;
@@ -192,7 +184,7 @@ export function CartSummary(props: ICartSummaryProps) {
           {isQuoteLoading ? (
             <Skeleton aria-label="Calculating shipping" role="status" className="h-4 w-16 rounded-full" />
           ) : (
-            <span className="font-medium text-foreground">{shippingLabel}</span>
+            <span className={cn('font-medium', quote ? 'text-foreground' : 'text-muted-foreground')}>{shippingLabel}</span>
           )}
         </div>
 
@@ -200,6 +192,9 @@ export function CartSummary(props: ICartSummaryProps) {
           <FreeShippingStatus
             mode="contextual"
             isFree={quote.shippingCents === 0}
+            region={quote.shippingRegion}
+            thresholdCents={quote.appliedFreeShippingThresholdCents}
+            subtotalCents={quote.subtotalCents}
             settings={shippingSettings.settings}
             className="rounded-2xl bg-accent/45 px-4 py-3 text-sm"
           />
@@ -207,32 +202,26 @@ export function CartSummary(props: ICartSummaryProps) {
           <FreeShippingStatus
             mode="generic"
             settings={shippingSettings.settings}
+            subtotalCents={props.summary.subtotalCents}
             className="rounded-2xl bg-accent/45 px-4 py-3 text-sm"
           />
         )}
 
         <BackendQuoteTotals currency={props.summary.currency} quote={quote} />
 
-        <div className="border-t border-border/60 pt-4">
-          {quote ? (
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <span className="text-base font-semibold text-foreground">Total</span>
-              <span className="text-xl font-bold text-foreground">
-                {formatPrice(quote.totalCents, props.summary.currency)}
-              </span>
-            </div>
-          ) : isQuoteLoading ? (
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <span className="text-base font-semibold text-foreground">Total</span>
-              <Skeleton aria-label="Calculating total" role="status" className="h-6 w-24 rounded-full" />
-            </div>
-          ) : (
-            <div className="space-y-1">
-              <p className="text-base font-semibold text-foreground">Checkout total</p>
-              <p className="text-sm text-muted-foreground">Calculated after details are provided</p>
-            </div>
-          )}
-        </div>
+        {quote ? (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border/60 pt-4">
+            <span className="text-base font-semibold text-foreground">Total</span>
+            <span className="text-xl font-bold text-foreground">
+              {formatPrice(quote.totalCents, props.summary.currency)}
+            </span>
+          </div>
+        ) : isQuoteLoading ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/60 pt-4">
+            <span className="text-base font-semibold text-foreground">Total</span>
+            <Skeleton aria-label="Calculating total" role="status" className="h-6 w-24 rounded-full" />
+          </div>
+        ) : null}
       </div>
 
       {props.actionHref && props.actionLabel ? (

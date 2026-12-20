@@ -51,7 +51,7 @@ describe('ProductTileDense', () => {
     );
 
     expect(screen.queryByRole('img', { name: 'Kuji' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add to wishlist' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Add .* to wishlist$/ })).toBeInTheDocument();
   });
 
   it('does not navigate to the product page when the wishlist button is clicked', async () => {
@@ -65,7 +65,7 @@ describe('ProductTileDense', () => {
 
     renderWithProviders(<ProductTileDense product={product} />);
 
-    await user.click(screen.getByRole('button', { name: 'Add to wishlist' }));
+    await user.click(screen.getByRole('button', { name: /^Add .* to wishlist$/ }));
 
     expect(window.location.pathname).toBe('/');
   });
@@ -81,10 +81,10 @@ describe('ProductTileDense', () => {
 
     renderWithProviders(<ProductTileDense product={product} />);
 
-    const addButton = screen.getByRole('button', { name: 'Add to wishlist' });
+    const addButton = screen.getByRole('button', { name: /^Add .* to wishlist$/ });
     await user.click(addButton);
 
-    expect(screen.getByRole('button', { name: 'Remove from wishlist' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Remove .* from wishlist$/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('prices Kuji per ticket and labels only Kuji whose name does not say so', () => {

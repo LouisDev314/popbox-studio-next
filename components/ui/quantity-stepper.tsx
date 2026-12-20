@@ -24,13 +24,17 @@ const QUANTITY_STEPPER_SIZE_STYLES: Record<TQuantityStepperSize, string> = {
   sm: 'h-9 px-1 [&_[data-slot=quantity-button]]:h-7 [&_[data-slot=quantity-button]]:w-7 [&_[data-slot=quantity-value]]:w-9',
 };
 
+// The visible circle stays compact; an invisible ring extends the tap target to at least 44px.
+const QUANTITY_BUTTON_CLASS_NAME =
+  'relative rounded-full text-foreground hover:bg-primary/20 hover:text-foreground after:absolute after:-inset-2 after:rounded-full after:content-[\'\']';
+
 export function QuantityStepper(props: IQuantityStepperProps) {
   const size = props.size ?? 'default';
 
   return (
     <div
       className={cn(
-        'inline-flex w-fit items-center rounded-full border border-border/70 bg-muted shadow-sm',
+        'inline-flex w-fit items-center rounded-full border border-primary/25 bg-primary/8',
         QUANTITY_STEPPER_SIZE_STYLES[size],
         props.className,
       )}
@@ -39,7 +43,7 @@ export function QuantityStepper(props: IQuantityStepperProps) {
         type="button"
         variant="ghost"
         size="icon"
-        className="rounded-full hover:bg-muted/70"
+        className={QUANTITY_BUTTON_CLASS_NAME}
         data-slot="quantity-button"
         disabled={props.disabled || props.decreaseDisabled}
         onClick={props.onDecrease}
@@ -58,7 +62,7 @@ export function QuantityStepper(props: IQuantityStepperProps) {
         type="button"
         variant="ghost"
         size="icon"
-        className="rounded-full hover:bg-muted/70"
+        className={QUANTITY_BUTTON_CLASS_NAME}
         data-slot="quantity-button"
         disabled={props.disabled || props.increaseDisabled}
         onClick={props.onIncrease}

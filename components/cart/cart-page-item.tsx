@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { QuantityStepper } from '@/components/ui/quantity-stepper';
 import { StorefrontImage } from '@/components/ui/storefront-image';
@@ -68,15 +67,6 @@ export function CartPageItem(props: ICartPageItemProps) {
                 </Button>
               </div>
 
-              {props.item.product.collections.length > 0 ? (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {props.item.product.collections.map((collection) => (
-                    <Badge key={collection.id} variant="secondary">
-                      {collection.name}
-                    </Badge>
-                  ))}
-                </div>
-              ) : null}
               {props.item.variant ? (
                 <p className="mt-2 text-sm font-medium text-muted-foreground">
                   Variant: {props.item.variant.name}
@@ -87,6 +77,8 @@ export function CartPageItem(props: ICartPageItemProps) {
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 sm:mx-1.5">
             <QuantityStepper
+              decreaseLabel={`Decrease quantity of ${props.item.product.name}`}
+              increaseLabel={`Increase quantity of ${props.item.product.name}`}
               disabled={props.disabled}
               value={props.item.quantity}
               decreaseDisabled={props.item.quantity <= 1}

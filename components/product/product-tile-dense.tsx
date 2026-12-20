@@ -39,7 +39,9 @@ export function ProductTileDense(props: IProductTileDenseProps) {
   const coverImage = getProductCoverImage(product);
   const fallbackImage = sortedImages[0]?.url !== coverImage?.url ? sortedImages[0] : undefined;
   const isWishlistActive = hasWishlistHydrated && isWishlisted;
-  const wishlistLabel = isWishlistActive ? 'Remove from wishlist' : 'Add to wishlist';
+  const wishlistLabel = isWishlistActive
+    ? `Remove ${product.name} from wishlist`
+    : `Add ${product.name} to wishlist`;
   const isKuji = product.productType === 'kuji';
   // Most Kuji names already say so; label only the ones that don't, so a mixed grid never repeats itself.
   const showKujiLabel = isKuji && !/kuji/i.test(product.name);
@@ -104,7 +106,7 @@ export function ProductTileDense(props: IProductTileDenseProps) {
         aria-label={wishlistLabel}
         aria-pressed={isWishlistActive}
         className={cn(
-          'cursor-pointer absolute right-2 top-2 z-10 flex size-8 xl:size-9 items-center justify-center rounded-full border border-white/70 bg-white/85 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-primary/30  hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ',
+          'cursor-pointer absolute right-2 top-2 z-10 flex size-8 xl:size-9 after:absolute after:-inset-1.5 after:rounded-full after:content-[\'\'] items-center justify-center rounded-full border border-white/70 bg-white/85 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-primary/30  hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ',
           isWishlistActive && 'border-primary/30 text-primary',
         )}
         onClick={handleWishlistClick}

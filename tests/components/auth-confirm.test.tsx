@@ -150,7 +150,7 @@ describe('AuthConfirmClient', () => {
     render(<AuthConfirmClient params={null} />);
 
     expect(screen.getByRole('alert')).toHaveTextContent('This link is invalid or expired.');
-    expect(screen.getByRole('link', { name: 'Back to Sign In' })).toHaveAttribute('href', '/account/sign-in');
+    expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/account/sign-in');
     expect(authMocks.verifyOtp).not.toHaveBeenCalled();
   });
 });

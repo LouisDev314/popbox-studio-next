@@ -15,14 +15,20 @@ export function InvalidOrderLinkState() {
 
 export function GuestOrderNotFoundState() {
   return (
-    <div className="container mx-auto px-4 py-32 text-center">
-      <h1 className="mb-4 text-3xl font-bold text-destructive">Order Not Found</h1>
-      <p className="mb-8 text-muted-foreground">
-        This order might not exist or you don&apos;t have permission to view it.
+    <div className="container mx-auto flex flex-col items-center px-4 py-32 text-center">
+      <h1 className="mb-4 text-3xl font-bold text-foreground">We couldn’t open this order</h1>
+      <p className="mb-8 max-w-lg text-muted-foreground">
+        For your privacy, orders open from the link in your confirmation email. Open that link again,
+        or sign in if you ordered with an account.
       </p>
-      <Button asChild className="rounded-xl">
-        <Link href="/">Return to Home</Link>
-      </Button>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button asChild className="rounded-xl">
+          <Link href="/account/sign-in?next=%2Faccount%2Forders">Sign in</Link>
+        </Button>
+        <Button asChild variant="outline" className="rounded-xl">
+          <Link href="/contact">Contact Support</Link>
+        </Button>
+      </div>
     </div>
   );
 }
@@ -30,13 +36,18 @@ export function GuestOrderNotFoundState() {
 export function GuestTicketsNotFoundState() {
   return (
     <div className="container mx-auto px-4 py-32 text-center flex flex-col items-center">
-      <h1 className="text-3xl font-bold text-destructive mb-4">Tickets Not Found</h1>
-      <p className="text-muted-foreground mb-8">
-        This order might not exist or doesn&apos;t have any tickets.
+      <h1 className="text-3xl font-bold text-foreground mb-4">We couldn’t find these tickets</h1>
+      <p className="text-muted-foreground mb-8 max-w-lg">
+        Open your tickets from the link in your confirmation email, or sign in if you ordered with an account.
       </p>
-      <Button asChild variant="outline" className="rounded-xl">
-        <Link href="/">Return to Home</Link>
-      </Button>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button asChild className="rounded-xl">
+          <Link href="/account/sign-in?next=%2Faccount%2Fkuji">Sign in</Link>
+        </Button>
+        <Button asChild variant="outline" className="rounded-xl">
+          <Link href="/contact">Contact Support</Link>
+        </Button>
+      </div>
     </div>
   );
 }

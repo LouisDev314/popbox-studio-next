@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ShoppingBag, Trash2 } from 'lucide-react';
 import { CartInteractionLockOverlay } from '@/components/cart/cart-interaction-lock-overlay';
 import { FreeShippingStatus } from '@/components/cart/free-shipping-status';
+import { CartLinesWithUndo, RemovedLineNotice, useUndoableCartRemove } from '@/components/cart/removed-line-notice';
 import { InvalidCartItems } from '@/components/cart/invalid-cart-items';
 import { CartMigrationNotice } from '@/components/cart/cart-migration-notice';
 import { Button } from '@/components/ui/button';
@@ -55,7 +56,6 @@ export function CartDrawer(props: ICartDrawerProps) {
   const invalidItems = useCartStore((state) => state.invalidItems);
   const items = useCartStore((state) => state.items);
   const clearCart = useCartStore((state) => state.clearCart);
-  const removeItem = useCartStore((state) => state.removeItem);
   const removeInvalidItem = useCartStore((state) => state.removeInvalidItem);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const migrationNotice = useCartStore((state) => state.migrationNotice);
@@ -68,11 +68,8 @@ export function CartDrawer(props: ICartDrawerProps) {
     enabled: isOpen && hasHydrated && items.length > 0,
   });
   const totalItems = cartSummary.totalItems + invalidItems.reduce((count, item) => count + item.quantity, 0);
-  const hasKujiItems = items.some((item) => item.product.productType === 'kuji');
 
-  const handleRemoveItem = (cartItemId: string) => {
-    removeItem(cartItemId);
-  };
+  const { removed, remove: handleRemoveItem, undo } = useUndoableCartRemove();
 
   return (
     <StorefrontDrawer
@@ -100,16 +97,16 @@ export function CartDrawer(props: ICartDrawerProps) {
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
               <span className="font-medium text-muted-foreground">Shipping</span>
-              <span className="font-semibold text-foreground">Calculated after details are provided</span>
+              <span className="font-medium text-muted-foreground">Calculated at checkout</span>
             </div>
             <FreeShippingStatus
               mode="generic"
               settings={shippingSettings.settings}
+              subtotalCents={cartSummary.subtotalCents}
               className="rounded-2xl bg-accent/45 px-3 py-2 text-xs leading-5"
             />
           </div>
           <p className="mb-4 text-xs leading-5 text-muted-foreground">
-            {hasKujiItems ? 'Kuji items are random draw and final sale. ' : ''}
             <Link
               href="/legal/shipping-returns"
               className="underline underline-offset-4 transition-colors hover:text-foreground"
@@ -157,6 +154,7 @@ export function CartDrawer(props: ICartDrawerProps) {
                   onDismiss={dismissMigrationNotice}
                 />
               ) : null}
+              {removed ? <RemovedLineNotice item={removed.item} onUndo={undo} /> : null}
               <StorefrontDrawerEmptyState
                 icon={<ShoppingBag className="h-7 w-7 text-muted-foreground" />}
                 title="Your cart is empty"
@@ -188,69 +186,77 @@ export function CartDrawer(props: ICartDrawerProps) {
                 items={invalidItems}
                 onRemove={removeInvalidItem}
               />
-              {items.map((item) => (
-                <article key={item.id} className="rounded-[1.75rem] border border-border/70 bg-card p-4">
-                  {(() => {
-                    const quantityLimit = item.product.productType === 'standard'
-                      ? MAX_CART_LINE_QUANTITY
-                      : getProductCartQuantityLimit(item.product);
-                    const limitMessage = item.product.productType === 'standard'
-                      ? item.quantity >= MAX_CART_LINE_QUANTITY
-                        ? 'Maximum quantity reached. Exact availability is confirmed at checkout.'
-                        : null
-                      : getProductCartLimitMessage(item.product, item.quantity);
+              <CartLinesWithUndo
+                items={items}
+                removed={removed}
+                onUndo={undo}
+                renderItem={(item) => (
+                  <article key={item.id} className="rounded-[1.75rem] border border-border/70 bg-card p-4">
+                    {(() => {
+                      const quantityLimit = item.product.productType === 'standard'
+                        ? MAX_CART_LINE_QUANTITY
+                        : getProductCartQuantityLimit(item.product);
+                      const limitMessage = item.product.productType === 'standard'
+                        ? item.quantity >= MAX_CART_LINE_QUANTITY
+                          ? 'Maximum quantity reached. Exact availability is confirmed at checkout.'
+                          : null
+                        : getProductCartLimitMessage(item.product, item.quantity);
 
-                    return (
-                      <div className="flex gap-4">
-                        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-muted/30">
-                          <StorefrontImage
-                            src={item.product.images[0]?.url}
-                            alt={item.product.name}
-                            label={item.product.name}
-                            sizes="80px"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-sm font-semibold leading-5 text-foreground">
-                            {item.product.name}
-                          </p>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            {formatPrice(getCartItemUnitPrice(item), item.product.currency)}
-                          </p>
-                          {item.variant ? (
-                            <p className="mt-1 text-xs font-medium text-muted-foreground">
-                              Variant: {item.variant.name}
-                            </p>
-                          ) : null}
-                          <div className="mt-3 flex items-center justify-between gap-3">
-                            <QuantityStepper
-                              size="sm"
-                              disabled={isCheckingOut}
-                              value={item.quantity}
-                              decreaseDisabled={item.quantity <= 1}
-                              increaseDisabled={item.quantity >= quantityLimit}
-                              onDecrease={() => updateQuantity(item.id, item.quantity - 1)}
-                              onIncrease={() => updateQuantity(item.id, item.quantity + 1)}
+                      return (
+                        <div className="flex gap-4">
+                          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-muted/30">
+                            <StorefrontImage
+                              src={item.product.images[0]?.url}
+                              alt={item.product.name}
+                              label={item.product.name}
+                              sizes="80px"
                             />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              className="h-9 rounded-full px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              disabled={isCheckingOut}
-                              onClick={() => handleRemoveItem(item.id)}
-                            >
-                              Remove
-                            </Button>
                           </div>
-                          {limitMessage ? (
-                            <p className="mt-2 text-xs font-medium text-muted-foreground">{limitMessage}</p>
-                          ) : null}
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-2 text-sm font-semibold leading-5 text-foreground">
+                              {item.product.name}
+                            </p>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              {formatPrice(getCartItemUnitPrice(item), item.product.currency)}
+                            </p>
+                            {item.variant ? (
+                              <p className="mt-1 text-xs font-medium text-muted-foreground">
+                                Variant: {item.variant.name}
+                              </p>
+                            ) : null}
+                            <div className="mt-3 flex items-center justify-between gap-3">
+                              <QuantityStepper
+                                size="sm"
+                                decreaseLabel={`Decrease quantity of ${item.product.name}`}
+                                increaseLabel={`Increase quantity of ${item.product.name}`}
+                                disabled={isCheckingOut}
+                                value={item.quantity}
+                                decreaseDisabled={item.quantity <= 1}
+                                increaseDisabled={item.quantity >= quantityLimit}
+                                onDecrease={() => updateQuantity(item.id, item.quantity - 1)}
+                                onIncrease={() => updateQuantity(item.id, item.quantity + 1)}
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="h-9 rounded-full px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                disabled={isCheckingOut}
+                                aria-label={`Remove ${item.product.name} from cart`}
+                                onClick={() => handleRemoveItem(item.id)}
+                              >
+                                Remove
+                              </Button>
+                            </div>
+                            {limitMessage ? (
+                              <p className="mt-2 text-xs font-medium text-muted-foreground">{limitMessage}</p>
+                            ) : null}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })()}
-                </article>
-              ))}
+                      );
+                    })()}
+                  </article>
+                )}
+              />
               <div className="flex justify-center">
                 <Button
                   type="button"

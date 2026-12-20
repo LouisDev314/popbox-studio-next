@@ -25,7 +25,7 @@ function toPrizeTile(prize: IKujiPrize): IKujiPrizeTileItem {
     description: prize.description,
     imageUrl: prize.imageUrl,
     isSoldOut: prize.remainingQuantity <= 0,
-    stockClassName: getPrizeStockClasses(prize.remainingQuantity, prize.initialQuantity),
+    stockClassName: getPrizeStockClasses(prize.remainingQuantity),
     stockLabel: formatKujiPrizeQuantity(prize.remainingQuantity, prize.initialQuantity),
   };
 }

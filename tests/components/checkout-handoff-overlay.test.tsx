@@ -47,4 +47,21 @@ describe('CheckoutHandoffOverlay', () => {
     expect(addEventListenerSpy).toHaveBeenCalledWith('wheel', expect.any(Function), { passive: false });
     expect(addEventListenerSpy).toHaveBeenCalledWith('touchmove', expect.any(Function), { passive: false });
   });
+
+  it('makes the page behind inert, focuses the overlay, and restores the page when it closes', () => {
+    const { container, unmount } = render(
+      <button type="button">Header link</button>,
+    );
+    const app = container;
+    const { unmount: unmountOverlay } = render(<CheckoutHandoffOverlay />);
+    const overlay = screen.getByRole('status', { name: /Preparing secure checkout/i });
+
+    expect(app.inert).toBe(true);
+    expect(overlay.inert).not.toBe(true);
+    expect(overlay).toHaveFocus();
+
+    unmountOverlay();
+    expect(app.inert).toBe(false);
+    unmount();
+  });
 });

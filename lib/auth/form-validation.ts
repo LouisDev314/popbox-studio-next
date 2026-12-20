@@ -30,8 +30,8 @@ export const credentialsAuthFormSchema = z.object({
 });
 
 export const signInCredentialsAuthFormSchema = z.object({
-  email: z.string().trim().min(1),
-  password: z.string().min(1),
+  email: z.string().trim().min(1, 'Email is required.'),
+  password: z.string().min(1, 'Password is required.'),
 });
 
 export type EmailAuthFormValues = z.infer<typeof emailAuthFormSchema>;

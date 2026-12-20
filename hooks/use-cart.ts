@@ -67,6 +67,8 @@ interface ICartStore {
   ) => ICartActionResult;
   dismissMigrationNotice: () => void;
   removeItem: (cartItemId: string) => void;
+  /** Puts a just-removed line back where it was (the cart's Undo). */
+  restoreItem: (item: ICartItem, index: number) => void;
   removeInvalidItem: (cartItemId: string) => void;
   removePurchasedLines: (identities: ICartLineIdentity[]) => void;
   updateQuantity: (cartItemId: string, quantity: number) => ICartActionResult;
@@ -240,6 +242,22 @@ export const useCartStore = create<ICartStore>()(
         if (removedItem && !get().items.some((item) => item.id === cartItemId)) {
           trackRemoveFromCart([removedItem]);
         }
+      },
+
+      restoreItem: (item, index) => {
+        if (isCartInteractionLocked() || get().items.some((existing) => existing.id === item.id)) {
+          return;
+        }
+
+        clearCheckoutError();
+
+        set((state) => {
+          const items = [...state.items];
+          items.splice(Math.min(Math.max(index, 0), items.length), 0, item);
+          return { items };
+        });
+
+        trackAddToCart(item.product, item.quantity, item.variant);
       },
 
       removeInvalidItem: (cartItemId) => {

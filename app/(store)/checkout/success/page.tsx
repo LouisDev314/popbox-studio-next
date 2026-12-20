@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CheckCircle2, Ticket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { formatPrice } from '@/lib/utils';
+import type { IOrderDetail } from '@/interfaces/order';
 import { getPublicCheckoutSuccess } from '@/lib/api/public-storefront';
 import {
   CheckoutSuccessChromeReady,
@@ -50,6 +52,57 @@ function CheckoutSuccessPendingState(props: { message: string; sessionId: string
     <div className="container mx-auto flex flex-col items-center px-4 py-32 text-center">
       <CheckoutSuccessChromeReady sessionId={props.sessionId} />
       <CheckoutSuccessFinalizing message={props.message} sessionId={props.sessionId} />
+    </div>
+  );
+}
+
+function getSuccessIntro(order: IOrderDetail, needsAttention: boolean) {
+  if (needsAttention) {
+    return `Order ${order.publicId} requires a review before fulfillment. You do not need to pay again; please contact support if you need assistance.`;
+  }
+
+  const email = order.customer?.email;
+  return email
+    ? `Thank you for your purchase. We sent a confirmation to ${email}, with a link back to this order anytime.`
+    : 'Thank you for your purchase. We sent a confirmation email with a link back to this order anytime.';
+}
+
+function OrderDetailsCard({ order, needsAttention }: { order: IOrderDetail; needsAttention: boolean }) {
+  const itemCount = order.items.reduce((acc: number, item) => acc + item.quantity, 0);
+  const shipTo = [order.shippingAddress?.city, order.shippingAddress?.province].filter(Boolean).join(', ');
+
+  return (
+    <div className="mb-8 w-full rounded-2xl border border-border/50 bg-card p-6 text-left shadow-sm md:p-8">
+      <h2 className="mb-4 border-b border-border/50 pb-4 text-lg font-semibold">Order Details</h2>
+      <div className="grid grid-cols-2 gap-y-4 text-sm">
+        <div className="text-muted-foreground">Order Number</div>
+        <div className="text-right font-medium text-foreground">{order.publicId}</div>
+
+        <div className="text-muted-foreground">Status</div>
+        <div className="text-right font-medium capitalize text-foreground">
+          {order.status.replaceAll('_', ' ')}
+        </div>
+
+        <div className="text-muted-foreground">Items</div>
+        <div className="text-right font-medium text-foreground">{itemCount}</div>
+
+        <div className="text-muted-foreground">Total charged</div>
+        <div className="text-right font-medium text-foreground">
+          {formatPrice(order.totalCents, order.currency)}
+        </div>
+
+        {shipTo ? (
+          <>
+            <div className="text-muted-foreground">Ships to</div>
+            <div className="text-right font-medium text-foreground">{shipTo}</div>
+          </>
+        ) : null}
+      </div>
+      {needsAttention ? null : (
+        <p className="mt-5 border-t border-border/50 pt-4 text-sm text-muted-foreground">
+          Your order will be processed within 2 business days. We’ll email you as soon as it ships.
+        </p>
+      )}
     </div>
   );
 }
@@ -107,28 +160,10 @@ export default async function CheckoutSuccessPage(props: { searchParams: Promise
         </h1>
 
         <p className="mb-8 max-w-xl text-xl leading-relaxed text-muted-foreground">
-          {needsAttention
-            ? `Order ${order.publicId} requires a review before fulfillment. You do not need to pay again; please contact support if you need assistance.`
-            : 'Thank you for your purchase. We’ve sent a confirmation email with your order details.'}
+          {getSuccessIntro(order, needsAttention)}
         </p>
 
-        <div className="mb-8 w-full rounded-2xl border border-border/50 bg-card p-6 text-left shadow-sm md:p-8">
-          <h2 className="mb-4 border-b border-border/50 pb-4 text-lg font-semibold">Order Details</h2>
-          <div className="grid grid-cols-2 gap-y-4 text-sm">
-            <div className="text-muted-foreground">Order Number</div>
-            <div className="text-right font-medium text-foreground">{order.publicId}</div>
-
-            <div className="text-muted-foreground">Status</div>
-            <div className="text-right font-medium capitalize text-foreground">
-              {order.status.replaceAll('_', ' ')}
-            </div>
-
-            <div className="text-muted-foreground">Items</div>
-            <div className="text-right font-medium text-foreground">
-              {order.items.reduce((acc: number, item) => acc + item.quantity, 0)}
-            </div>
-          </div>
-        </div>
+        <OrderDetailsCard order={order} needsAttention={needsAttention} />
 
         <div className="flex w-full flex-col justify-center gap-4 sm:flex-row">
           {hasKujiTickets && !needsAttention ? (
@@ -147,6 +182,15 @@ export default async function CheckoutSuccessPage(props: { searchParams: Promise
             <Link href={needsAttention ? '/contact' : '/'}>{needsAttention ? 'Contact Support' : 'Continue Shopping'}</Link>
           </Button>
         </div>
+
+        {hasKujiTickets && !needsAttention ? (
+          <Link
+            href={publicOrderUrl}
+            className="mt-6 text-sm font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
+          >
+            View order details
+          </Link>
+        ) : null}
       </div>
     </CheckoutSuccessEffects>
   );

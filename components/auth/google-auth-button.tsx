@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Sentry from '@sentry/nextjs';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { AuthFormDivider } from '@/components/auth/auth-form-divider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import MutationConfigs from '@/configs/api/mutation-config';
@@ -62,6 +63,8 @@ export function GoogleAuthButton({
   const onErrorRef = useRef(onError);
   const [isPending, setIsPending] = useState(false);
   const [isLoadingScript, setIsLoadingScript] = useState(true);
+  const [didScriptFail, setDidScriptFail] = useState(false);
+  const isConfigured = clientId.trim().length > 0;
 
   useEffect(() => {
     onErrorRef.current = onError;
@@ -157,8 +160,7 @@ export function GoogleAuthButton({
   useEffect(() => {
     const normalizedClientId = clientId.trim();
     if (!normalizedClientId) {
-      setIsLoadingScript(false);
-      onErrorRef.current('Google sign-in is not configured. Please use email and password.');
+      // Not configured (e.g. a local build): render nothing rather than an error the shopper can't act on.
       return;
     }
 
@@ -202,7 +204,7 @@ export function GoogleAuthButton({
 
         captureGoogleAuthFailure('gis_script', error);
         setIsLoadingScript(false);
-        onErrorRef.current('Google sign-in could not load. Please use email and password or try again.');
+        setDidScriptFail(true);
       });
 
     return () => {
@@ -212,20 +214,28 @@ export function GoogleAuthButton({
     };
   }, [clientId, handleCredential]);
 
+  // Email and password are right below, so an unavailable Google option simply isn't shown.
+  if (!isConfigured || didScriptFail) {
+    return null;
+  }
+
   return (
-    <div className="relative flex min-h-11 w-full items-center justify-center">
-      <div ref={buttonContainerRef} className="flex w-full justify-center" />
-      {isLoadingScript ? (
-        <div className="absolute inset-0" role="status" aria-label="Loading Google sign-in">
-          <Skeleton className="h-full w-full rounded-full" />
-        </div>
-      ) : null}
-      {isPending ? (
-        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-full border bg-background text-sm text-muted-foreground" role="status">
-          <Spinner className="mr-2" />
+    <>
+      <div className="relative flex min-h-11 w-full items-center justify-center">
+        <div ref={buttonContainerRef} className="flex w-full justify-center" />
+        {isLoadingScript ? (
+          <div className="absolute inset-0" role="status" aria-label="Loading Google sign-in">
+            <Skeleton className="h-full w-full rounded-full" />
+          </div>
+        ) : null}
+        {isPending ? (
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-full border bg-background text-sm text-muted-foreground" role="status">
+            <Spinner className="mr-2" />
           Signing in with Google…
-        </div>
-      ) : null}
-    </div>
+          </div>
+        ) : null}
+      </div>
+      <AuthFormDivider />
+    </>
   );
 }

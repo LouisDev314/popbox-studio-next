@@ -241,6 +241,49 @@ describe('CheckoutSuccessEffects', () => {
     }
   });
 
+  it('keeps polling for about a minute, then offers Refresh and Contact without a double charge', async () => {
+    vi.mocked(QueryConfigs.fetchCheckoutSuccess).mockClear();
+    vi.mocked(QueryConfigs.fetchCheckoutSuccess).mockResolvedValue({
+      data: {
+        data: {
+          pending: true,
+          retryable: true,
+          publicId: 'pbs-ORDER',
+          status: 'pending_payment',
+          message: 'Your payment was received. We are preparing your order details now.',
+        },
+      },
+    } as Awaited<ReturnType<typeof QueryConfigs.fetchCheckoutSuccess>>);
+    vi.useFakeTimers();
+
+    try {
+      renderWithProviders(
+        <CheckoutSuccessFinalizing
+          message="Your payment was received. We are preparing your order details now."
+          sessionId="cs_test_123"
+        />,
+      );
+
+      expect(screen.getByRole('status')).toHaveTextContent('Finalizing your order…');
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(31_000);
+      });
+
+      expect(vi.mocked(QueryConfigs.fetchCheckoutSuccess).mock.calls.length).toBeGreaterThanOrEqual(11);
+      expect(screen.getByRole('status')).toHaveTextContent('you won’t be charged twice');
+      expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Contact Support' })).toHaveAttribute('href', '/contact');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps confirmation content hidden until local cart and wishlist cleanup completes', async () => {
     act(() => {
       addCartItem();

@@ -7,6 +7,9 @@ import {
   getValidatedCheckoutUrl,
   isCanadianProvinceCode,
   shouldConfirmSuggestedAddress,
+  formatCanadianPostalCode,
+  getProvinceForPostalCode,
+  isCanadianPostalCode,
 } from '@/utils/checkout';
 import type { IOrderDetail } from '@/interfaces/order';
 import {
@@ -442,5 +445,26 @@ describe('shouldConfirmSuggestedAddress', () => {
       postalCode: 'V6B1A1',
       province: 'BC',
     })).toBe(false);
+  });
+});
+
+describe('Canadian postal codes', () => {
+  it('accepts real formats and rejects others', () => {
+    expect(isCanadianPostalCode('T2P 1J9')).toBe(true);
+    expect(isCanadianPostalCode('t2p-1j9')).toBe(true);
+    expect(isCanadianPostalCode('12345')).toBe(false);
+    expect(isCanadianPostalCode('D2P 1J9')).toBe(false);
+  });
+
+  it('formats valid codes and leaves other input alone', () => {
+    expect(formatCanadianPostalCode(' m5h2m9 ')).toBe('M5H 2M9');
+    expect(formatCanadianPostalCode('1234')).toBe('1234');
+  });
+
+  it('maps prefixes to provinces, including the territories', () => {
+    expect(getProvinceForPostalCode('V6B 1A1')).toBe('BC');
+    expect(getProvinceForPostalCode('X0A 0H0')).toBe('NU');
+    expect(getProvinceForPostalCode('X1A 2P7')).toBe('NT');
+    expect(getProvinceForPostalCode('bad')).toBeNull();
   });
 });

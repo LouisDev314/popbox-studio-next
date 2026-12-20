@@ -20,11 +20,30 @@ export type CheckoutAddressErrorCode =
   | 'ADDRESS_VALIDATION_IN_PROGRESS'
   | 'ADDRESS_VALIDATION_UNAVAILABLE';
 
+const CHECKOUT_ADDRESS_FIELDS = ['fullName', 'line1', 'line2', 'city', 'province', 'postalCode'] as const;
+export type CheckoutAddressField = (typeof CHECKOUT_ADDRESS_FIELDS)[number];
+
 interface ICheckoutAddressErrorDetails {
   code: CheckoutAddressErrorCode;
   message: string;
   suggestedAddress: SuggestedShippingAddress | null;
   addressProof?: string;
+  /** The address field the backend blamed, so the form can mark it. */
+  field?: CheckoutAddressField;
+}
+
+function isCheckoutAddressField(value: string): value is CheckoutAddressField {
+  return (CHECKOUT_ADDRESS_FIELDS as readonly string[]).includes(value);
+}
+
+/** The backend's own field message for ADDRESS_INVALID (e.g. "Enter a valid Canadian postal code."). */
+function getInvalidAddressField(errors: Record<string, unknown>): { field: CheckoutAddressField; message: string } | null {
+  const message = getStringField(errors, 'message');
+  const fieldErrors = errors.fieldErrors;
+  if (!message || !isObject(fieldErrors)) return null;
+
+  const field = Object.keys(fieldErrors).find(isCheckoutAddressField);
+  return field ? { field, message } : null;
 }
 
 const CHECKOUT_ADDRESS_ERROR_MESSAGES: Record<CheckoutAddressErrorCode, string> = {
@@ -210,6 +229,11 @@ export function getCheckoutAddressError(
     };
   }
 
+  const invalidField = code === 'ADDRESS_INVALID' ? getInvalidAddressField(errors) : null;
+  if (invalidField) {
+    return { code, message: invalidField.message, suggestedAddress: null, field: invalidField.field, ...proof };
+  }
+
   return {
     code,
     message: CHECKOUT_ADDRESS_ERROR_MESSAGES[code],
@@ -217,6 +241,10 @@ export function getCheckoutAddressError(
     ...proof,
   };
 }
+
+/** Network or server failure: the customer's details are not the problem. */
+export const CHECKOUT_QUOTE_UNREACHABLE_MESSAGE =
+  'We couldn’t reach our pricing service. Your details look fine, so please try again.';
 
 export function getCheckoutQuoteErrorMessage(
   error: AxiosError<IBaseApiResponse<unknown>>,
@@ -232,6 +260,10 @@ export function getCheckoutQuoteErrorMessage(
       error,
       'A selected variant is no longer available. Review your cart and try again.',
     );
+  }
+
+  if (!error.response || error.response.status >= HttpStatusCode.InternalServerError) {
+    return CHECKOUT_QUOTE_UNREACHABLE_MESSAGE;
   }
 
   return 'We couldn’t estimate tax for this address. Review your shipping details and try again.';

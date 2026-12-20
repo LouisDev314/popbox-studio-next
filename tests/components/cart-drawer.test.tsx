@@ -90,7 +90,7 @@ describe('CartDrawer', () => {
 
     expect(fetchSettings).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Open cart' }));
-    await screen.findByText(/\$77\.00 in Calgary/);
+    await screen.findByText(/away from free shipping across Canada/);
 
     expect(fetchSettings).toHaveBeenCalledOnce();
   });
@@ -196,10 +196,51 @@ describe('CartDrawer', () => {
     renderWithProviders(<CartDrawerHarness />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Open cart' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Remove .* from cart$/ }));
 
     expect(useCartStore.getState().items).toHaveLength(0);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('offers Undo in place of a removed line and focuses it', async () => {
+    act(() => {
+      useCartStore.setState({
+        hasHydrated: true,
+        invalidItems: [],
+        items: [createCartItem()],
+      });
+    });
+
+    renderWithProviders(<CartDrawerHarness />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open cart' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Remove .* from cart$/ }));
+
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo).toHaveFocus();
+    expect(screen.getByTestId('cart-removed-line')).toHaveTextContent(/^Removed .+\./);
+
+    await userEvent.click(undo);
+
+    expect(useCartStore.getState().items).toHaveLength(1);
+    expect(screen.queryByTestId('cart-removed-line')).not.toBeInTheDocument();
+  });
+
+  it('clears the cart in one press', async () => {
+    act(() => {
+      useCartStore.setState({
+        hasHydrated: true,
+        invalidItems: [],
+        items: [createCartItem()],
+      });
+    });
+
+    renderWithProviders(<CartDrawerHarness />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open cart' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear cart' }));
+
+    expect(useCartStore.getState().items).toHaveLength(0);
   });
 
   it('shows a shipping and returns reminder for standard carts in the drawer', async () => {
@@ -246,7 +287,7 @@ describe('CartDrawer', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('shows compact generic regional policy in the drawer footer', async () => {
+  it('shows a single nationwide shipping line in the drawer footer', async () => {
     act(() => {
       useCartStore.setState({
         hasHydrated: true,
@@ -259,11 +300,9 @@ describe('CartDrawer', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Open cart' }));
 
-    expect(screen.getByText('Calculated after details are provided')).toBeInTheDocument();
-    expect(await screen.findByText(/\$77\.00 in Calgary/)).toBeInTheDocument();
-    expect(screen.getByText(/\$88\.00 in Alberta/)).toBeInTheDocument();
-    expect(screen.getByText(/\$149\.00 across Canada/)).toBeInTheDocument();
-    expect(screen.queryByText('$15.99')).not.toBeInTheDocument();
+    expect(screen.getByText('Calculated at checkout')).toBeInTheDocument();
+    expect(await screen.findByText(/away from free shipping across Canada/)).toBeInTheDocument();
+    expect(screen.queryByText(/in Calgary/)).not.toBeInTheDocument();
     expect(screen.queryByText(/tax/i)).not.toBeInTheDocument();
   });
 
@@ -299,13 +338,14 @@ describe('CartDrawer', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Open cart' }));
 
-    expect(screen.getByText('Calculated after details are provided')).toBeInTheDocument();
-    expect(await screen.findByText(/\$77\.00 in Calgary/)).toBeInTheDocument();
+    expect(screen.getByText('Calculated at checkout')).toBeInTheDocument();
+    expect(await screen.findByText('Free shipping across Canada.')).toBeInTheDocument();
+    expect(screen.queryByText(/on orders over/)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Free$/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Free shipping unlocked/)).not.toBeInTheDocument();
   });
 
-  it('shows a kuji-specific reminder in the drawer when kuji items are present', async () => {
+  it('keeps the drawer footer free of the kuji final-sale reminder', async () => {
     act(() => {
       useCartStore.setState({
         hasHydrated: true,
@@ -318,7 +358,7 @@ describe('CartDrawer', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Open cart' }));
 
-    expect(screen.getByText(/Kuji items are random draw and final sale/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Kuji items are random draw and final sale/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Shipping & Returns' })).toHaveAttribute('href', '/legal/shipping-returns');
   });
 });

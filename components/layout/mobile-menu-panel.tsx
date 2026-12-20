@@ -124,7 +124,7 @@ export function MobileMenuPanel(props: IMobileMenuPanelProps) {
             {hasHydrated && auth.status === 'signedOut' ? (
               <Button asChild className="w-full">
                 <Link href={buildSignInHref(currentPath)} onClick={props.onNavigate}>
-                  Sign In / Create Account
+                  Sign in / Create account
                 </Link>
               </Button>
             ) : null}
