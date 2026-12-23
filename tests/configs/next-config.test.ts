@@ -218,8 +218,8 @@ describe('Next.js redirects', () => {
 
 describe('Next.js image optimization', () => {
   it('uses the restrained variants needed by storefront and fixed thumbnails', () => {
-    expect(nextConfig.images?.deviceSizes).toEqual([414, 640, 768, 828, 1024, 1280, 1536, 1920]);
-    expect(nextConfig.images?.imageSizes).toEqual([32, 48, 64, 96, 128, 256]);
+    expect(nextConfig.images?.deviceSizes).toEqual([414, 640, 828, 1024, 1280, 1920]);
+    expect(nextConfig.images?.imageSizes).toEqual([32, 64, 128, 256]);
     expect(nextConfig.images?.formats).toEqual(['image/webp']);
     expect(nextConfig.images?.qualities).toEqual([75]);
     expect(nextConfig.images?.minimumCacheTTL).toBe(2678400);
