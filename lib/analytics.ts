@@ -13,7 +13,12 @@ export const ANALYTICS_READY_EVENT = 'popbox:analytics-ready';
 const PURCHASE_STORAGE_KEY = 'popbox_ga_purchase_ids';
 const MAX_STORED_PURCHASE_IDS = 100;
 const SENSITIVE_SEARCH_PATTERN = /(?:@|\b(?:token|session|password|secret|stripe|access[_-]?key)\b|https?:\/\/|[A-Za-z0-9_-]{32,})/i;
+const CAMPAIGN_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const;
+// Measured URL-encoded, so all five tags stay well inside GA4's 1,000-character page_location limit.
+const MAX_CAMPAIGN_VALUE_LENGTH = 100;
 const recordedPurchaseIds = new Set<string>();
+// Read once per document load, so accepting consent after a client-side navigation still credits the link.
+let landingCampaignQuery = readCampaignQuery();
 
 type Gtag = (...args:
   | [command: 'js', timestamp: Date]
@@ -187,6 +192,27 @@ function getAnalyticsPath(pathname: string): string {
   return path.replace(/^(\/(?:account\/|admin\/)?orders)\/[^/]+(?=\/|$)/, '$1/:order');
 }
 
+/** Keeps only the allowlisted campaign tags; every other query parameter may be private and is dropped. */
+function readCampaignQuery(): string {
+  if (typeof window === 'undefined') {
+    return '';
+  }
+
+  const searchParams = new URLSearchParams(window.location.search);
+  const tags: string[] = [];
+
+  for (const name of CAMPAIGN_PARAMS) {
+    const value = searchParams.get(name)?.trim();
+    const tag = value ? new URLSearchParams({ [name]: value }).toString() : '';
+
+    if (tag && tag.length - `${name}=`.length <= MAX_CAMPAIGN_VALUE_LENGTH) {
+      tags.push(tag);
+    }
+  }
+
+  return tags.length > 0 ? `?${tags.join('&')}` : '';
+}
+
 function getAnalyticsReferrer(): string {
   let referrer: URL;
   try {
@@ -204,7 +230,7 @@ function getAnalyticsReferrer(): string {
 
 function getAnalyticsUrlDefaults(pathname: string) {
   return {
-    page_location: `${window.location.origin}${pathname}`,
+    page_location: `${window.location.origin}${pathname}${landingCampaignQuery}`,
     page_referrer: getAnalyticsReferrer(),
   };
 }
@@ -286,10 +312,17 @@ export function trackPageView(pathname: string): boolean {
   }
 
   const pagePath = getAnalyticsPath(pathname);
-  return sendEvent('page_view', {
+  const sent = sendEvent('page_view', {
     page_path: pagePath,
     page_title: document.title,
   }, getAnalyticsUrlDefaults(pagePath));
+
+  if (sent) {
+    // Campaign tags belong to the landing page view only.
+    landingCampaignQuery = '';
+  }
+
+  return sent;
 }
 
 export function trackViewItem(product: AnalyticsProduct): boolean {
@@ -500,4 +533,5 @@ export function trackPurchaseOnce(
 
 export function resetAnalyticsStateForTests(): void {
   recordedPurchaseIds.clear();
+  landingCampaignQuery = readCampaignQuery();
 }

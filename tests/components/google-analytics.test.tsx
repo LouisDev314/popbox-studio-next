@@ -5,6 +5,7 @@ import {
   GoogleAnalytics,
   OperationalAnalytics,
 } from '@/components/analytics/google-analytics';
+import { resetAnalyticsStateForTests } from '@/lib/analytics';
 
 vi.mock('@vercel/analytics/next', () => ({
   Analytics: () => <div data-testid="vercel-analytics" />,
@@ -14,17 +15,42 @@ vi.mock('@vercel/speed-insights/next', () => ({
   SpeedInsights: () => <div data-testid="speed-insights" />,
 }));
 
+const route = vi.hoisted(() => ({ pathname: '', search: '' }));
+
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/checkout/success',
-  useSearchParams: () => new URLSearchParams('session_id=private-stripe-session'),
+  usePathname: () => route.pathname,
+  useSearchParams: () => new URLSearchParams(route.search),
 }));
 
 vi.mock('next/script', () => ({
   default: ({ id, src }: { id: string; src: string }) => <div data-script-id={id} data-script-src={src} />,
 }));
 
+function navigateTo(pathname: string, search = '') {
+  route.pathname = pathname;
+  route.search = search;
+  window.history.replaceState(null, '', search ? `${pathname}?${search}` : pathname);
+}
+
+/** Simulates a fresh document load on the given URL. */
+function landOn(pathname: string, search = '') {
+  navigateTo(pathname, search);
+  resetAnalyticsStateForTests();
+}
+
+function getQueuedCommands() {
+  return (window.dataLayer ?? []).map((entry) => Array.from(entry as ArrayLike<unknown>));
+}
+
+function getPageLocations() {
+  return getQueuedCommands()
+    .filter((entry) => entry[0] === 'event' && entry[1] === 'page_view')
+    .map((entry) => (entry[2] as Record<string, unknown>).page_location);
+}
+
 describe('GoogleAnalytics', () => {
   beforeEach(() => {
+    landOn('/checkout/success', 'session_id=private-stripe-session');
     window.localStorage.clear();
     delete window.__popboxGaInitialized;
     delete window.__popboxGaReady;
@@ -73,7 +99,7 @@ describe('GoogleAnalytics', () => {
     expect(window.localStorage.getItem('popbox_analytics_consent')).toBe('accepted');
     expect(screen.queryByRole('dialog', { name: 'Analytics cookie preferences' })).not.toBeInTheDocument();
     expect(container.querySelectorAll('[data-script-id="popbox-google-analytics"]')).toHaveLength(1);
-    expect((window.dataLayer ?? []).map((entry) => Array.from(entry as ArrayLike<unknown>))).toEqual(
+    expect(getQueuedCommands()).toEqual(
       expect.arrayContaining([
         expect.arrayContaining(['config', 'G-N3TZG44VCT']),
         expect.arrayContaining(['event', 'page_view']),
@@ -109,14 +135,56 @@ describe('GoogleAnalytics', () => {
     window.localStorage.setItem('popbox_analytics_consent', 'accepted');
     render(<GoogleAnalytics debugMode={true} measurementId="G-N3TZG44VCT" />);
 
-    const queuedCommands = (window.dataLayer ?? []).map((entry) => Array.from(entry as ArrayLike<unknown>));
-    const pageView = queuedCommands.find((entry) => entry[0] === 'event' && entry[1] === 'page_view');
+    const pageView = getQueuedCommands().find((entry) => entry[0] === 'event' && entry[1] === 'page_view');
 
     expect(pageView?.[2]).toMatchObject({
       page_location: 'http://localhost:3000/checkout/success',
       page_path: '/checkout/success',
     });
     expect(JSON.stringify(pageView)).not.toContain('private-stripe-session');
+  });
+
+  it('credits campaign tags to the landing page view and not to later navigation', () => {
+    window.localStorage.setItem('popbox_analytics_consent', 'accepted');
+    landOn('/products', 'utm_source=instagram&utm_content=story&token=private-token');
+    const { rerender } = render(<GoogleAnalytics debugMode={false} measurementId="G-N3TZG44VCT" />);
+
+    navigateTo('/products', 'utm_source=instagram&utm_content=story&token=private-token&type=kuji');
+    rerender(<GoogleAnalytics debugMode={false} measurementId="G-N3TZG44VCT" />);
+    navigateTo('/cart');
+    rerender(<GoogleAnalytics debugMode={false} measurementId="G-N3TZG44VCT" />);
+
+    expect(getPageLocations()).toEqual([
+      'http://localhost:3000/products?utm_source=instagram&utm_content=story',
+      'http://localhost:3000/products',
+      'http://localhost:3000/cart',
+    ]);
+    expect(JSON.stringify(getQueuedCommands())).not.toContain('private-token');
+  });
+
+  it('sends nothing before consent, then credits the landing link even after navigating', () => {
+    landOn('/', 'utm_source=tiktok&utm_campaign=rakkucon_holiday_2026');
+    const { rerender } = render(<GoogleAnalytics debugMode={false} measurementId="G-N3TZG44VCT" />);
+    navigateTo('/products');
+    rerender(<GoogleAnalytics debugMode={false} measurementId="G-N3TZG44VCT" />);
+
+    expect(window.dataLayer).toEqual([]);
+    expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toContain('utm_');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+
+    expect(getPageLocations()).toEqual([
+      'http://localhost:3000/products?utm_source=tiktok&utm_campaign=rakkucon_holiday_2026',
+    ]);
+  });
+
+  it('never sends campaign tags when consent is declined', () => {
+    landOn('/', 'utm_source=tiktok');
+    render(<GoogleAnalytics debugMode={false} measurementId="G-N3TZG44VCT" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+
+    expect(window.dataLayer).toEqual([]);
   });
 
   it('deactivates GA4 when the storefront analytics lifecycle unmounts', () => {

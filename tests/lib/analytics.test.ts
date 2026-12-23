@@ -62,6 +62,16 @@ function getEventCalls() {
   return vi.mocked(window.gtag!).mock.calls.filter(([command]) => command === 'event');
 }
 
+function getPageLocations() {
+  return getEventCalls().map((call) => (call[2] as Record<string, unknown>).page_location);
+}
+
+/** Simulates a fresh document load on the given URL. */
+function landOn(url: string) {
+  window.history.replaceState(null, '', url);
+  resetAnalyticsStateForTests();
+}
+
 describe('GA4 analytics helpers', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -70,7 +80,7 @@ describe('GA4 analytics helpers', () => {
     window.__popboxGaStorefrontActive = true;
     window.dataLayer = [];
     window.gtag = vi.fn();
-    resetAnalyticsStateForTests();
+    landOn('/');
   });
 
   it('converts valid cents to exact CAD decimal values and rejects malformed values', () => {
@@ -180,6 +190,97 @@ describe('GA4 analytics helpers', () => {
       page_location: pageLocation,
       page_path: '/orders/:order/tickets',
     }));
+  });
+
+  it('keeps the five campaign tags and drops every other query parameter and hash', () => {
+    landOn('/products?utm_source=instagram&token=private-token&utm_medium=social&email=private%40example.com'
+      + '&utm_campaign=rakkucon_holiday_2026&utm_content=story&utm_term=kuji&utm_id=42&fbclid=private-click#private-hash');
+
+    expect(trackPageView('/products')).toBe(true);
+
+    const pageLocation = `${window.location.origin}/products?utm_source=instagram&utm_medium=social`
+      + '&utm_campaign=rakkucon_holiday_2026&utm_content=story&utm_term=kuji';
+    expect(window.gtag).toHaveBeenNthCalledWith(1, 'set', expect.objectContaining({ page_location: pageLocation }));
+    expect(getPageLocations()).toEqual([pageLocation]);
+    expect(getEventCalls()[0]?.[2]).toMatchObject({ page_path: '/products' });
+  });
+
+  it('includes campaign tags in the URL defaults set before configuration', () => {
+    delete window.__popboxGaReady;
+    delete window.gtag;
+    landOn('/?utm_source=tiktok&session_id=private-session');
+
+    initializeGoogleAnalytics('G-N3TZG44VCT', false);
+
+    const commands = (window.dataLayer ?? []).map((entry) => Array.from(entry as ArrayLike<unknown>));
+    expect(commands[1]).toEqual(['set', expect.objectContaining({
+      page_location: `${window.location.origin}/?utm_source=tiktok`,
+    })]);
+  });
+
+  it('sends campaign tags with the landing page view only', () => {
+    landOn('/products?utm_source=facebook&utm_content=first_comment');
+
+    trackPageView('/products');
+    // The tagged URL is still in the address bar, as it is after filtering or going back.
+    trackPageView('/products');
+    trackPageView('/cart');
+
+    expect(getPageLocations()).toEqual([
+      `${window.location.origin}/products?utm_source=facebook&utm_content=first_comment`,
+      `${window.location.origin}/products`,
+      `${window.location.origin}/cart`,
+    ]);
+    expect(window.gtag).toHaveBeenLastCalledWith('event', 'page_view', expect.anything());
+    expect(vi.mocked(window.gtag!).mock.calls.at(-2)).toEqual(['set', expect.objectContaining({
+      page_location: `${window.location.origin}/cart`,
+    })]);
+  });
+
+  it('keeps campaign tags for the first page view that analytics accepts', () => {
+    landOn('/?utm_source=instagram');
+    window.__popboxGaReady = false;
+    expect(trackPageView('/')).toBe(false);
+
+    window.history.replaceState(null, '', '/products');
+    window.__popboxGaReady = true;
+    expect(trackPageView('/products')).toBe(true);
+
+    expect(getPageLocations()).toEqual([`${window.location.origin}/products?utm_source=instagram`]);
+  });
+
+  it('still redacts order references and private parameters on tagged order links', () => {
+    landOn('/orders/PBX-PRIVATE-1/tickets?token=private-token&utm_source=email');
+
+    trackPageView('/orders/PBX-PRIVATE-1/tickets');
+
+    expect(getPageLocations()).toEqual([`${window.location.origin}/orders/:order/tickets?utm_source=email`]);
+    expect(JSON.stringify(vi.mocked(window.gtag!).mock.calls)).not.toMatch(/PBX-PRIVATE-1|private-token/);
+  });
+
+  it.each([
+    ['no query', '/products'],
+    ['only other parameters', '/products?type=kuji&session_id=private-session'],
+    ['blank tags', '/products?utm_source=&utm_medium=%20'],
+    ['a tag over 100 characters', `/products?utm_campaign=${'a'.repeat(101)}`],
+    ['a tag over 100 characters once encoded', `/products?utm_campaign=${encodeURIComponent('賞'.repeat(12))}`],
+  ])('sends a bare page location with %s', (_case, url) => {
+    landOn(url);
+
+    trackPageView('/products');
+
+    expect(getPageLocations()).toEqual([`${window.location.origin}/products`]);
+  });
+
+  it('keeps a 100-character tag and safely re-encodes its value', () => {
+    const campaign = 'a'.repeat(100);
+    landOn(`/products?utm_campaign=${campaign}&utm_content=story%26token%3Dx`);
+
+    trackPageView('/products');
+
+    expect(getPageLocations()).toEqual([
+      `${window.location.origin}/products?utm_campaign=${campaign}&utm_content=story%26token%3Dx`,
+    ]);
   });
 
   it('blocks admin page views and ecommerce events after the storefront layout deactivates GA4', () => {
