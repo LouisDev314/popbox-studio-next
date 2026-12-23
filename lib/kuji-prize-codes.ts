@@ -125,7 +125,7 @@ export function groupKujiPrizesByTier(prizes: IKujiPrize[]): Array<{
 }
 
 export function formatKujiPrizeQuantity(remainingQuantity: number, initialQuantity: number): string {
-  return `${remainingQuantity} / ${initialQuantity}`;
+  return `${remainingQuantity} of ${initialQuantity} left`;
 }
 
 export function getPrizeTierLabel(prizeTier: string | null | undefined): string {

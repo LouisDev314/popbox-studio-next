@@ -62,4 +62,23 @@ describe('PublicLegalPage', () => {
 
     expect(screen.queryByRole('heading', { name: /Shipping rates across Canada/i })).not.toBeInTheDocument();
   });
+
+  it('renders section titles and bullet lists as real headings and lists, not literal dashes', () => {
+    render(
+      <PublicLegalPage
+        doc={createLegalDocument({
+          type: 'terms',
+          title: 'Terms of Service',
+          content: '1. Overview\n\nWelcome.\n\n---\n\n2. Use\n\nYou must not:\n- break laws\n- commit fraud',
+        })}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { level: 2, name: '1. Overview' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: '2. Use' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['break laws', 'commit fraud']);
+    expect(screen.queryByText('---')).not.toBeInTheDocument();
+    expect(screen.queryByText(/- break laws/)).not.toBeInTheDocument();
+  });
 });
+

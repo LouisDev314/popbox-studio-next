@@ -10,9 +10,14 @@ interface IStorefrontHomeProps {
   homeData: IHomepageData;
 }
 
+// The carousel shows the first featured products; the Featured grid continues with the rest instead of repeating them.
+const CAROUSEL_FEATURED_COUNT = 6;
+
 export function StorefrontHome(props: IStorefrontHomeProps) {
   const { featured, trendingNow, allProductsPreview } = props.homeData;
   const hasFeatured = featured.length > 0;
+  const carouselProducts = featured.slice(0, CAROUSEL_FEATURED_COUNT);
+  const featuredGridProducts = featured.slice(CAROUSEL_FEATURED_COUNT);
 
   return (
     <div className="w-full">
@@ -21,12 +26,12 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
           <h1 className="sr-only">
             PopBox Studio anime merchandise and Ichiban Kuji
           </h1>
-          <StorefrontFeaturedCarouselClient featuredProducts={featured} />
+          <StorefrontFeaturedCarouselClient featuredProducts={carouselProducts} />
         </>
       ) : (
         <StorefrontHero
           title="Discover Anime Merchandise"
-          subtitle="Your exclusive source for Ichiban Kuji and authentic anime merchandise."
+          subtitle="Your source for Ichiban Kuji and authentic anime merchandise."
           ctaText="Shop Now"
           ctaLink="/products"
         />
@@ -38,7 +43,7 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
         <HomeProductSection
           listId="home_featured"
           title="Featured"
-          products={featured}
+          products={featuredGridProducts}
           limit={8}
           className="mb-16"
           headerClassName="mb-4 md:mb-6"

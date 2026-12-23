@@ -24,6 +24,8 @@ interface TicketDrawingProps {
   publicId: string;
   orderHref?: string;
   completeMessage?: string;
+  /** Shown before every ticket is revealed, so first-timers know what to do and what to expect. */
+  pendingMessage?: string;
   skipPostVideoResults?: boolean;
   completionAction?: ReactNode;
   fetchTickets?: typeof QueryConfigs.fetchGuestTickets;
@@ -612,7 +614,7 @@ export default function TicketDrawing({
             <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
               {allRevealed
                 ? props.completeMessage ?? 'All your prizes have been revealed! They will be shipped to you soon.'
-                : null}
+                : props.pendingMessage ?? 'Open a ticket to reveal it, or use Reveal All. Results are final, and your prizes ship with your order.'}
             </p>
             {allRevealed && viewData.includesLastOnePrize ? (
               <p className="mt-2 font-semibold text-primary">You also received the Last One Prize.</p>

@@ -68,7 +68,7 @@ function TagCheckboxRow(props: ITagCheckboxRowProps) {
   return (
     <label
       className={cn(
-        'group flex cursor-pointer items-start gap-3 rounded-xl py-2 text-sm transition-colors',
+        'group flex cursor-pointer items-center gap-3 rounded-xl py-2 text-sm transition-colors',
         props.variant === 'drawer'
           ? 'min-h-11 text-[15px] leading-6 text-foreground'
           : 'text-foreground',
@@ -80,8 +80,8 @@ function TagCheckboxRow(props: ITagCheckboxRowProps) {
         onCheckedChange={props.onChange}
         className={cn(
           props.variant === 'drawer'
-            ? 'mt-0.5 size-5 rounded-[6px] border-border/80 data-[checked]:border-primary data-[checked]:bg-primary data-[checked]:text-primary-foreground [&_[data-slot=checkbox-indicator]>svg]:size-3.5'
-            : 'mt-0.5 border-border/80 data-[checked]:border-primary data-[checked]:bg-primary data-[checked]:text-primary-foreground',
+            ? 'size-5 shrink-0 rounded-[6px] border-border/80 data-[checked]:border-primary data-[checked]:bg-primary data-[checked]:text-primary-foreground [&_[data-slot=checkbox-indicator]>svg]:size-3.5'
+            : 'shrink-0 border-border/80 data-[checked]:border-primary data-[checked]:bg-primary data-[checked]:text-primary-foreground',
         )}
       />
       <span className="min-w-0 flex-1 leading-snug">{props.label}</span>
@@ -202,12 +202,8 @@ export function FilterPanelContent(props: IFilterPanelContentProps) {
                 ) : null}
               </div>
 
-              <div
-                className={cn(
-                  'space-y-1',
-                  group.tags.length > 8 && 'max-h-72 overflow-y-auto pr-1',
-                )}
-              >
+              {/* No nested scroll box: the panel scrolls as one region (sidebar) or inside the drawer. */}
+              <div className="space-y-1">
                 {group.tags.map((tag) => (
                   <TagCheckboxRow
                     key={tag.id}
@@ -227,7 +223,7 @@ export function FilterPanelContent(props: IFilterPanelContentProps) {
           <>
             <Separator className="bg-border/70" />
             <div className="text-sm text-muted-foreground">
-              Tags are not available for this catalog yet.
+              No filters for these products.
             </div>
           </>
         ) : null}

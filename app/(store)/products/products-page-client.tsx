@@ -2,6 +2,7 @@
 
 import { type MouseEvent, useEffect, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { IProductListPage, ITag, productType } from '@/interfaces/product';
 import { getStorefrontSortHref, isFeaturedSortAvailable } from '@/components/layout/store-navigation';
 import { ProductGridDense, ProductGridDenseSkeleton } from '@/components/product/product-grid-dense';
@@ -49,6 +50,8 @@ interface IProductsResultsProps {
   isInitialError: boolean;
   listId: string;
   listName: string;
+  /** Offered in the empty state when filters caused it. */
+  onClearFilters?: () => void;
   products: IProductListPage['items'];
 }
 
@@ -138,8 +141,13 @@ function ProductsResults(props: IProductsResultsProps) {
 
   if (props.products.length === 0) {
     return (
-      <div className="rounded-[28px] border border-dashed border-border bg-muted/30 py-20 text-center">
+      <div className="rounded-[28px] border border-dashed border-border bg-muted/30 px-6 py-20 text-center">
         <p className="text-lg text-muted-foreground">No products found matching your criteria.</p>
+        {props.onClearFilters ? (
+          <Button type="button" variant="outline" className="mt-5 rounded-full px-6" onClick={props.onClearFilters}>
+            Clear filters
+          </Button>
+        ) : null}
       </div>
     );
   }
@@ -235,6 +243,7 @@ function ProductsListingSection(props: IProductsListingSectionProps) {
           isInitialError={props.isInitialError}
           listId={props.listId}
           listName={props.listName}
+          onClearFilters={props.onClearFilters}
           products={props.products}
         />
       )}
@@ -314,8 +323,9 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
       ? `${props.basePath ?? '/products'}?${nextQueryString}`
       : (props.basePath ?? '/products');
 
+    // push, not replace: each filter change is a history step, so Back undoes it instead of leaving the listing.
     startRouteTransition(() => {
-      router.replace(nextUrl, { scroll: false });
+      router.push(nextUrl, { scroll: false });
     });
   };
 
@@ -363,7 +373,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
     }
 
     startRouteTransition(() => {
-      router.replace(getStorefrontSortHref({
+      router.push(getStorefrontSortHref({
         pathname,
         searchParams,
         sort: normalizedSort,
@@ -466,6 +476,14 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
           <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-[2.75rem]">
             {pageTitle}
           </h1>
+          {props.initialType === 'kuji' && !props.initialCollection ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              New to Kuji?{' '}
+              <Link href="/ichiban-kuji" className="font-medium text-foreground underline-offset-4 hover:underline">
+                See how it works
+              </Link>
+            </p>
+          ) : null}
         </div>
 
         <div className="flex items-center gap-3 self-start lg:self-auto">
@@ -532,6 +550,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
           isRoutePending={isRoutePending}
           listId={listId}
           listName={pageTitle}
+          onClearFilters={hasActiveFilters ? handleClearAllFilters : undefined}
           onPageChange={handlePageChange}
           pendingSkeletonCount={pendingSkeletonCount}
           products={products}

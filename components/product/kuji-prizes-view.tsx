@@ -4,12 +4,14 @@ import { Tickets } from 'lucide-react';
 import { KujiPrizeTiles, type IKujiPrizeTileItem } from '@/components/kuji/kuji-prize-tiles';
 import { IKujiPrize } from '@/interfaces/product';
 import {
+  getPrizeBadgeClasses,
   getPrizeStockClasses,
 } from '@/lib/utils';
 import {
   formatKujiPrizeQuantity,
   getPrizeTierLabel,
   groupKujiPrizesByTier,
+  isLastOnePrizeTier,
 } from '@/lib/kuji-prize-codes';
 
 interface IKujiPrizesViewProps {
@@ -27,6 +29,8 @@ function toPrizeTile(prize: IKujiPrize): IKujiPrizeTileItem {
     isSoldOut: prize.remainingQuantity <= 0,
     stockClassName: getPrizeStockClasses(prize.remainingQuantity),
     stockLabel: formatKujiPrizeQuantity(prize.remainingQuantity, prize.initialQuantity),
+    tierClassName: getPrizeBadgeClasses(prize.prizeTier),
+    tierLabel: getPrizeTierLabel(prize.prizeTier),
   };
 }
 
@@ -35,32 +39,26 @@ export function KujiPrizesView(props: IKujiPrizesViewProps) {
     return null;
   }
 
-  const prizeGroups = groupKujiPrizesByTier(props.prizes);
+  // One grid in tier order: single-prize tiers no longer leave most of a row empty.
+  const prizeTiles = groupKujiPrizesByTier(props.prizes).flatMap((group) => group.items.map(toPrizeTile));
+  const hasLastOnePrize = props.prizes.some((prize) => isLastOnePrizeTier(prize.prizeTier));
 
   return (
     <div className="mt-8 rounded-2xl border border-border/50 bg-card p-6 shadow-sm sm:p-8">
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex items-start gap-3">
         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
           <Tickets className="h-5 w-5" />
         </div>
-        <h2 className="text-2xl font-bold tracking-tight">Prizes List</h2>
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight">Prizes List</h2>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            Each ticket draws one prize at random from what&apos;s left.
+            {hasLastOnePrize ? ' The Last One Prize goes to whoever buys the final ticket.' : ''}
+          </p>
+        </div>
       </div>
 
-      <div className="space-y-8">
-        {prizeGroups.map((group) => {
-          const headingId = `kuji-prize-tier-${group.tier.toLowerCase() || 'unknown'}`;
-
-          return (
-            <section key={group.tier} aria-labelledby={headingId} className="space-y-4">
-              <h3 id={headingId} className="text-lg font-semibold tracking-tight text-foreground">
-                {getPrizeTierLabel(group.tier)}
-              </h3>
-
-              <KujiPrizeTiles items={group.items.map(toPrizeTile)} />
-            </section>
-          );
-        })}
-      </div>
+      <KujiPrizeTiles items={prizeTiles} />
     </div>
   );
 }

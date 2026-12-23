@@ -298,9 +298,11 @@ describe('OrderTicketsPageClient', () => {
     expect(screen.getByRole('img', { name: 'Prize One' })).toBeInTheDocument();
     // Screen reader and keyboard users land on the result itself, not on a button.
     expect(screen.getByRole('dialog', { name: 'You won Prize F: Prize One' })).toBeInTheDocument();
-    const resultHeading = within(screen.getByRole('dialog')).getByText('Congratulations');
+    // The prize name is the headline; the celebration line sits above it.
+    const resultHeading = within(screen.getByRole('dialog')).getByRole('heading', { name: /^Congratulations, you won/ });
     expect(resultHeading).toHaveFocus();
     expect(resultHeading).toHaveTextContent('Congratulations, you won Prize F: Prize One');
+    expect(resultHeading).toHaveClass('text-3xl');
   });
 
   it('degrades gracefully to the result when reveal video playback fails', async () => {
@@ -427,7 +429,7 @@ describe('OrderTicketsPageClient', () => {
     });
 
     expect(screen.getByRole('button', { name: 'Reveal Next' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Return' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Prize One' })).toBeInTheDocument();
   });
 
@@ -505,7 +507,7 @@ describe('OrderTicketsPageClient', () => {
     });
 
     expect(screen.getByRole('button', { name: 'Reveal Next' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Return' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Prize Two' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Reveal Next' }));
@@ -540,13 +542,13 @@ describe('OrderTicketsPageClient', () => {
 
     expect(screen.getByRole('button', { name: 'View Results' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reveal Next' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Return' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Prize One' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'View Results' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
     });
 
     expect(screen.getAllByText('Prize One').length).toBeGreaterThan(0);
@@ -587,13 +589,13 @@ describe('OrderTicketsPageClient', () => {
     });
 
     expect(screen.queryByRole('button', { name: 'Reveal Next' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Return' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Prize One' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'View Results' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
     });
 
     expect(screen.getAllByText('Prize One').length).toBeGreaterThan(0);
@@ -677,16 +679,16 @@ describe('OrderTicketsPageClient', () => {
 
     expect(screen.getByRole('button', { name: 'View Results' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reveal Next' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Return' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Prize Two' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'View Results' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
     });
 
-    expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
     expect(screen.getAllByText('Prize One').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Prize Two').length).toBeGreaterThan(0);
   });
@@ -742,11 +744,11 @@ describe('OrderTicketsPageClient', () => {
     await user.click(screen.getByRole('button', { name: 'Skip' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
     });
 
     const revealOverlay = screen.getByRole('dialog', { name: 'Your prizes' });
-    expect(within(revealOverlay).getByRole('heading', { name: 'Congratulations' })).toHaveFocus();
+    expect(within(revealOverlay).getByText('Your prizes', { selector: 'h2[tabindex="-1"]' })).toHaveFocus();
     expect(within(revealOverlay).getByRole('status')).toHaveTextContent('All tickets revealed. 1 prize.');
 
     expect(within(revealOverlay).getByText('Ichiban Kuji Moonlight Parade')).toBeInTheDocument();
@@ -755,10 +757,10 @@ describe('OrderTicketsPageClient', () => {
     expect(summaryPrizeTile).toHaveClass('rounded-[1.15rem]');
     expect(within(summaryPrizeTile).getByText('Prize One')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Return' }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Return' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
     });
 
     await waitFor(() => {

@@ -1,12 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SearchResultsPage from '@/app/(store)/search/results/page';
-import { getPublicSearchResults } from '@/lib/api/public-storefront';
+import { getPublicCollections, getPublicSearchResults } from '@/lib/api/public-storefront';
 import { createProductCard } from '../fixtures';
 
 vi.mock('@/lib/api/public-storefront', () => ({
   SEARCH_RESULTS_MAX_PAGE: 100,
   SEARCH_RESULTS_PAGE_SIZE: 24,
+  getPublicCollections: vi.fn(),
   getPublicSearchResults: vi.fn(),
 }));
 vi.mock('@/components/product/product-grid-dense', () => ({
@@ -28,6 +29,8 @@ async function renderPage(searchParams: Record<string, string>) {
 describe('search results page', () => {
   beforeEach(() => {
     vi.mocked(getPublicSearchResults).mockReset();
+    vi.mocked(getPublicCollections).mockReset();
+    vi.mocked(getPublicCollections).mockResolvedValue([]);
   });
 
   it('states the result count and shows no pagination when everything fits on one page', async () => {
@@ -64,14 +67,31 @@ describe('search results page', () => {
     expect(screen.getByTestId('search-results-summary')).toHaveTextContent('5 results for “figure”');
   });
 
-  it('offers the catalog when nothing matches', async () => {
+  it('offers collections, the catalog and a series request when nothing matches', async () => {
     vi.mocked(getPublicSearchResults).mockResolvedValue({ items: [], nextCursor: null, totalCount: 0 });
+    vi.mocked(getPublicCollections).mockResolvedValue([
+      { id: 'f', name: 'Featured', slug: 'featured', description: null, isActive: true, sortOrder: 0 },
+      { id: 'c', name: 'Chiikawa', slug: 'chiikawa', description: null, isActive: true, sortOrder: 1 },
+    ]);
 
     await renderPage({ q: 'zzzz' });
 
     expect(screen.getByTestId('search-results-summary')).toHaveTextContent('0 results for “zzzz”');
-    expect(screen.getByText('No matching products found.')).toBeInTheDocument();
+    expect(screen.getByText('No products match “zzzz”.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Chiikawa' })).toHaveAttribute('href', '/collections/chiikawa');
+    expect(screen.queryByRole('link', { name: 'Featured' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Browse all products' })).toHaveAttribute('href', '/products');
+    expect(screen.getByRole('link', { name: 'Request this series' })).toHaveAttribute('href', '/contact?series=zzzz');
+  });
+
+  it('still offers a way forward when collections cannot load', async () => {
+    vi.mocked(getPublicSearchResults).mockResolvedValue({ items: [], nextCursor: null, totalCount: 0 });
+    vi.mocked(getPublicCollections).mockRejectedValue(new Error('down'));
+
+    await renderPage({ q: 'zzzz' });
+
+    expect(screen.queryByRole('list', { name: 'Popular collections' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Request this series' })).toBeInTheDocument();
   });
 
   it('explains a failed search in plain words with a way to retry', async () => {

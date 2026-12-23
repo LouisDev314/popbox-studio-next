@@ -115,7 +115,7 @@ const inquiryTypeOptions: Array<{
 const invalidControlClassName =
   '!border-destructive/80 focus-visible:!border-destructive focus-visible:!ring-destructive/20';
 
-export default function ContactPageClient() {
+export default function ContactPageClient(props: { initialRequestedSeries?: string }) {
   const { mutation: sendContactEmail, isPending: isSending } = useCustomizeMutation({
     mutationFn: MutationConfigs.sendContactEmail,
     onSuccess: () => {
@@ -149,7 +149,7 @@ export default function ContactPageClient() {
       email: '',
       inquiryType: 'product-request',
       orderNumber: '',
-      requestedSeries: '',
+      requestedSeries: props.initialRequestedSeries ?? '',
       message: '',
     },
     mode: 'onBlur',

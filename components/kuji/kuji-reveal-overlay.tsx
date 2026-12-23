@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 import { KujiPrizeTiles, type IKujiPrizeTileItem } from '@/components/kuji/kuji-prize-tiles';
 import { KujiRevealPlayer } from '@/components/kuji/kuji-reveal-player';
-import { getPrizeTierLabel } from '@/lib/kuji-prize-codes';
-import { cn } from '@/lib/utils';
+import { compareKujiPrizeTiers, getPrizeTierLabel } from '@/lib/kuji-prize-codes';
+import { cn, getPrizeBadgeClasses } from '@/lib/utils';
 import type { IOrderTicket } from '@/interfaces/order';
 
 export type TKujiRevealOverlayPhase =
@@ -91,8 +91,13 @@ function useFocusOnShow<T extends HTMLElement>(key: string) {
   return ref;
 }
 
+// Best tier first, so the summary reads like a haul rather than a draw log.
 function buildSummaryPrizeTiles(tickets: IOrderTicket[]): IKujiPrizeTileItem[] {
-  return tickets.flatMap((ticket) => {
+  const prizedTickets = tickets
+    .filter((ticket) => ticket.prize)
+    .sort((left, right) => compareKujiPrizeTiers(left.prize?.prizeTier, right.prize?.prizeTier));
+
+  return prizedTickets.flatMap((ticket) => {
     if (!ticket.prize) {
       return [];
     }
@@ -105,6 +110,8 @@ function buildSummaryPrizeTiles(tickets: IOrderTicket[]): IKujiPrizeTileItem[] {
       name: ticket.prize.name,
       prizeCode: ticket.prize.prizeCode,
       prizeTier: ticket.prize.prizeTier,
+      tierClassName: getPrizeBadgeClasses(ticket.prize.prizeTier),
+      tierLabel: getPrizeTierLabel(ticket.prize.prizeTier),
     }];
   });
 }
@@ -170,16 +177,19 @@ function KujiSingleRevealResultView(props: {
   return (
     <OverlayAtmosphere>
       <div className="flex h-full min-h-0 flex-col items-center justify-between overflow-y-auto px-5 pb-12 pt-12 sm:px-8 sm:pb-20 sm:pt-14">
-        <div className="w-full max-w-sm space-y-4 text-center sm:max-w-md">
-          <h2 ref={headingRef} tabIndex={-1} className="text-4xl font-semibold tracking-tight text-foreground outline-none sm:text-5xl">
+        {/* The prize is the headline; the celebration line and tier chip frame it. */}
+        <div className="w-full max-w-sm space-y-3 text-center sm:max-w-md">
+          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-muted-foreground" aria-hidden="true">
             Congratulations
-            <span className="sr-only">, you won {prizeTierLabel}: {prizeName}</span>
-          </h2>
-          <p className="text-lg font-semibold text-muted-foreground" aria-hidden="true">
-            {prizeTierLabel} · {prizeName}
           </p>
           <div className="flex items-center justify-center gap-2">
-            <span className="inline-flex rounded-full border border-border/70 bg-background/75 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-foreground/78 shadow-sm">
+            <span
+              className={cn(
+                'inline-flex rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] shadow-sm',
+                getPrizeBadgeClasses(props.ticket.prize?.prizeTier ?? ''),
+              )}
+              aria-hidden="true"
+            >
               {prizeTierLabel}
             </span>
             {props.progressLabel ? (
@@ -188,6 +198,10 @@ function KujiSingleRevealResultView(props: {
               </span>
             ) : null}
           </div>
+          <h2 ref={headingRef} tabIndex={-1} className="text-3xl font-semibold leading-tight tracking-tight text-foreground outline-none sm:text-4xl">
+            <span className="sr-only">Congratulations, you won {prizeTierLabel}: </span>
+            {prizeName}
+          </h2>
         </div>
 
         <div className="w-full max-w-sm py-8 sm:max-w-md">
@@ -237,9 +251,14 @@ function KujiAllPrizesSummaryView(props: {
   return (
     <OverlayAtmosphere>
       <div className="flex h-full min-h-0 flex-1 flex-col px-4 pb-4 pt-8 sm:px-6 sm:pb-6 sm:pt-10">
-        <h2 ref={headingRef} tabIndex={-1} className="mt-3 text-center pb-5 text-4xl font-semibold tracking-tight text-foreground outline-none sm:text-5xl">
-          Congratulations
-        </h2>
+        <div className="mt-3 pb-5 text-center">
+          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-muted-foreground" aria-hidden="true">
+            Congratulations
+          </p>
+          <h2 ref={headingRef} tabIndex={-1} className="mt-2 text-3xl font-semibold tracking-tight text-foreground outline-none sm:text-4xl">
+            Your prizes
+          </h2>
+        </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto pb-4">
           <div className="mx-auto w-full max-w-5xl px-1 sm:px-2">
@@ -248,6 +267,8 @@ function KujiAllPrizesSummaryView(props: {
               enableDialog={false}
               dialogModal={false}
               items={prizeTiles}
+              // Fixed-width columns that centre, so two or three prizes don't hug the left edge.
+              gridClassName="sm:grid-cols-[repeat(auto-fit,minmax(10rem,13rem))] lg:grid-cols-[repeat(auto-fit,minmax(10rem,13rem))] xl:grid-cols-[repeat(auto-fit,minmax(10rem,13rem))] justify-center"
               emptyState={(
                 <div className="flex min-h-56 items-center justify-center rounded-[1.25rem] border border-dashed border-border/70 bg-muted/20 px-6 text-center text-sm text-muted-foreground sm:text-base">
                   Summarizing your ticket result. You can return now, and the updated prize list will remain on the tickets page.
@@ -267,7 +288,7 @@ function KujiAllPrizesSummaryView(props: {
               onClick={props.onReturnToTickets}
               className="h-13 w-full rounded-full px-6 text-base font-semibold shadow-[0_20px_55px_-30px_rgba(15,23,42,0.45)]"
             >
-              Return
+              Done
             </Button>
           </div>
         </div>

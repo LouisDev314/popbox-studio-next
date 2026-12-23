@@ -517,6 +517,7 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
       >
         <MobileSearchPanel
           autocompleteSuggestions={autocompleteSuggestions}
+          collectionLinks={collectionMenuItems}
           isAutocompleteError={isAutocompleteError}
           isAutocompletePending={isAutocompletePending}
           onNavigate={navigateWithMobileClose}

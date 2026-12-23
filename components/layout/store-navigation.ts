@@ -46,7 +46,7 @@ export const MOBILE_PRIMARY_NAV_ITEMS = [
     key: 'kuji',
     label: 'Ichiban Kuji',
     href: '/products?type=kuji',
-    description: 'Authentic Ichiban Kuji sets with guaranteed exclusive prizes.',
+    description: 'Authentic Ichiban Kuji sets where every ticket wins a prize.',
   },
   {
     key: 'standard',

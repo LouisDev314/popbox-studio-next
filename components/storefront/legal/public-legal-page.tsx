@@ -2,6 +2,7 @@ import type { IPublicLegalDocument } from '@/interfaces/legal';
 import type { IShippingSettings } from '@/interfaces/shipping';
 import { formatPrice } from '@/lib/utils';
 import { normalizePublicShippingSettings } from '@/utils/shipping';
+import { parseLegalContent } from '@/utils/legal-content';
 
 const CANONICAL_LABELS: Record<string, string> = {
   shipping_returns: 'Shipping & Returns',
@@ -119,11 +120,36 @@ export function PublicLegalPage({
         {shouldShowShippingRates ? <ShippingRatesSection settings={shippingSettings} /> : null}
 
         <article className="space-y-5 break-words text-base leading-8 text-foreground">
-          {doc.content.split(/\n\n+/).map((paragraph, idx) => (
-            <p key={idx} className="whitespace-pre-wrap">
-              {paragraph}
-            </p>
-          ))}
+          {parseLegalContent(doc.content).map((block, idx) => {
+            switch (block.type) {
+              case 'heading':
+                return block.level === 2 ? (
+                  <h2 key={idx} className="pt-4 text-xl font-semibold tracking-tight text-foreground first:pt-0">
+                    {block.text}
+                  </h2>
+                ) : (
+                  <h3 key={idx} className="pt-1 text-base font-semibold text-foreground">
+                    {block.text}
+                  </h3>
+                );
+              case 'list':
+                return (
+                  <ul key={idx} className="list-disc space-y-1.5 pl-6 marker:text-muted-foreground">
+                    {block.items.map((item, itemIdx) => (
+                      <li key={itemIdx}>{item}</li>
+                    ))}
+                  </ul>
+                );
+              case 'separator':
+                return <hr key={idx} className="border-border/70" />;
+              default:
+                return (
+                  <p key={idx} className="whitespace-pre-line">
+                    {block.lines.join('\n')}
+                  </p>
+                );
+            }
+          })}
         </article>
       </div>
     </div>

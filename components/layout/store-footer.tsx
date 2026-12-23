@@ -21,7 +21,7 @@ export function StoreFooter() {
               PopBox Studio is a Canadian anime collectibles store specializing in authentic Ichiban Kuji, anime merchandise, figures, plushies, and limited-edition collectibles.
             </p>
             <p className="mt-4 max-w-sm text-sm leading-6 text-muted-foreground">
-              We proudly ship across all provinces and territories in Canada, making it easy for anime fans nationwide to discover exclusive releases.
+              We proudly ship across all provinces and territories in Canada, making it easy for anime fans nationwide to discover new releases.
             </p>
             <div className="mt-5 flex items-center gap-4">
               <Link
@@ -89,6 +89,11 @@ export function StoreFooter() {
                 <li>
                   <Link href="/faq" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
                     FAQ
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/ichiban-kuji" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+                    How Ichiban Kuji Works
                   </Link>
                 </li>
               </ul>

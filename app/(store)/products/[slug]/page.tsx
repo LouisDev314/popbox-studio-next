@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -168,7 +168,7 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
     ? [breadcrumbJsonLd, productStructuredData]
     : [breadcrumbJsonLd];
 
-  const accordionItems = [
+  const accordionItems: Array<{ content: ReactNode; trigger: string; value: string }> = [
     {
       value: 'details',
       trigger: 'Product Details',
@@ -180,7 +180,15 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
     accordionItems.unshift({
       value: 'kuji-instructions',
       trigger: 'How Ichiban Kuji Works',
-      content: 'Each ticket guarantees a prize from this lineup. Purchase the quantity of tickets you want, check out, and reveal your prizes after payment.',
+      content: (
+        <>
+          Each ticket guarantees a prize from this lineup. Purchase the quantity of tickets you want, check out, and
+          reveal your prizes after payment.{' '}
+          <Link href="/ichiban-kuji" className="font-medium text-foreground underline underline-offset-4">
+            Learn how Ichiban Kuji works
+          </Link>
+        </>
+      ),
     })
   }
 

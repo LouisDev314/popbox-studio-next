@@ -10,13 +10,14 @@ import { formatPrice } from '@/lib/utils';
 import { getSearchQueryState, SEARCH_QUERY_TOO_SHORT_MESSAGE } from '@/utils/search';
 
 interface IMobileSearchQuickLink {
-  href?: string;
+  href: string;
   label: string;
-  query?: string;
 }
 
 interface IMobileSearchPanelProps {
   autocompleteSuggestions: IProductSuggestion[];
+  /** Live collections from the navigation, so quick picks always point at real pages. */
+  collectionLinks?: Array<{ href: string; label: string }>;
   isAutocompleteError: boolean;
   isAutocompletePending: boolean;
   onNavigate: (href: string) => void;
@@ -29,7 +30,7 @@ interface IMobileSearchPanelProps {
   setSearchQuery: (searchQuery: string) => void;
 }
 
-const MOBILE_SEARCH_QUICK_LINKS: IMobileSearchQuickLink[] = [
+const MOBILE_SEARCH_BASE_QUICK_LINKS: IMobileSearchQuickLink[] = [
   {
     label: 'Shop all products',
     href: '/products',
@@ -38,15 +39,9 @@ const MOBILE_SEARCH_QUICK_LINKS: IMobileSearchQuickLink[] = [
     label: 'Ichiban Kuji',
     href: '/products?type=kuji',
   },
-  {
-    label: 'One Piece',
-    query: 'One Piece',
-  },
-  {
-    label: 'Dragon Ball',
-    query: 'Dragon Ball',
-  },
 ];
+
+const MAX_COLLECTION_QUICK_LINKS = 4;
 
 export function MobileSearchPanel(props: IMobileSearchPanelProps) {
   const autocompleteSuggestions = props.autocompleteSuggestions;
@@ -60,17 +55,11 @@ export function MobileSearchPanel(props: IMobileSearchPanelProps) {
   const searchQuery = props.searchQuery;
   const trimmedQuery = searchQuery.trim();
   const queryState = getSearchQueryState(searchQuery);
+  const quickLinks = [
+    ...MOBILE_SEARCH_BASE_QUICK_LINKS,
+    ...(props.collectionLinks ?? []).slice(0, MAX_COLLECTION_QUICK_LINKS),
+  ];
 
-  const handleQuickLinkSelect = (quickLink: IMobileSearchQuickLink) => {
-    if (quickLink.href) {
-      onNavigate(quickLink.href);
-      return;
-    }
-
-    if (quickLink.query) {
-      onNavigate(`/search/results?q=${encodeURIComponent(quickLink.query)}`);
-    }
-  };
 
   return (
     <div className="overflow-hidden rounded-none border-x-0 border-t-0 border border-border/70 bg-background shadow-[0_32px_70px_-38px_hsl(var(--foreground)/0.55)]">
@@ -81,12 +70,14 @@ export function MobileSearchPanel(props: IMobileSearchPanelProps) {
               <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
               <Input
                 id={searchInputId}
+                type="search"
+                aria-label="Search products"
                 autoComplete="off"
                 autoCorrect="off"
                 enterKeyHint="search"
                 placeholder="Search figures, kuji, or series..."
                 value={searchQuery}
-                className="h-12 border-0 bg-transparent px-3 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                className="h-12 border-0 bg-transparent px-3 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 [&::-webkit-search-cancel-button]:appearance-none"
                 onChange={(event) => onSearchQueryChange(event.target.value)}
               />
               {searchQuery ? (
@@ -111,12 +102,12 @@ export function MobileSearchPanel(props: IMobileSearchPanelProps) {
               </p>
 
               <div className="space-y-2 mb-4">
-                {MOBILE_SEARCH_QUICK_LINKS.map((quickLink) => (
+                {quickLinks.map((quickLink) => (
                   <button
                     key={quickLink.label}
                     type="button"
                     className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-muted-foreground transition-colors duration-200 hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer"
-                    onClick={() => handleQuickLinkSelect(quickLink)}
+                    onClick={() => onNavigate(quickLink.href)}
                   >
                     <span className="min-w-0 text-sm font-medium leading-snug break-words">{quickLink.label}</span>
                     <ArrowUpRight className="h-4 w-4 shrink-0" />

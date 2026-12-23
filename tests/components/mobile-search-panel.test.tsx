@@ -29,22 +29,32 @@ function renderMobileSearchPanel(overrides: Partial<ComponentProps<typeof Mobile
 }
 
 describe('MobileSearchPanel', () => {
-  it('renders quick picks as simple clickable rows without descriptions', () => {
-    const props = renderMobileSearchPanel();
-
-    const shopAllButton = screen.getByRole('button', { name: 'Shop all products' });
-    const onePieceButton = screen.getByRole('button', { name: 'One Piece' });
+  it('builds quick picks from live collections instead of fixed searches', () => {
+    const props = renderMobileSearchPanel({
+      collectionLinks: [
+        { href: '/collections/chiikawa', label: 'Chiikawa' },
+        { href: '/collections/sanrio', label: 'Sanrio' },
+        { href: '/collections/a', label: 'A' },
+        { href: '/collections/b', label: 'B' },
+        { href: '/collections/c', label: 'C' },
+      ],
+    });
 
     expect(screen.getByRole('button', { name: 'Ichiban Kuji' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Dragon Ball' })).toBeInTheDocument();
-    expect(screen.queryByText('Every active collectible in one place.')).not.toBeInTheDocument();
-    expect(screen.queryByText('Top-hit anime with popular figures and merch.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'One Piece' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'C' })).not.toBeInTheDocument();
 
-    fireEvent.click(shopAllButton);
-    fireEvent.click(onePieceButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Shop all products' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chiikawa' }));
 
     expect(props.onNavigate).toHaveBeenNthCalledWith(1, '/products');
-    expect(props.onNavigate).toHaveBeenNthCalledWith(2, '/search/results?q=One%20Piece');
+    expect(props.onNavigate).toHaveBeenNthCalledWith(2, '/collections/chiikawa');
+  });
+
+  it('labels the search field as a search box', () => {
+    renderMobileSearchPanel();
+
+    expect(screen.getByRole('searchbox', { name: 'Search products' })).toBeInTheDocument();
   });
 
   it('asks for more characters instead of suggesting for a one- or two-character query', () => {

@@ -11,6 +11,17 @@ import {
   getPublicGuestTickets,
 } from '@/lib/api/public-storefront';
 
+const authMock = vi.hoisted(() => ({ status: 'signedOut' as string }));
+
+vi.mock('@/components/auth/customer-auth-provider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/auth/customer-auth-provider')>();
+
+  return {
+    ...actual,
+    useCustomerAuth: () => ({ status: authMock.status }),
+  };
+});
+
 vi.mock('next/headers', () => ({
   cookies: vi.fn(async () => ({
     toString: (): string => '',
@@ -45,6 +56,7 @@ describe('guest order pages', () => {
     vi.mocked(getPublicApiErrorStatus).mockReset();
     vi.mocked(getPublicGuestOrder).mockReset();
     vi.mocked(getPublicGuestTickets).mockReset();
+    authMock.status = 'signedOut';
   });
 
   it('forwards the single session cookie from the Axios fetch adapter', async () => {
@@ -457,6 +469,36 @@ describe('guest order pages', () => {
 
     expect(screen.getByRole('heading', { name: 'We couldn’t find these tickets' })).toBeInTheDocument();
     expect(screen.queryByText('Tickets Unavailable')).not.toBeInTheDocument();
+  });
+
+  it('points signed-in customers to Kuji History instead of Sign in', async () => {
+    authMock.status = 'customer';
+    vi.mocked(getPublicGuestTickets).mockRejectedValue(new Error('unauthorized'));
+    vi.mocked(getPublicApiErrorStatus).mockReturnValue(401);
+
+    render(await OrderTicketsPage({
+      params: Promise.resolve({ publicId: 'pbs-TICKETS' }),
+      searchParams: Promise.resolve({}),
+    }));
+
+    expect(screen.getByRole('heading', { name: 'We couldn’t find these tickets' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View Kuji History' })).toHaveAttribute('href', '/account/kuji');
+    expect(screen.queryByText(/sign in if you ordered/i)).not.toBeInTheDocument();
+  });
+
+  it('points signed-in customers to their orders instead of Sign in', async () => {
+    authMock.status = 'customer';
+    vi.mocked(getPublicGuestOrder).mockRejectedValue(new Error('not found'));
+    vi.mocked(getPublicApiErrorStatus).mockReturnValue(404);
+
+    render(await GuestOrderPage({
+      params: Promise.resolve({ publicId: 'pbs-ORDER' }),
+      searchParams: Promise.resolve({}),
+    }));
+
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View your orders' })).toHaveAttribute('href', '/account/orders');
   });
 
   it('shows a retry state when the tickets request fails transiently', async () => {

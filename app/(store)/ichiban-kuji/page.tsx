@@ -11,22 +11,34 @@ const PAGE_DESCRIPTION =
 const howItWorks = [
   {
     step: '01',
-    title: 'Pick a set that you like',
+    title: 'Choose a release',
     description:
-      'Each Kuji set has its own attractive prize list. You can check them out first and pick the ones you like.',
+      'Each Kuji release has its own prize list, split into tiers from big figures (Prize A) down to smaller merch. Every product page shows the full list and how many of each prize are left.',
   },
   {
     step: '02',
     title: 'Buy tickets',
     description:
-      'Ichiban Kuji is a ticket-based prize draw from Japan. One ticket gives you one draw, and every draw wins a random prize from the list/pool.',
+      'One ticket is one draw, and every draw wins a prize. You choose how many tickets to buy, not which prize you get: each ticket draws at random from the prizes still left.',
   },
   {
     step: '03',
-    title: 'See what you got',
+    title: 'Reveal your prizes online',
     description:
-      'Prizes are split into tiers, from bigger items like figures to smaller merch. You will know what you got by revealing them.',
+      'After payment, open your tickets online to see what you won. Your prizes then ship to you with the rest of your order.',
   },
+  {
+    step: '04',
+    title: 'The Last One Prize',
+    description:
+      'Many releases include a special Last One Prize. It goes to whoever buys the final ticket of the set, on top of that ticket\'s own prize.',
+  },
+];
+
+const goodToKnow = [
+  'Results are random, so Kuji tickets are final sale.',
+  'Prizes ship anywhere in Canada with your order.',
+  'Your draws stay in your order details, and in Kuji History when you\'re signed in.',
 ];
 
 export const metadata: Metadata = createPageMetadata({
@@ -46,18 +58,17 @@ export default function IchibanKujiPage() {
                 Ichiban Kuji guide
               </p>
               <h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-[3.25rem] lg:leading-[1.02]">
-                What is Ichiban Kuji (一番くじ)?
+                What is Ichiban Kuji <span className="whitespace-nowrap">(一番くじ)?</span>
               </h1>
               <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-                It is a ticket-based prize draw from Japan. Every draw wins a prize, and each
-                release comes with its own lineup of items.
+                A ticket-based prize draw from Japan.
               </p>
 
-              <div className="mt-6 grid gap-3 border-t border-border/70 pt-4 text-sm leading-6 text-muted-foreground">
-                <p>Every ticket wins something.</p>
-                <p>Each release has its own prize tiers.</p>
-                <p>You buy by draw, not by choosing the prize.</p>
-              </div>
+              <ul className="mt-4 list-disc space-y-1.5 pl-5 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+                <li>Every ticket wins a prize.</li>
+                <li>Each release has its own prize tiers.</li>
+                <li>You buy a draw, not a chosen prize.</li>
+              </ul>
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="lg" className="rounded-full px-7">
@@ -81,11 +92,6 @@ export default function IchibanKujiPage() {
                   sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 767px) calc(100vw - 48px), (max-width: 1023px) 720px, (max-width: 1279px) 50vw, 640px"
                 />
               </div>
-              <div className="grid grid-cols-3 gap-3 text-center text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground sm:text-xs">
-                <div className="border border-border/60 px-3 py-3">Draw</div>
-                <div className="border border-border/60 px-3 py-3">Open</div>
-                <div className="border border-border/60 px-3 py-3">Get prize</div>
-              </div>
             </div>
           </div>
         </div>
@@ -94,9 +100,9 @@ export default function IchibanKujiPage() {
       <section className="mx-auto py-12 bg-muted/20">
         <div className="flex px-8 justify-center gap-8">
           <div className="space-y-7">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
               How it works
-            </p>
+            </h2>
             {howItWorks.map((item) => (
               <div
                 key={item.step}
@@ -104,13 +110,37 @@ export default function IchibanKujiPage() {
               >
                 <p className="text-xs font-semibold tracking-[0.22em] text-primary">{item.step}</p>
                 <div>
-                  <h2 className="text-lg font-semibold tracking-tight text-foreground">{item.title}</h2>
+                  <h3 className="text-lg font-semibold tracking-tight text-foreground">{item.title}</h3>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
                     {item.description}
                   </p>
                 </div>
               </div>
             ))}
+
+            <div className="border-t border-border/70 pt-5">
+              <h2 className="text-lg font-semibold tracking-tight text-foreground">Good to know</h2>
+              <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+                {goodToKnow.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                More questions? See the{' '}
+                <Link href="/faq" className="font-medium text-foreground underline-offset-4 hover:underline">FAQ</Link>
+                {' '}or{' '}
+                <Link href="/legal/shipping-returns" className="font-medium text-foreground underline-offset-4 hover:underline">
+                  Shipping &amp; Returns
+                </Link>
+                .
+              </p>
+            </div>
+
+            <div className="border-t border-border/70 pt-6">
+              <Button asChild size="lg" className="w-full rounded-full px-7 sm:w-auto">
+                <Link href="/products?type=kuji">Browse Kuji releases</Link>
+              </Button>
+            </div>
           </div>
         </div>
       </section>

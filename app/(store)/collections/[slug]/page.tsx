@@ -9,7 +9,7 @@ import {
   getPublicCollections,
   getPublicApiErrorStatus,
   getPublicProductsPage,
-  getPublicTags,
+  getPublicListingTags,
 } from '@/lib/api/public-storefront';
 import {
   parsePageParam,
@@ -136,7 +136,7 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
       type,
       tag: serializedTags,
     }),
-    getPublicTags(),
+    getPublicListingTags({ collection: collection.slug, tag: serializedTags, type }),
   ]);
 
   if (productsResult.status === 'fulfilled') {

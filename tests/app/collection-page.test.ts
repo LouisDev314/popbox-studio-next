@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CollectionSlugPage, { generateMetadata } from '@/app/(store)/collections/[slug]/page';
 import CollectionLayout from '@/app/(store)/collections/[slug]/layout';
 import ProductsPageClient from '@/app/(store)/products/products-page-client';
-import { getPublicApiErrorStatus, getPublicCollections, getPublicProductsPage, getPublicTags } from '@/lib/api/public-storefront';
+import { getPublicApiErrorStatus, getPublicCollections, getPublicProductsPage, getPublicListingTags } from '@/lib/api/public-storefront';
 
 const navigationMocks = vi.hoisted(() => ({
   notFound: vi.fn(() => {
@@ -20,7 +20,7 @@ vi.mock('@/lib/api/public-storefront', () => ({
   getPublicApiErrorStatus: vi.fn(),
   getPublicCollections: vi.fn(),
   getPublicProductsPage: vi.fn(),
-  getPublicTags: vi.fn(),
+  getPublicListingTags: vi.fn(),
 }));
 
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }));
@@ -100,7 +100,7 @@ describe('collection page metadata', () => {
       id: 'featured-id', name: 'Featured', slug: 'featured', description: null, isActive: true, sortOrder: 0,
     }]);
     vi.mocked(getPublicProductsPage).mockResolvedValueOnce({ items: [], nextCursor: null });
-    vi.mocked(getPublicTags).mockRejectedValueOnce(new Error('Tags unavailable'));
+    vi.mocked(getPublicListingTags).mockRejectedValueOnce(new Error('Tags unavailable'));
 
     render(await CollectionSlugPage({
       params: Promise.resolve({ slug: 'featured' }),
@@ -108,6 +108,8 @@ describe('collection page metadata', () => {
     }));
 
     expect(getPublicProductsPage).toHaveBeenCalledWith(expect.objectContaining({ collection: 'featured', type: 'kuji', sort: 'price_asc', tag: 'anime' }));
+    // Filter options are scoped to the same listing, so they only offer tags that have products here.
+    expect(getPublicListingTags).toHaveBeenCalledWith({ collection: 'featured', tag: 'anime', type: 'kuji' });
     expect(ProductsPageClient).toHaveBeenCalledWith(expect.objectContaining({
       availableTags: [], initialPage: { items: [], nextCursor: null }, initialType: 'kuji', initialSort: 'price_asc', initialTags: ['anime'],
     }), undefined);

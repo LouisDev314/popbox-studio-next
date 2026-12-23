@@ -14,7 +14,8 @@ interface IProductFilterSidebarProps {
 
 export function ProductFilterSidebar(props: IProductFilterSidebarProps) {
   return (
-    <aside className="lg:sticky lg:top-24">
+    // Scrolls with the page, with no inner scroll box, so every option is reachable by scrolling the page.
+    <aside>
       <FilterPanelContent {...props} variant="sidebar" />
     </aside>
   );

@@ -36,7 +36,7 @@ function createPrize(overrides: Partial<IKujiPrize>): IKujiPrize {
 }
 
 describe('KujiPrizesView', () => {
-  it('groups prizes by tier and sorts each group by existing prize ordering', () => {
+  it('shows every prize in one grid in tier order, each with its tier', () => {
     render(
       <KujiPrizesView
         prizes={[
@@ -74,25 +74,37 @@ describe('KujiPrizesView', () => {
       />,
     );
 
-    const sectionHeadings = screen.getAllByRole('heading', { level: 3 })
-      .filter((heading) => ['Prize A', 'Prize B', 'Last One Prize'].includes(heading.textContent ?? ''));
+    const cards = screen.getAllByRole('button');
 
-    expect(sectionHeadings.map((heading) => heading.textContent)).toEqual([
-      'Prize A',
-      'Prize B',
-      'Last One Prize',
-    ]);
-
-    const prizeASection = screen.getByRole('region', { name: 'Prize A' });
-    const prizeBSection = screen.getByRole('region', { name: 'Prize B' });
-    const lastOneSection = screen.getByRole('region', { name: 'Last One Prize' });
-
-    expect(within(prizeASection).getAllByRole('button').map((card) => card.textContent)).toEqual([
+    expect(cards.map((card) => card.textContent)).toEqual([
       expect.stringContaining('Prize A Plush Doll'),
       expect.stringContaining('Prize A Acrylic Stand'),
+      expect.stringContaining('Prize B Figure'),
+      expect.stringContaining('Last One Bonus'),
     ]);
-    expect(within(prizeBSection).getByRole('button')).toHaveTextContent('Prize B Figure');
-    expect(within(lastOneSection).getByRole('button')).toHaveTextContent('Last One Bonus');
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
+    expect(cards[0]).toHaveAccessibleName(/^Prize A Plush Doll.*Prize A, 3 of 10 left/);
+    expect(cards[3]).toHaveAccessibleName(/^Last One Bonus\s*, Last One Prize, 1 of 1 left$/);
+  });
+
+  it('explains the draw and the Last One rule only when a Last One prize exists', () => {
+    const { rerender } = render(
+      <KujiPrizesView prizes={[createPrize({ id: 'a-1', name: 'Prize A Plush Doll' })]} />,
+    );
+
+    expect(screen.getByText(/Each ticket draws one prize at random/)).toBeInTheDocument();
+    expect(screen.queryByText(/whoever buys the final ticket/)).not.toBeInTheDocument();
+
+    rerender(
+      <KujiPrizesView
+        prizes={[
+          createPrize({ id: 'a-1', name: 'Prize A Plush Doll' }),
+          createPrize({ id: 'lo', name: 'Last One Bonus', prizeCode: 'LO', prizeTier: 'LO' }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText(/whoever buys the final ticket/)).toBeInTheDocument();
   });
 
   it('shows remaining over initial quantity for every prize, including Last One', () => {
@@ -119,8 +131,8 @@ describe('KujiPrizesView', () => {
       />,
     );
 
-    expect(screen.getByText('3 / 10')).toBeInTheDocument();
-    expect(screen.getByText('1 / 1')).toBeInTheDocument();
+    expect(screen.getByText('3 of 10 left')).toBeInTheDocument();
+    expect(screen.getByText('1 of 1 left')).toBeInTheDocument();
     expect(screen.queryByText(/last one left/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/the last one left/i)).not.toBeInTheDocument();
   });

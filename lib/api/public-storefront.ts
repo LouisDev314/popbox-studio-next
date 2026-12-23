@@ -186,6 +186,32 @@ const getCachedTags = unstable_cache(
 
 export const getPublicTags = cache(getCachedTags);
 
+/**
+ * Filter options for one listing: only tags that have products there, with counts. Falls back to the
+ * full tag list (no counts) if the facets endpoint is unavailable, so filters never disappear.
+ */
+export async function getPublicListingTags(
+  filters: Pick<PublicProductListFilters, 'collection' | 'tag' | 'type'>,
+): Promise<ITag[]> {
+  try {
+    const facets = await readPublicData<ITag[]>('/api/v1/tags/facets', {
+      params: {
+        collection: filters.collection,
+        tag: filters.tag,
+        type: filters.type,
+      },
+    });
+
+    if (Array.isArray(facets)) {
+      return facets;
+    }
+  } catch {
+    // Older backend without facets: fall back to the full tag list.
+  }
+
+  return getPublicTags();
+}
+
 export async function getPublicGuestOrder(
   publicId: string,
   cookieHeader?: string,

@@ -21,6 +21,9 @@ export interface IKujiPrizeTileItem {
   kujiProductName?: string | null;
   stockClassName?: string;
   stockLabel?: string | null;
+  /** Shown as a chip on the image when prizes from several tiers share one grid. */
+  tierClassName?: string;
+  tierLabel?: string | null;
   triggerId?: string;
 }
 
@@ -103,7 +106,8 @@ function KujiPrizeTileCard(props: IKujiPrizeTileCardProps) {
   const isSoldOut = props.item.isSoldOut ?? false;
   const content = (
     <>
-      <div className="relative flex w-full items-center justify-center overflow-hidden bg-muted/25">
+      {/* The name, tier and stock are announced from the heading below, so the picture area stays silent. */}
+      <div className="relative flex w-full items-center justify-center overflow-hidden bg-muted/25" aria-hidden="true">
         <KujiPrizeImage
           src={props.item.imageUrl}
           alt={props.item.name}
@@ -117,6 +121,19 @@ function KujiPrizeTileCard(props: IKujiPrizeTileCardProps) {
         />
 
         {isSoldOut ? <SoldOutOverlay /> : null}
+
+        {props.item.tierLabel ? (
+          <div className="absolute left-3 top-3">
+            <span
+              className={cn(
+                'inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em]',
+                props.item.tierClassName ?? 'border-border/70 bg-background text-foreground',
+              )}
+            >
+              {props.item.tierLabel}
+            </span>
+          </div>
+        ) : null}
 
         {props.item.stockLabel ? (
           <div className="absolute right-3 top-3">
@@ -143,6 +160,11 @@ function KujiPrizeTileCard(props: IKujiPrizeTileCardProps) {
         )}
         >
           {props.item.name}
+          {props.item.tierLabel || props.item.stockLabel ? (
+            <span className="sr-only">
+              {[props.item.tierLabel, props.item.stockLabel].filter(Boolean).map((part) => `, ${part}`).join('')}
+            </span>
+          ) : null}
         </h3>
 
         {props.item.kujiProductName ? (

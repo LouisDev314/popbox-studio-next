@@ -48,8 +48,8 @@ describe('kuji-prize-codes', () => {
   });
 
   it('formats prize quantities as remaining over initial', () => {
-    expect(formatKujiPrizeQuantity(3, 10)).toBe('3 / 10');
-    expect(formatKujiPrizeQuantity(1, 1)).toBe('1 / 1');
+    expect(formatKujiPrizeQuantity(3, 10)).toBe('3 of 10 left');
+    expect(formatKujiPrizeQuantity(1, 1)).toBe('1 of 1 left');
   });
 
   it('groups prizes by normalized tier in display order', () => {

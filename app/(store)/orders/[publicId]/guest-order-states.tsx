@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { GuestNotFoundHelp } from './guest-not-found-help';
 
 export function InvalidOrderLinkState() {
   return (
@@ -17,18 +18,12 @@ export function GuestOrderNotFoundState() {
   return (
     <div className="container mx-auto flex flex-col items-center px-4 py-32 text-center">
       <h1 className="mb-4 text-3xl font-bold text-foreground">We couldn’t open this order</h1>
-      <p className="mb-8 max-w-lg text-muted-foreground">
-        For your privacy, orders open from the link in your confirmation email. Open that link again,
-        or sign in if you ordered with an account.
-      </p>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Button asChild className="rounded-xl">
-          <Link href="/account/sign-in?next=%2Faccount%2Forders">Sign in</Link>
-        </Button>
-        <Button asChild variant="outline" className="rounded-xl">
-          <Link href="/contact">Contact Support</Link>
-        </Button>
-      </div>
+      <GuestNotFoundHelp
+        signedOutMessage="For your privacy, orders open from the link in your confirmation email. Open that link again, or sign in if you ordered with an account."
+        signedInMessage="Orders placed with your account are in your order history. For a guest order, open the link in your confirmation email."
+        accountHref="/account/orders"
+        accountLabel="View your orders"
+      />
     </div>
   );
 }
@@ -37,17 +32,12 @@ export function GuestTicketsNotFoundState() {
   return (
     <div className="container mx-auto px-4 py-32 text-center flex flex-col items-center">
       <h1 className="text-3xl font-bold text-foreground mb-4">We couldn’t find these tickets</h1>
-      <p className="text-muted-foreground mb-8 max-w-lg">
-        Open your tickets from the link in your confirmation email, or sign in if you ordered with an account.
-      </p>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Button asChild className="rounded-xl">
-          <Link href="/account/sign-in?next=%2Faccount%2Fkuji">Sign in</Link>
-        </Button>
-        <Button asChild variant="outline" className="rounded-xl">
-          <Link href="/contact">Contact Support</Link>
-        </Button>
-      </div>
+      <GuestNotFoundHelp
+        signedOutMessage="Open your tickets from the link in your confirmation email, or sign in if you ordered with an account."
+        signedInMessage="Tickets from your account orders are in Kuji History. For a guest order, open the link in your confirmation email."
+        accountHref="/account/kuji"
+        accountLabel="View Kuji History"
+      />
     </div>
   );
 }

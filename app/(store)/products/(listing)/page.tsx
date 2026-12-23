@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import ProductsPageClient from '../products-page-client';
 import type { ITag } from '@/interfaces/product';
-import { getPublicProductsPage, getPublicTags } from '@/lib/api/public-storefront';
+import { getPublicProductsPage, getPublicListingTags } from '@/lib/api/public-storefront';
 import {
   formatCollectionLabel,
   getFirstParamValue,
@@ -115,7 +115,7 @@ export default async function ProductsPage(props: ProductsPageProps) {
       type,
       tag: serializedTags,
     }),
-    getPublicTags(),
+    getPublicListingTags({ collection, tag: serializedTags, type }),
   ]);
 
   if (productsResult.status === 'fulfilled') {

@@ -107,3 +107,69 @@ describe('ProductsPageClient pagination', () => {
     expect(screen.queryByRole('navigation', { name: 'pagination' })).not.toBeInTheDocument();
   });
 });
+
+describe('ProductsPageClient filters', () => {
+  beforeEach(() => {
+    // jsdom has no PointerEvent; the checkbox primitive dispatches one on click.
+    if (!('PointerEvent' in window)) {
+      Object.defineProperty(window, 'PointerEvent', { configurable: true, value: MouseEvent });
+    }
+    navigationMock.push.mockReset();
+    navigationMock.replace.mockReset();
+    navigationMock.search = '';
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+  });
+
+  const tags = [
+    { id: 'tag-1', name: 'Sanrio', slug: 'sanrio', tagType: 'brand' },
+    { id: 'tag-2', name: 'Chiikawa', slug: 'chiikawa', tagType: 'series' },
+  ];
+
+  it('lists filter options without product counts', () => {
+    renderWithProviders(
+      <ProductsPageClient availableTags={tags} initialPage={createListPage()} initialSort="newest" initialTags={[]} />,
+    );
+
+    expect(screen.getAllByText('Sanrio')[0].closest('label')).toHaveTextContent(/^Sanrio$/);
+    expect(screen.getAllByText('Chiikawa')[0].closest('label')).toHaveTextContent(/^Chiikawa$/);
+  });
+
+  it('pushes filter changes onto history so Back returns to the previous filters', () => {
+    renderWithProviders(
+      <ProductsPageClient availableTags={tags} initialPage={createListPage()} initialSort="newest" initialTags={[]} />,
+    );
+
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Sanrio' })[0]);
+
+    expect(navigationMock.push).toHaveBeenCalledWith('/products?tag=sanrio', { scroll: false });
+    expect(navigationMock.replace).not.toHaveBeenCalled();
+  });
+
+  it('offers Clear filters when filters leave nothing to show', () => {
+    navigationMock.search = 'tag=sanrio';
+    renderWithProviders(
+      <ProductsPageClient
+        availableTags={tags}
+        initialPage={createListPage({ items: [], totalCount: 0 })}
+        initialSort="newest"
+        initialTags={['sanrio']}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    expect(navigationMock.push).toHaveBeenCalledWith('/products', { scroll: false });
+  });
+
+  it('does not offer Clear filters on an empty listing without filters', () => {
+    renderWithProviders(
+      <ProductsPageClient availableTags={tags} initialPage={createListPage({ items: [], totalCount: 0 })} initialSort="newest" initialTags={[]} />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+  });
+});

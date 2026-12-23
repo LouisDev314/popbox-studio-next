@@ -135,7 +135,7 @@ function TicketFace(props: {
 function TicketMeta(props: {
   eyebrow: string;
   title?: string | null;
-  badge?: string | null;
+  badge?: ReactNode;
 }) {
   return (
     <>
@@ -190,7 +190,12 @@ export function TicketRevealCard(props: ITicketRevealCardProps) {
           >
             <TicketMeta
               eyebrow="Ichiban Kuji"
-              badge={props.isRevealing ? null : 'Tap to reveal'}
+              badge={props.isRevealing ? null : (
+                <>
+                  <span className="pointer-fine:hidden">Tap to reveal</span>
+                  <span className="hidden pointer-fine:inline">Click to reveal</span>
+                </>
+              )}
             />
           </TicketFace>
 

@@ -9,6 +9,14 @@ export const metadata: Metadata = createPageMetadata({
   path: '/contact',
 });
 
-export default function ContactPage() {
-  return <ContactPageClient />;
+type ContactPageProps = {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+};
+
+// `?series=` comes from a search with no results ("Request this series"), so the request is half written.
+export default async function ContactPage(props: ContactPageProps) {
+  const { series } = await props.searchParams;
+  const requestedSeries = (Array.isArray(series) ? series[0] : series)?.trim().slice(0, 100) ?? '';
+
+  return <ContactPageClient initialRequestedSeries={requestedSeries} />;
 }

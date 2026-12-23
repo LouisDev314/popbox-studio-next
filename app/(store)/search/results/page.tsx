@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/pagination';
 import type { IProductCard, ISearchResultsPage } from '@/interfaces/product';
 import {
+  getPublicCollections,
   getPublicSearchResults,
   SEARCH_RESULTS_MAX_PAGE,
   SEARCH_RESULTS_PAGE_SIZE,
@@ -108,6 +109,8 @@ export async function generateMetadata(
 }
 
 interface ISearchView {
+  /** Collections to suggest when nothing matched, so a dead end still has somewhere to go. */
+  suggestedCollections: Array<{ href: string; name: string }>;
   currentPage: number;
   isError: boolean;
   products: IProductCard[];
@@ -123,6 +126,7 @@ function readSearchView(
   requestedPage: number,
   results: ISearchResultsPage | null,
   isError: boolean,
+  suggestedCollections: ISearchView['suggestedCollections'] = [],
 ): ISearchView {
   const products = results?.items ?? [];
   // An API without paging reports no total; the items it sent are then the whole answer.
@@ -139,6 +143,7 @@ function readSearchView(
     query,
     queryState: getSearchQueryState(query),
     requestedPage,
+    suggestedCollections,
     totalCount,
     totalPages,
   };
@@ -203,10 +208,30 @@ function SearchResultsBody(props: { view: ISearchView }) {
       </div>
     ) : (
       <div className={emptyStateClassName}>
-        <p className="text-lg text-muted-foreground">No matching products found.</p>
-        <Link href="/products" className={`mt-3 inline-block text-sm font-medium ${textLinkClassName}`}>
-          Browse all products
-        </Link>
+        <p className="text-lg text-foreground">No products match “{view.query}”.</p>
+        <p className="mt-2 text-muted-foreground">Try a shorter word or a series name, or start from one of these.</p>
+        {view.suggestedCollections.length > 0 ? (
+          <ul className="mx-auto mt-5 flex max-w-xl flex-wrap justify-center gap-2" aria-label="Popular collections">
+            {view.suggestedCollections.map((collection) => (
+              <li key={collection.href}>
+                <Link
+                  href={collection.href}
+                  className="inline-flex min-h-10 items-center rounded-full border border-border/70 bg-background px-4 text-sm font-medium text-foreground transition-colors hover:border-primary/30 hover:bg-primary/5"
+                >
+                  {collection.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm font-medium">
+          <Link href="/products" className={textLinkClassName}>
+            Browse all products
+          </Link>
+          <Link href={`/contact?series=${encodeURIComponent(view.query)}`} className={textLinkClassName}>
+            Request this series
+          </Link>
+        </div>
       </div>
     );
   }
@@ -240,7 +265,20 @@ export default async function SearchResultsPage(props: SearchResultsPageProps) {
     }
   }
 
-  const view = readSearchView(query, requestedPage, results, isError);
+  let suggestedCollections: ISearchView['suggestedCollections'] = [];
+
+  if (results && (results.totalCount ?? results.items.length) === 0) {
+    try {
+      suggestedCollections = (await getPublicCollections())
+        .filter((collection) => collection.slug !== 'featured')
+        .slice(0, 4)
+        .map((collection) => ({ href: `/collections/${encodeURIComponent(collection.slug)}`, name: collection.name }));
+    } catch {
+      // Suggestions are a bonus; the links below still give a way forward.
+    }
+  }
+
+  const view = readSearchView(query, requestedPage, results, isError, suggestedCollections);
 
   return (
     <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">

@@ -91,6 +91,7 @@ export default function EventDrawing({ publicId }: { publicId: string }) {
         fetchTickets={QueryConfigs.fetchEventDraw} revealTicket={revealSingle} revealAllTickets={revealAll}
         skipPostVideoResults
         completeMessage="All your prizes have been revealed."
+        pendingMessage="Open a ticket to reveal it, or use Reveal All."
         completionAction={<div className="space-y-3">
           {close.errorMessage && <p role="alert" className="text-sm text-destructive">{close.errorMessage}</p>}
           <Button className="h-14" disabled={close.isPending} onClick={() => close.mutation(publicId)}>Next Customer</Button>
