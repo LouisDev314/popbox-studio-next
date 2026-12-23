@@ -486,7 +486,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
           ) : null}
         </div>
 
-        <div className="flex items-center gap-3 self-start lg:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
           <Button
             type="button"
             variant="outline"
@@ -509,7 +509,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
           >
             <SelectTrigger
               className={cn(
-                'min-w-45 min-h-11 w-fit max-w-full justify-between gap-2 pl-4 pr-3.5',
+                'min-w-[min(11.25rem,100%)] min-h-11 w-fit max-w-full justify-between gap-2 pl-4 pr-3.5',
                 toolbarControlClassName,
                 'hover:bg-accent/55',
               )}

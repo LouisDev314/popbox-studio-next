@@ -25,6 +25,8 @@ interface IProductTileDenseProps {
   list?: IAnalyticsListContext;
   product: IProductCard;
   priority?: boolean;
+  // Shows the image as soon as it arrives, without preloading it.
+  revealImmediately?: boolean;
   sizes?: string;
 }
 
@@ -75,6 +77,8 @@ export function ProductTileDense(props: IProductTileDenseProps) {
             alt={getProductImageAltText(product.name, coverImage?.altText)}
             label={product.name}
             priority={priority}
+            revealImmediately={props.revealImmediately}
+            className={props.revealImmediately ? 'bg-muted' : undefined}
             sizes={sizes}
             imageClassName="object-cover transition-transform duration-200 ease-out group-hover:scale-[1.03]"
           />

@@ -20,6 +20,7 @@ import type {
   productSort,
   productType,
 } from '@/interfaces/product';
+import type { IStoreBannerSettings } from '@/interfaces/settings';
 import type { IShippingSettings } from '@/interfaces/shipping';
 import { normalizePublicShippingSettings } from '@/utils/shipping';
 
@@ -144,6 +145,15 @@ export const getPublicShippingSettings = cache(async (): Promise<IShippingSettin
 
   return normalizePublicShippingSettings(settings);
 });
+
+const getCachedStoreBanner = unstable_cache(
+  // Every page's header waits for this, so give up early; the browser asks again either way.
+  () => readPublicData<IStoreBannerSettings>('/api/v1/settings/store-banner', { timeout: 2_000 }),
+  ['storefront-banner-v1', publicApiBaseUrl],
+  { revalidate: 60 },
+);
+
+export const getPublicStoreBanner = cache(getCachedStoreBanner);
 
 export const getPublicFaqItems = cache(async (): Promise<IPublicFaqItem[]> => {
   const payload = await readPublicData<IPublicFaqItem[] | IFaqListResponse<IPublicFaqItem>>('/api/v1/legal/faq');

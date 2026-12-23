@@ -8,6 +8,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { StorefrontImage } from '@/components/ui/storefront-image';
+import { useLoadedSlides } from '@/hooks/use-loaded-slides';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { cn } from '@/lib/utils';
 import { IProductCard } from '@/interfaces/product';
@@ -36,6 +37,8 @@ function getCarouselEyebrowLabel(product: IProductCard) {
 }
 
 const AUTOPLAY_DELAY_MS = 5000;
+const SLIDE_BACKDROP_CLASS_NAME =
+  'h-full w-full bg-[radial-gradient(circle_at_20%_0%,rgba(239,158,191,0.2),transparent_34%),linear-gradient(160deg,#1c1016_0%,#32202a_54%,#130d10_100%)]';
 
 function areNumberArraysEqual(first: number[], second: number[]) {
   if (first.length !== second.length) {
@@ -73,6 +76,7 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
 
   const [emblaRef, emblaApi] = useEmblaCarousel(emblaOptions, emblaPlugins);
 
+  const loadedSlides = useLoadedSlides(emblaApi, featuredProducts.length);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [scrollSnaps, setScrollSnaps] = useState<number[]>([]);
 
@@ -237,19 +241,23 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
                   >
                     <div className="relative aspect-[1.85/1] w-full overflow-hidden sm:aspect-[2/1]">
                       <div className="absolute inset-0">
-                        <StorefrontImage
-                          src={product.images?.[0]?.url}
-                          alt={product.images?.[0]?.altText ?? product.name}
-                          label={product.name}
-                          priority={isFirstSlide}
-                          loading={isFirstSlide ? 'eager' : undefined}
-                          fetchPriority={isFirstSlide ? 'high' : undefined}
-                          revealImmediately={isFirstSlide}
-                          sizes="100vw"
-                          className="h-full w-full bg-[radial-gradient(circle_at_20%_0%,rgba(239,158,191,0.2),transparent_34%),linear-gradient(160deg,#1c1016_0%,#32202a_54%,#130d10_100%)] lg:bg-none"
-                          imageClassName="object-cover object-center transition-transform duration-700 ease-out group-hover/slide:scale-[1.02]"
-                          fallbackClassName="border-white/15 bg-white/10 text-white/82 shadow-none backdrop-blur-sm"
-                        />
+                        {loadedSlides.has(index) ? (
+                          <StorefrontImage
+                            src={product.images?.[0]?.url}
+                            alt={product.images?.[0]?.altText ?? product.name}
+                            label={product.name}
+                            priority={isFirstSlide}
+                            loading={isFirstSlide ? 'eager' : undefined}
+                            fetchPriority={isFirstSlide ? 'high' : undefined}
+                            revealImmediately={isFirstSlide}
+                            sizes="100vw"
+                            className={cn(SLIDE_BACKDROP_CLASS_NAME, 'lg:bg-none')}
+                            imageClassName="object-cover object-center transition-transform duration-700 ease-out group-hover/slide:scale-[1.02]"
+                            fallbackClassName="border-white/15 bg-white/10 text-white/82 shadow-none backdrop-blur-sm"
+                          />
+                        ) : (
+                          <div className={SLIDE_BACKDROP_CLASS_NAME} />
+                        )}
                       </div>
                       <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/28 via-45% to-transparent" />
                       <div className="absolute inset-x-0 bottom-0 px-4 pb-4 pt-16 text-white sm:px-7 sm:pb-6 sm:pt-20 lg:px-10 lg:pb-9 lg:pt-20 xl:px-12 xl:pb-10">

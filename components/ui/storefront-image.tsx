@@ -38,6 +38,8 @@ function buildFallbackLabel(label: string) {
 
 export function StorefrontImage(props: IStorefrontImageProps) {
   const { onImageLoad } = props;
+  // Fading in needs JavaScript, so the images shoppers see first must not wait for it.
+  const isVisibleBeforeLoad = Boolean(props.revealImmediately || props.priority);
   const [currentSrc, setCurrentSrc] = useState(props.src ?? null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -86,7 +88,7 @@ export function StorefrontImage(props: IStorefrontImageProps) {
           sizes={props.sizes}
           className={cn(
             'object-cover',
-            props.revealImmediately
+            isVisibleBeforeLoad
               ? 'opacity-100'
               : ['transition-opacity duration-200', isLoaded ? 'opacity-100' : 'opacity-0'],
             props.imageClassName,

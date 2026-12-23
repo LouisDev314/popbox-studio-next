@@ -3,7 +3,7 @@
 import axios, { type AxiosRequestConfig, type AxiosResponse } from 'axios';
 import httpClient from '@/api/http-client';
 import type { IBaseApiResponse } from '@/interfaces/api-response';
-import { createClient } from '@/lib/supabase/client';
+import { loadSupabaseClient } from '@/lib/supabase/client-registry';
 import { getApiErrorCode } from '@/utils/api-errors';
 
 export class CustomerAuthenticationError extends Error {
@@ -14,7 +14,7 @@ export class CustomerAuthenticationError extends Error {
 }
 
 async function getAccessToken(refresh = false): Promise<string> {
-  const supabase = createClient();
+  const supabase = await loadSupabaseClient();
   const result = refresh
     ? await supabase.auth.refreshSession()
     : await supabase.auth.getSession();

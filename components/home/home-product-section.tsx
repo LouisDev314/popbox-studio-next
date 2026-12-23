@@ -11,6 +11,7 @@ interface IHomeProductSectionProps {
   limit: number;
   className?: string;
   headerClassName?: string;
+  revealImmediatelyCount?: number;
 }
 
 export function HomeProductSection(props: IHomeProductSectionProps) {
@@ -35,6 +36,7 @@ export function HomeProductSection(props: IHomeProductSectionProps) {
       <ProductGridDense
         products={previewProducts}
         priorityCount={0}
+        revealImmediatelyCount={props.revealImmediatelyCount}
         list={{ id: props.listId ?? 'home_products', name: props.title }}
       />
     </section>

@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ChevronDown, Heart, Search, ShoppingBag } from 'lucide-react';
 import { CartDrawer } from '@/components/cart/cart-drawer';
 import { BrandLogo } from '@/components/layout/brand-logo';
+import { HeaderSpacer } from '@/components/layout/header-spacer';
 import { MobileMenuPanel } from '@/components/layout/mobile-menu-panel';
 import { MobileNavOverlay } from '@/components/layout/mobile-nav-overlay';
 import { MobileSearchPanel } from '@/components/layout/mobile-search-panel';
@@ -33,6 +34,7 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useMobileNavbarVisibility } from '@/hooks/use-mobile-navbar-visibility';
 import { useWishlistStore } from '@/hooks/use-wishlist';
 import { type IProductSuggestion, IProductSuggestionResponse } from '@/interfaces/product';
+import type { IStoreBannerSettings } from '@/interfaces/settings';
 import { trackSearch } from '@/lib/analytics';
 import { formatQuantity } from '@/lib/format-quantity';
 import { FLY_TARGET_REQUEST_EVENT } from '@/lib/ui/fly-to-target';
@@ -49,9 +51,10 @@ const MOBILE_SEARCH_BUTTON_ID = 'store-mobile-search-trigger';
 const MOBILE_SEARCH_INPUT_ID = 'store-mobile-search-input';
 const COLLECTIONS_MENU_TRIGGER_ID = 'store-collections-menu-trigger';
 const FLY_TARGET_HEADER_REVEAL_MS = 900;
-const INITIAL_HEADER_HEIGHT = 65;
+const FALLBACK_HEADER_HEIGHT = 65;
+// Header controls are sized in px: with enlarged text they must still fit one row on a phone.
 const HEADER_CONTROL_CLASS_NAME =
-  'relative inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+  'relative inline-flex size-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 const HEADER_ACTION_CLASS_NAME = cn(
   HEADER_CONTROL_CLASS_NAME,
   'text-muted-foreground xl:size-auto xl:border xl:border-transparent xl:p-2',
@@ -74,6 +77,7 @@ interface IStoreHeaderActionsProps {
 
 interface IStoreHeaderClientProps {
   collectionNavItems: IStoreCollectionNavItem[];
+  initialBanner?: IStoreBannerSettings | null;
 }
 
 function getDesktopNavItemClassName(isActive: boolean, isTrigger = false) {
@@ -91,7 +95,7 @@ function getDesktopNavItemClassName(isActive: boolean, isTrigger = false) {
 
 function StoreHeaderActions(props: IStoreHeaderActionsProps) {
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex shrink-0 items-center gap-[8px]">
       <button
         id={MOBILE_SEARCH_BUTTON_ID}
         type="button"
@@ -193,7 +197,7 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCollectionsMenuOpen, setIsCollectionsMenuOpen] = useState(false);
   const [isFlyTargetHeaderVisible, setIsFlyTargetHeaderVisible] = useState(false);
-  const [headerHeight, setHeaderHeight] = useState(INITIAL_HEADER_HEIGHT);
+  const [measuredHeaderHeight, setMeasuredHeaderHeight] = useState<number | null>(null);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const flyTargetHeaderRevealTimeoutRef = useRef<number | null>(null);
@@ -387,7 +391,7 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
   const measureHeader = useCallback((header: HTMLElement | null) => {
     if (!header) return;
 
-    const updateHeight = () => setHeaderHeight(header.offsetHeight || INITIAL_HEADER_HEIGHT);
+    const updateHeight = () => setMeasuredHeaderHeight(header.offsetHeight || FALLBACK_HEADER_HEIGHT);
     updateHeight();
 
     if (typeof ResizeObserver === 'undefined') return;
@@ -413,16 +417,16 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
           'shadow-sm',
         )}
       >
-        <StorefrontBanner />
+        <StorefrontBanner initialBanner={props.initialBanner} />
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex h-16 items-center justify-between gap-3">
+          <div className="flex h-[64px] items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-5 xl:gap-8">
               <Link
                 href="/"
                 aria-label="PopBox Studio"
                 className="inline-flex h-10 min-w-0 shrink-0 items-center justify-center gap-1 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                <BrandLogo variant="nav" className="max-sm:size-16" />
+                <BrandLogo variant="nav" className="max-sm:size-[64px]" />
                 <span
                   aria-hidden="true"
                   className="hidden min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-base font-bold tracking-tight text-primary sm:inline-block sm:text-lg"
@@ -504,11 +508,11 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
         </div>
       </header>
 
-      <div style={{ height: headerHeight }} aria-hidden="true" />
+      <HeaderSpacer banner={props.initialBanner} measuredHeight={measuredHeaderHeight} />
 
       <MobileNavOverlay
         ariaLabel="Search PopBox Studio products"
-        headerHeight={headerHeight}
+        headerHeight={measuredHeaderHeight}
         initialFocusId={MOBILE_SEARCH_INPUT_ID}
         isOpen={isSearchOpen}
         onClose={closeMobilePanel}
@@ -533,7 +537,7 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
 
       <MobileNavOverlay
         ariaLabel="Store navigation menu"
-        headerHeight={headerHeight}
+        headerHeight={measuredHeaderHeight}
         isOpen={isMenuOpen}
         onClose={closeMobilePanel}
         containerClassName="xl:hidden"

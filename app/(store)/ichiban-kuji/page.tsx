@@ -58,7 +58,7 @@ export default function IchibanKujiPage() {
                 Ichiban Kuji guide
               </p>
               <h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-[3.25rem] lg:leading-[1.02]">
-                What is Ichiban Kuji <span className="whitespace-nowrap">(一番くじ)?</span>
+                What is Ichiban Kuji <span className="inline-block">(一番くじ)?</span>
               </h1>
               <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
                 A ticket-based prize draw from Japan.
@@ -71,10 +71,10 @@ export default function IchibanKujiPage() {
               </ul>
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <Button asChild size="lg" className="rounded-full px-7">
+                <Button asChild size="lg" className="rounded-full px-[28px]">
                   <Link href="/products?type=kuji">Browse Kuji releases</Link>
                 </Button>
-                <Button asChild variant="outline" size="lg" className="rounded-full px-7">
+                <Button asChild variant="outline" size="lg" className="rounded-full px-[28px]">
                   <Link href="/products">Browse all products</Link>
                 </Button>
               </div>

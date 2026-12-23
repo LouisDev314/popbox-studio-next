@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils';
 interface IMobileNavOverlayProps {
   ariaLabel: string;
   children: ReactNode;
-  headerHeight: number;
+  // Null until the header has been measured; the panel stays out of the layout until then.
+  headerHeight: number | null;
   initialFocusId?: string;
   isOpen: boolean;
   onClose: () => void;
@@ -135,7 +136,7 @@ export function MobileNavOverlay(props: IMobileNavOverlayProps) {
         isOpen ? 'pointer-events-auto' : 'pointer-events-none',
         containerClassName,
       )}
-      style={{ top: props.headerHeight }}
+      style={props.headerHeight === null ? { display: 'none' } : { top: props.headerHeight }}
       aria-hidden={!isOpen}
       inert={!isOpen}
     >

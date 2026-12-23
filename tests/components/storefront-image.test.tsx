@@ -65,6 +65,14 @@ describe('StorefrontImage', () => {
     expect(screen.getByAltText('Hero')).not.toHaveClass('transition-opacity', 'opacity-0');
   });
 
+  it('shows a priority image without waiting for JavaScript, over its skeleton', () => {
+    render(<StorefrontImage src="https://example.com/products/first.jpg" alt="First" sizes="20rem" priority />);
+
+    expect(screen.getByAltText('First')).toHaveClass('opacity-100');
+    expect(screen.getByAltText('First')).not.toHaveClass('opacity-0');
+    expect(screen.getByTestId('storefront-image-skeleton')).toBeInTheDocument();
+  });
+
   it('shows the skeleton again when the image source changes', () => {
     const { rerender } = render(
       <StorefrontImage

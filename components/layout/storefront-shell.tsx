@@ -3,7 +3,7 @@ import { GoogleAnalytics } from '@/components/analytics/google-analytics';
 import { CustomerAuthProvider } from '@/components/auth/customer-auth-provider';
 import { BackToTopButton } from '@/components/layout/back-to-top-button';
 import { StoreFooter } from '@/components/layout/store-footer';
-import { StoreHeader } from '@/components/layout/store-header';
+import { StoreHeader, StoreHeaderFallback } from '@/components/layout/store-header';
 import { StorefrontAlertProvider } from '@/components/storefront/storefront-alert-provider';
 import { Toaster } from '@/components/ui/sonner';
 import getPublicEnvConfig from '@/configs/public-env';
@@ -33,7 +33,7 @@ export function StorefrontShell(props: IStorefrontShellProps) {
         >
           Skip to content
         </a>
-        <Suspense fallback={<div aria-hidden="true" className="h-16" />}>
+        <Suspense fallback={<StoreHeaderFallback />}>
           <StoreHeader />
         </Suspense>
         <Toaster />

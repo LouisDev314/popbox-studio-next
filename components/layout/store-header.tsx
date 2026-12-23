@@ -1,4 +1,5 @@
-import { getPublicCollections } from '@/lib/api/public-storefront';
+import { getPublicCollections, getPublicStoreBanner } from '@/lib/api/public-storefront';
+import { HeaderSpacer } from '@/components/layout/header-spacer';
 import { mapCollectionToNavItem } from '@/components/layout/store-navigation';
 import { StoreHeaderClient } from '@/components/layout/store-header-client';
 
@@ -21,8 +22,16 @@ async function getActiveCollectionNavItems() {
   }
 }
 
-export async function StoreHeader() {
-  const collectionNavItems = await getActiveCollectionNavItems();
+// Shown while the header loads, and on static pages until the browser takes over.
+export async function StoreHeaderFallback() {
+  return <HeaderSpacer banner={await getPublicStoreBanner().catch(() => null)} />;
+}
 
-  return <StoreHeaderClient collectionNavItems={collectionNavItems} />;
+export async function StoreHeader() {
+  const [collectionNavItems, initialBanner] = await Promise.all([
+    getActiveCollectionNavItems(),
+    getPublicStoreBanner().catch(() => null),
+  ]);
+
+  return <StoreHeaderClient collectionNavItems={collectionNavItems} initialBanner={initialBanner} />;
 }

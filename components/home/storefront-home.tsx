@@ -48,6 +48,7 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
           className="mb-16"
           headerClassName="mb-4 md:mb-6"
           viewAllHref="/collections/featured"
+          revealImmediatelyCount={4}
         />
       </div>
 

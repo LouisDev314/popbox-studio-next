@@ -11,6 +11,7 @@ interface IProductGridDenseProps {
   products: IProductCard[];
   className?: string;
   priorityCount?: number;
+  revealImmediatelyCount?: number;
   emptyMessage?: string;
   list?: IAnalyticsListContext;
   sizes?: string;
@@ -26,6 +27,7 @@ export function ProductGridDense(props: IProductGridDenseProps) {
     products,
     className,
     priorityCount = DEFAULT_PRIORITY_COUNT,
+    revealImmediatelyCount = 0,
     emptyMessage = 'No products found.',
     sizes = DENSE_PRODUCT_IMAGE_SIZES,
   } = props;
@@ -52,6 +54,7 @@ export function ProductGridDense(props: IProductGridDenseProps) {
             list={props.list}
             product={product}
             priority={index < priorityCount}
+            revealImmediately={index < revealImmediatelyCount}
             sizes={sizes}
           />
         ))}

@@ -193,14 +193,14 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
   }
 
   return (
-    <div className="container mx-auto px-4 pt-8 pb-12 sm:px-6 md:pb-16 md:pt-12 lg:px-8">
+    <div className="container mx-auto px-4 pt-4 pb-12 sm:px-6 sm:pt-8 md:pb-16 md:pt-12 lg:px-8">
       <ProductViewTracker product={product} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }}
       />
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-16">
-        <div className="lg:sticky lg:top-24 lg:self-start">
+      <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-16">
+        <div className="min-w-0 md:sticky md:top-24 md:self-start">
           <ProductGallery product={product} priority />
         </div>
 
@@ -217,7 +217,7 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
             ))}
           </div>
 
-          <h1 className="mt-4 text-3xl font-semibold leading-tight tracking-tight text-foreground md:text-4xl">
+          <h1 className="mt-3 text-2xl font-semibold leading-tight tracking-tight text-foreground sm:text-3xl md:mt-4 lg:text-4xl">
             {product.name}
           </h1>
 

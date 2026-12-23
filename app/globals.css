@@ -87,6 +87,17 @@ body {
   }
 }
 
+/* The phone and tablet Add to Cart bar covers the bottom of the screen: leave room for it under the footer. */
+@media (width < 64rem) {
+  html:has([data-sticky-cta]) {
+    --sticky-cta-height: 4.5rem;
+  }
+
+  html:has([data-sticky-cta]) body {
+    padding-bottom: var(--sticky-cta-height);
+  }
+}
+
 .surface-scrollbar {
   scrollbar-color: hsl(var(--muted-foreground) / 0.38) hsl(var(--muted) / 0.45);
   scrollbar-width: thin;

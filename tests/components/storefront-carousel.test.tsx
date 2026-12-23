@@ -348,4 +348,12 @@ describe('StorefrontCarousel', () => {
     expect(slides[0]).not.toHaveAttribute('inert');
     expect(slides[1]).toHaveAttribute('inert');
   });
+
+  it('loads the visible slide and its neighbours, not every slide', () => {
+    const products = Array.from({ length: 6 }, (_, index) => createProductCard({ id: `p${index}`, slug: `p${index}` }));
+    const { container } = renderWithProviders(<StorefrontCarousel featuredProducts={products} />);
+
+    const slides = Array.from(container.querySelectorAll('[aria-roledescription="slide"]'));
+    expect(slides.map((slide) => Boolean(slide.querySelector('img')))).toEqual([true, true, false, false, false, true]);
+  });
 });

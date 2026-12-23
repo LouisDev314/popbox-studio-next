@@ -15,7 +15,7 @@ export function StorefrontBottomCta() {
           </p>
         </div>
 
-        <div className="mt-8 flex items-center justify-center gap-3 sm:flex-row">
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Button className="h-12 w-36 rounded-2xl px-8 text-base font-semibold sm:w-auto sm:min-w-44">
             <Link href="/contact">Contact Us</Link>
           </Button>

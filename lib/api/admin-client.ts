@@ -1,7 +1,6 @@
 import type { AxiosRequestConfig, AxiosResponse } from 'axios';
 import httpClient from '@/api/http-client';
 import { IBaseApiResponse } from '@/interfaces/api-response';
-import { getAdminAccessToken } from '@/lib/auth/admin-session-client';
 
 export type AdminProductKujiPrizeImageUploadResponse = {
   imageUrl: string;
@@ -11,6 +10,9 @@ export async function getAdminAuthHeaders(): Promise<Record<string, string>> {
   if (typeof window === 'undefined') {
     return {};
   }
+
+  // Loaded on demand: the store shares the request definitions that import this file.
+  const { getAdminAccessToken } = await import('@/lib/auth/admin-session-client');
 
   return {
     Authorization: `Bearer ${await getAdminAccessToken()}`,

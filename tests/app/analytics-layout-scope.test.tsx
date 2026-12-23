@@ -18,7 +18,10 @@ vi.mock('@/components/analytics/google-analytics', () => ({
   ),
 }));
 
-vi.mock('@/components/layout/store-header', () => ({ StoreHeader: () => null }));
+vi.mock('@/components/layout/store-header', () => ({
+  StoreHeader: () => null,
+  StoreHeaderFallback: () => null,
+}));
 vi.mock('@/components/layout/store-footer', () => ({ StoreFooter: () => null }));
 vi.mock('@/components/product/product-page-scroll-reset', () => ({ ProductPageScrollReset: () => null }));
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }));

@@ -1,15 +1,20 @@
 'use client';
 
- 
-
-import { useState } from 'react';
+import useEmblaCarousel from 'embla-carousel-react';
+import { useEffect, useMemo, useState } from 'react';
 import { StorefrontImage } from '@/components/ui/storefront-image';
+import { useLoadedSlides } from '@/hooks/use-loaded-slides';
+import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { type IProduct } from '@/interfaces/product';
+import { cn } from '@/lib/utils';
 import {
   getProductCoverImageIndex,
   getProductImageAltText,
   getSortedProductImages,
 } from '@/utils/product-images';
+
+const MAIN_IMAGE_SIZES =
+  '(max-width: 639px) calc(100vw - 32px), (max-width: 767px) calc(100vw - 48px), (max-width: 1023px) 344px, (max-width: 1279px) calc(100vw - 672px), 608px';
 
 interface IProductGalleryProps {
   product: IProduct;
@@ -18,52 +23,114 @@ interface IProductGalleryProps {
 
 export function ProductGallery(props: IProductGalleryProps) {
   const images = getSortedProductImages(props.product);
-  const [activeImage, setActiveImage] = useState(() => getProductCoverImageIndex(props.product));
-  const activeImageData = images[activeImage];
+  const [initialIndex] = useState(() => getProductCoverImageIndex(props.product));
+  const [activeIndex, setActiveIndex] = useState(initialIndex);
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const hasMultipleImages = images.length > 1;
+  const emblaOptions = useMemo(
+    () => ({ startIndex: initialIndex, watchDrag: hasMultipleImages }),
+    [hasMultipleImages, initialIndex],
+  );
+  const [emblaRef, emblaApi] = useEmblaCarousel(emblaOptions);
+  const loadedSlides = useLoadedSlides(emblaApi, images.length, initialIndex);
+
+  useEffect(() => {
+    if (!emblaApi) {
+      return undefined;
+    }
+
+    const syncActiveIndex = () => setActiveIndex(emblaApi.selectedScrollSnap());
+    emblaApi.on('select', syncActiveIndex);
+
+    return () => {
+      emblaApi.off('select', syncActiveIndex);
+    };
+  }, [emblaApi]);
+
+  const showImage = (index: number) => {
+    setActiveIndex(index);
+    emblaApi?.scrollTo(index, prefersReducedMotion);
+  };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-2 md:gap-4">
       <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border/50 bg-muted/20">
-        <StorefrontImage
-          src={activeImageData?.url}
-          alt={getProductImageAltText(props.product.name, activeImageData?.altText)}
-          label={props.product.name}
-          priority={props.priority}
-          sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 767px) calc(100vw - 48px), (max-width: 1023px) 720px, (max-width: 1279px) calc(100vw - 672px), 608px"
-          imageClassName="transition-transform duration-500 ease-out"
-        />
-        {images.length > 1 && (
-          <div className="absolute right-4 bottom-4 rounded-full bg-background px-3 py-1 text-xs font-medium text-foreground shadow-sm">
-            {activeImage + 1} / {images.length}
+        {images.length === 0 ? (
+          <StorefrontImage
+            alt={getProductImageAltText(props.product.name, undefined)}
+            label={props.product.name}
+            sizes={MAIN_IMAGE_SIZES}
+          />
+        ) : (
+          <div ref={emblaRef} className="h-full overflow-hidden">
+            <div
+              className="flex h-full touch-pan-y touch-pinch-zoom"
+              // Kuji products open on their second image; place it before the carousel starts.
+              style={initialIndex > 0 ? { transform: `translate3d(-${initialIndex * 100}%, 0, 0)` } : undefined}
+            >
+              {images.map((image, index) => (
+                <div key={image.id} className="h-full min-w-0 flex-[0_0_100%]" inert={index !== activeIndex}>
+                  {loadedSlides.has(index) || index === activeIndex ? (
+                    <StorefrontImage
+                      src={image.url}
+                      alt={getProductImageAltText(props.product.name, image.altText)}
+                      label={props.product.name}
+                      priority={props.priority && index === initialIndex}
+                      sizes={MAIN_IMAGE_SIZES}
+                    />
+                  ) : null}
+                </div>
+              ))}
+            </div>
           </div>
         )}
+        {hasMultipleImages ? (
+          <div className="pointer-events-none absolute right-4 bottom-4 rounded-full bg-background px-3 py-1 text-xs font-medium text-foreground shadow-sm">
+            {activeIndex + 1} / {images.length}
+          </div>
+        ) : null}
       </div>
 
-      {images.length > 1 && (
-        <div className="flex gap-3 overflow-x-auto pb-2">
-          {images.map((img, idx) => (
-            <button
-              key={img.id}
-              type="button"
-              aria-label={`View image ${idx + 1} of ${images.length}`}
-              aria-pressed={activeImage === idx}
-              onClick={() => setActiveImage(idx)}
-              className={`relative aspect-square w-20 shrink-0 overflow-hidden rounded-2xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:w-24 ${
-                activeImage === idx
-                  ? 'border-primary bg-primary/5 shadow-sm'
-                  : 'border-border/60 hover:border-primary/30'
-              }`}
-            >
-              <StorefrontImage
-                src={img.url}
-                alt={getProductImageAltText(props.product.name, img.altText)}
-                label={props.product.name}
-                sizes="(max-width: 640px) 80px, 96px"
-              />
-            </button>
-          ))}
+      {hasMultipleImages ? (
+        // One set of controls: dots under the photo on phones, thumbnails from tablets up.
+        <div className="flex flex-wrap justify-center md:flex-nowrap md:justify-start md:gap-3 md:-mx-1 md:overflow-x-auto md:p-1">
+          {images.map((image, index) => {
+            const isActive = activeIndex === index;
+
+            return (
+              <button
+                key={image.id}
+                type="button"
+                aria-label={`View image ${index + 1} of ${images.length}`}
+                aria-pressed={isActive}
+                onClick={() => showImage(index)}
+                className={cn(
+                  'relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:block md:size-20 md:overflow-hidden md:rounded-2xl md:border md:focus-visible:ring-offset-2 lg:size-24',
+                  isActive
+                    ? 'md:border-primary md:bg-primary/5 md:shadow-sm'
+                    : 'md:border-border/60 md:hover:border-primary/30',
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'h-2 rounded-full transition-all motion-reduce:transition-none md:hidden',
+                    isActive ? 'w-5 bg-primary' : 'w-2 bg-foreground/25',
+                  )}
+                />
+                <span className="hidden h-full w-full md:block">
+                  <StorefrontImage
+                    src={image.url}
+                    alt={getProductImageAltText(props.product.name, image.altText)}
+                    label={props.product.name}
+                    sizes="96px"
+                  />
+                </span>
+              </button>
+            );
+          })}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -5,10 +5,6 @@ import {
 } from 'axios';
 import { type IBaseApiResponse } from '@/interfaces/api-response';
 import { isBaseApiResponse } from '@/utils/api-errors';
-import {
-  getAdminAccessToken,
-  notifyAdminAuthFailure,
-} from '@/lib/auth/admin-session-client';
 
 type RetriableAdminRequestConfig = AxiosError['config'] & {
   _adminAuthRetried?: boolean;
@@ -49,7 +45,14 @@ export const responseInterceptor = (axios: AxiosInstance) => {
       const status = error.response?.status;
       const config = error.config as RetriableAdminRequestConfig;
 
-      if (isAdminApiRequest(config?.url) && status === 401 && !config._adminAuthRetried) {
+      if (!isAdminApiRequest(config?.url) || (status !== 401 && status !== 403)) {
+        return Promise.reject(error);
+      }
+
+      // Loaded on demand: store requests go through here too and never need the admin session.
+      const { getAdminAccessToken, notifyAdminAuthFailure } = await import('@/lib/auth/admin-session-client');
+
+      if (status === 401 && !config._adminAuthRetried) {
         config._adminAuthRetried = true;
 
         try {
@@ -61,11 +64,7 @@ export const responseInterceptor = (axios: AxiosInstance) => {
         }
       }
 
-      if (isAdminApiRequest(config?.url) && status === 401) {
-        notifyAdminAuthFailure('unauthenticated');
-      } else if (isAdminApiRequest(config?.url) && status === 403) {
-        notifyAdminAuthFailure('forbidden');
-      }
+      notifyAdminAuthFailure(status === 401 ? 'unauthenticated' : 'forbidden');
 
       return Promise.reject(error);
     },

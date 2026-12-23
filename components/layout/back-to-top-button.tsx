@@ -57,7 +57,8 @@ export function BackToTopButton() {
       aria-hidden={!isVisible || undefined}
       className={cn(
         'fixed right-4 z-30 flex size-11 cursor-pointer items-center justify-center rounded-full border border-border/70 bg-background/90 text-foreground shadow-[0_12px_30px_-14px_hsl(var(--foreground)/0.35)] backdrop-blur-sm transition-[opacity,translate,background-color] duration-300 ease-out hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none sm:right-6',
-        'bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] sm:bottom-6',
+        // Clears the phone and tablet Add to Cart bar when that is showing (see --sticky-cta-height in globals.css).
+        'bottom-[calc(env(safe-area-inset-bottom,0px)+1rem+var(--sticky-cta-height,0px))] sm:bottom-[calc(1.5rem+var(--sticky-cta-height,0px))]',
         isVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0',
       )}
       data-testid="back-to-top"

@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Heart, Share, ShoppingBag } from 'lucide-react';
+import { StickyAddToCartBar } from '@/components/product/sticky-add-to-cart-bar';
 import { Button } from '@/components/ui/button';
 import { QuantityStepper } from '@/components/ui/quantity-stepper';
 import { useCartStore } from '@/hooks/use-cart';
@@ -14,7 +15,7 @@ import {
 } from '@/interfaces/product';
 import { shareProduct } from '@/lib/share-product';
 import { flyProductImageToTarget } from '@/lib/ui/fly-to-target';
-import { cn } from '@/lib/utils';
+import { cn, formatPrice } from '@/lib/utils';
 import { getProductCoverImage, getProductImageAltText } from '@/utils/product-images';
 import { mapProductToWishlistItem } from '@/utils/wishlist';
 import {
@@ -174,6 +175,15 @@ function getProductActionState(
   };
 }
 
+function getStickyAddLabel(
+  product: IProduct,
+  selectedVariant: IStorefrontProductVariant | null,
+  quantity: number,
+): string {
+  const total = formatPrice((selectedVariant?.priceCents ?? product.priceCents) * quantity, product.currency);
+  return `Add to Cart · ${total}`;
+}
+
 const ACTION_COOLDOWN_MS = 300;
 const ACTION_SUCCESS_FEEDBACK_FALLBACK_MS = 1200;
 const SECONDARY_ACTION_BUTTON_CLASS_NAME = 'h-12 w-full rounded-2xl border-border/70 bg-background text-sm font-semibold text-foreground hover:bg-accent/70';
@@ -199,6 +209,7 @@ function WishlistActionButton(props: {
       aria-pressed={props.hasWishlistHydrated && props.isWishlisted}
       className={cn(
         SECONDARY_ACTION_BUTTON_CLASS_NAME,
+        'w-auto flex-1',
         props.hasWishlistHydrated && props.isWishlisted
           ? 'border-primary/30 bg-accent hover:bg-accent'
           : undefined,
@@ -281,6 +292,7 @@ export function ProductActions(props: IProductActionsProps) {
     share: null,
     wishlist: null,
   });
+  const addToCartRef = useRef<HTMLDivElement | null>(null);
   const { showSuccess } = useStorefrontAlert();
   const selectedVariant = props.selectedVariant ?? (
     props.product.productType === 'standard' && props.product.variants?.length === 1
@@ -489,9 +501,29 @@ export function ProductActions(props: IProductActionsProps) {
     });
   };
 
+  const stepperProps: ComponentProps<typeof QuantityStepper> = {
+    disabled: actionState.isAddDisabled,
+    value: clampedQuantity,
+    decreaseDisabled: clampedQuantity <= 1,
+    increaseDisabled: clampedQuantity >= quantityCap,
+    onDecrease: () => {
+      setFeedbackMessage(null);
+      setQuantity(Math.max(1, clampedQuantity - 1));
+    },
+    onIncrease: () => {
+      if (clampedQuantity >= quantityCap) {
+        setFeedbackMessage(actionState.increaseLimitMessage);
+        return;
+      }
+
+      setFeedbackMessage(null);
+      setQuantity(Math.min(quantityCap, clampedQuantity + 1));
+    },
+  };
+
   return (
     <div className="mt-8 space-y-4" data-testid="product-actions">
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <WishlistActionButton
           feedback={wishlistFeedback}
           hasWishlistHydrated={hasWishlistHydrated}
@@ -513,32 +545,14 @@ export function ProductActions(props: IProductActionsProps) {
       </div>
 
       <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm">
-        <div className="flex flex-row items-center justify-between gap-4">
+        <div className="flex flex-row flex-wrap items-center justify-between gap-4">
           <div>
             <p className="font-medium text-lg">Quantity</p>
             {isKuji && isOrderLineLimitBinding(props.product) ? (
               <p className="mt-0.5 text-sm text-muted-foreground">{getOrderLineLimitMessage(props.product)}</p>
             ) : null}
           </div>
-          <QuantityStepper
-            disabled={actionState.isAddDisabled}
-            value={clampedQuantity}
-            decreaseDisabled={clampedQuantity <= 1}
-            increaseDisabled={clampedQuantity >= quantityCap}
-            onDecrease={() => {
-              setFeedbackMessage(null);
-              setQuantity(Math.max(1, clampedQuantity - 1));
-            }}
-            onIncrease={() => {
-              if (clampedQuantity >= quantityCap) {
-                setFeedbackMessage(actionState.increaseLimitMessage);
-                return;
-              }
-
-              setFeedbackMessage(null);
-              setQuantity(Math.min(quantityCap, clampedQuantity + 1));
-            }}
-          />
+          <QuantityStepper {...stepperProps} />
         </div>
 
         {actionState.hasReachedCartLimit ? (
@@ -551,13 +565,24 @@ export function ProductActions(props: IProductActionsProps) {
           <p className="mt-3 text-sm font-medium text-foreground">{feedbackMessage}</p>
         ) : null}
 
-        <AddToCartButton
-          addButtonLabel={actionState.addButtonLabel}
-          disabled={actionState.isAddDisabled || isCartBusy}
-          isSuccessVisible={isCartSuccessVisible}
-          onClick={handleAdd}
-        />
+        <div ref={addToCartRef}>
+          <AddToCartButton
+            addButtonLabel={actionState.addButtonLabel}
+            disabled={actionState.isAddDisabled || isCartBusy}
+            isSuccessVisible={isCartSuccessVisible}
+            onClick={handleAdd}
+          />
+        </div>
       </div>
+
+      <StickyAddToCartBar
+        anchorRef={addToCartRef}
+        isAvailable={!actionState.isAddDisabled}
+        isBusy={isCartBusy}
+        label={isCartSuccessVisible ? 'Added' : getStickyAddLabel(props.product, selectedVariant, clampedQuantity)}
+        onClick={handleAdd}
+        stepper={stepperProps}
+      />
 
       {isKuji ? null : (
         <p className="text-sm leading-6 text-muted-foreground">

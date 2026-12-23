@@ -241,7 +241,8 @@ function StoreBannerCarousel(props: {
   );
 }
 
-export function StorefrontBanner() {
+// The server's copy renders first, so the announcement never pushes the page down after it loads.
+export function StorefrontBanner(props: { initialBanner?: IStoreBannerSettings | null }) {
   const { data: bannerResponse } = useCustomizeQuery<IStoreBannerSettings>({
     queryKey: PUBLIC_STORE_BANNER_QUERY_KEY,
     queryFn: QueryConfigs.fetchPublicStoreBanner,
@@ -250,7 +251,7 @@ export function StorefrontBanner() {
     refetchOnWindowFocus: false,
   });
 
-  const banner = bannerResponse?.data.data ?? null;
+  const banner = bannerResponse ? bannerResponse.data.data : props.initialBanner;
   if (!isVisibleStoreBanner(banner)) {
     return null;
   }

@@ -11,15 +11,18 @@ import {
   type ReactNode,
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Session, User } from '@supabase/supabase-js';
+import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import type { IAccountProfile } from '@/interfaces/account';
-import { createClient } from '@/lib/supabase/client';
+import {
+  hasSupabaseSessionCookie,
+  loadSupabaseClient,
+  onSupabaseClientReady,
+} from '@/lib/supabase/client-registry';
 import {
   accountProfileQueryKey,
   getAccountProfileQueryOptions,
 } from '@/lib/auth/account-profile-query';
 import { getAccountApiErrorCode } from '@/utils/api-errors';
-import { signOutSupabaseSession } from '@/lib/auth/supabase-logout';
 
 export type CustomerAuthStatus =
   | 'resolving'
@@ -111,7 +114,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let isActive = true;
     let authEventGeneration = 0;
-    const supabase = createClient();
+    let subscription: { unsubscribe: () => void } | null = null;
 
     const applySession = (session: Session | null) => {
       if (!isActive) {
@@ -129,23 +132,58 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       setAuthState({ isHydrated: true, session });
     };
 
-    const initialAuthEventGeneration = authEventGeneration;
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      authEventGeneration += 1;
-      applySession(session);
-    });
-
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (authEventGeneration !== initialAuthEventGeneration) {
+    const followClient = (supabase: SupabaseClient) => {
+      if (!isActive || subscription) {
         return;
       }
 
-      applySession(error ? null : data.session);
-    });
+      const initialAuthEventGeneration = authEventGeneration;
+      const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+        authEventGeneration += 1;
+        applySession(session);
+      });
+      subscription = authListener.subscription;
+
+      void supabase.auth.getSession().then(({ data, error }) => {
+        if (authEventGeneration !== initialAuthEventGeneration) {
+          return;
+        }
+
+        applySession(error ? null : data.session);
+      });
+    };
+
+    const loadClient = () => {
+      void loadSupabaseClient().then(followClient).catch(() => applySession(null));
+    };
+
+    // Signing in anywhere on the page creates the client, which this then follows.
+    const stopWaitingForClient = onSupabaseClientReady(followClient);
+
+    if (hasSupabaseSessionCookie()) {
+      loadClient();
+    } else if (!subscription) {
+      // No session cookie means signed out, so the auth library is not needed.
+      queueMicrotask(() => {
+        if (!subscription) {
+          applySession(null);
+        }
+      });
+    }
+
+    // Covers signing in from another tab while this one had no session.
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !subscription && hasSupabaseSessionCookie()) {
+        loadClient();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       isActive = false;
-      authListener.subscription.unsubscribe();
+      stopWaitingForClient();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      subscription?.unsubscribe();
     };
   }, [clearPrivateAccountQueries]);
 
@@ -154,7 +192,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     setAuthState({ isHydrated: true, session: null });
     await queryClient.cancelQueries({ queryKey: ['account'] });
     queryClient.removeQueries({ queryKey: ['account'] });
-    await signOutSupabaseSession(createClient());
+    const { signOutSupabaseSession } = await import('@/lib/auth/supabase-logout');
+    await signOutSupabaseSession();
   }, [queryClient]);
 
   const accountProfile = profileQuery.data?.data.data ?? null;

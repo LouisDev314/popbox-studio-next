@@ -54,7 +54,8 @@ export function StorefrontFeaturedCarouselClient(props: IStorefrontFeaturedCarou
       <StorefrontCarouselDots
         className="mt-1 md:mt-2"
         selectedIndex={carouselState?.selectedIndex ?? 0}
-        scrollSnaps={carouselState?.scrollSnaps ?? []}
+        // One dot per product from the first render, so they don't push the page down when the carousel starts.
+        scrollSnaps={carouselState?.scrollSnaps.length ? carouselState.scrollSnaps : props.featuredProducts.map((_, index) => index)}
         onDotClick={(index) => {
           carouselState?.scrollTo(index);
         }}

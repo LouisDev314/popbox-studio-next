@@ -6,6 +6,8 @@ import {
   CustomerAuthProvider,
   useCustomerAuth,
 } from '@/components/auth/customer-auth-provider';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { announceSupabaseClient } from '@/lib/supabase/client-registry';
 
 const authMocks = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -99,6 +101,16 @@ function renderAuthProvider(
   return { ...result, queryClient };
 }
 
+const SESSION_COOKIE = 'sb-127-auth-token.0';
+
+function setSessionCookie() {
+  document.cookie = `${SESSION_COOKIE}=session; path=/`;
+}
+
+function clearSessionCookie() {
+  document.cookie = `${SESSION_COOKIE}=; path=/; max-age=0`;
+}
+
 function authenticationError(status: 401 | 403) {
   return {
     accountCode: status === 401 ? 'AUTH_TOKEN_INVALID' : 'EMAIL_NOT_VERIFIED',
@@ -112,6 +124,7 @@ describe('CustomerAuthProvider', () => {
   let unsubscribe: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    setSessionCookie();
     Object.values(authMocks).forEach((mock) => mock.mockReset());
     accountMocks.fetchAccountProfile.mockReset();
     authStateChanged = undefined;
@@ -138,6 +151,28 @@ describe('CustomerAuthProvider', () => {
     expect(authMocks.getSession).toHaveBeenCalledTimes(1);
     expect(authMocks.getUser).not.toHaveBeenCalled();
     expect(accountMocks.fetchAccountProfile).not.toHaveBeenCalled();
+  });
+
+  it('never starts the auth library for a visitor without a session cookie', async () => {
+    clearSessionCookie();
+    renderAuthProvider();
+
+    await waitFor(() => expect(screen.getByTestId('auth-status')).toHaveTextContent('signedOut'));
+    expect(screen.getByTestId('hydrated')).toHaveTextContent('true');
+    expect(authMocks.getSession).not.toHaveBeenCalled();
+    expect(authMocks.onAuthStateChange).not.toHaveBeenCalled();
+  });
+
+  it('picks up a sign-in made in another tab when this tab is shown again', async () => {
+    clearSessionCookie();
+    renderAuthProvider();
+    await waitFor(() => expect(screen.getByTestId('auth-status')).toHaveTextContent('signedOut'));
+
+    authMocks.getSession.mockResolvedValue({ data: { session: createSession() }, error: null });
+    setSessionCookie();
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    await waitFor(() => expect(screen.getByTestId('auth-status')).toHaveTextContent('customer'));
   });
 
   it('does not fetch the profile while initial auth hydration is unresolved', async () => {
@@ -220,7 +255,6 @@ describe('CustomerAuthProvider', () => {
     );
     await waitFor(() => expect(screen.getByTestId('auth-status')).toHaveTextContent('signedOut'));
 
-    expect(authMocks.onAuthStateChange).toHaveBeenCalledTimes(2);
     expect(activeListeners.size).toBe(1);
 
     unmount();
@@ -237,5 +271,19 @@ describe('CustomerAuthProvider', () => {
     expect(screen.getByTestId('access-token')).toHaveTextContent('refreshed-access-token');
     expect(accountMocks.fetchAccountProfile).toHaveBeenCalledTimes(1);
     expect(authMocks.getUser).not.toHaveBeenCalled();
+  });
+
+  // Last on purpose: the announced client stays known for the rest of the page's life.
+  it('picks up a sign-in made on the page after starting signed out', async () => {
+    clearSessionCookie();
+    renderAuthProvider();
+    await waitFor(() => expect(screen.getByTestId('auth-status')).toHaveTextContent('signedOut'));
+
+    // The sign-in form creates the client, which announces itself.
+    act(() => announceSupabaseClient({ auth: authMocks } as unknown as SupabaseClient));
+    expect(authMocks.onAuthStateChange).toHaveBeenCalledTimes(1);
+
+    act(() => authStateChanged?.('SIGNED_IN', createSession()));
+    await waitFor(() => expect(screen.getByTestId('auth-status')).toHaveTextContent('customer'));
   });
 });

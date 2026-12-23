@@ -1,9 +1,10 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { forwardRef, type ImgHTMLAttributes } from 'react';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import useEmblaCarousel from 'embla-carousel-react';
 import { ProductGallery } from '@/components/product/product-gallery';
 import type { IProduct } from '@/interfaces/product';
 import { createProductCard } from '../fixtures';
@@ -30,6 +31,16 @@ vi.mock('next/image', () => ({
     );
   }),
 }));
+
+const emblaApi = {
+  off: vi.fn(),
+  on: vi.fn(),
+  scrollTo: vi.fn(),
+  selectedScrollSnap: vi.fn(() => 0),
+};
+
+// Without an API the carousel is still starting, which is what the server-rendered page looks like.
+vi.mock('embla-carousel-react', () => ({ default: vi.fn(() => [vi.fn(), undefined]) }));
 
 function createProduct(overrides: Partial<IProduct> = {}): IProduct {
   const productCard = createProductCard(overrides);
@@ -163,5 +174,35 @@ describe('ProductGallery', () => {
     expect(mainFrame).not.toBeNull();
     expect(within(mainFrame as HTMLElement).getByAltText('Primary image')).toHaveAttribute('src', 'https://example.com/products/standard-primary.jpg');
     expect(screen.getByText('1 / 2')).toBeInTheDocument();
+  });
+
+  it('loads only the opening photo first, then its neighbours, and follows a swipe', () => {
+    const images = ['one', 'two', 'three', 'four'].map((name, index) => ({
+      id: name,
+      storageKey: `products/${name}.jpg`,
+      altText: `Photo ${name}`,
+      sortOrder: index,
+      url: `https://example.com/products/${name}.jpg`,
+    }));
+    const product = createProduct({ images });
+    const { container, unmount } = renderWithProviders(<ProductGallery product={product} />);
+    const countMainImages = (root: HTMLElement) => (
+      root.querySelectorAll('.relative.aspect-square.w-full img').length
+    );
+    expect(countMainImages(container)).toBe(1);
+    unmount();
+
+    vi.mocked(useEmblaCarousel).mockReturnValue([vi.fn(), emblaApi] as unknown as ReturnType<typeof useEmblaCarousel>);
+    const running = renderWithProviders(<ProductGallery product={product} />);
+    expect(countMainImages(running.container)).toBe(3);
+
+    emblaApi.selectedScrollSnap.mockReturnValue(1);
+    act(() => {
+      emblaApi.on.mock.calls
+        .filter(([eventName]) => eventName === 'select')
+        .forEach(([, handler]) => (handler as () => void)());
+    });
+    expect(screen.getByText('2 / 4')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View image 2 of 4' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProductActions } from '@/components/product/product-actions';
@@ -302,5 +302,60 @@ describe('ProductActions', () => {
     expect(screen.getByText('This cart item uses an outdated product reference and must be removed before checkout.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Added' })).not.toBeInTheDocument();
     expect(useCartStore.getState().items).toHaveLength(0);
+  });
+
+  describe('phone Add to Cart bar', () => {
+    let reportIntersection: (isIntersecting: boolean) => void;
+
+    beforeEach(() => {
+      vi.stubGlobal('IntersectionObserver', class {
+        constructor(callback: IntersectionObserverCallback) {
+          reportIntersection = (isIntersecting) => act(() => callback(
+            [{ isIntersecting } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          ));
+        }
+
+        disconnect() {}
+        observe() {}
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'http://localhost:3001');
+    });
+
+    it('appears once the in-page button scrolls off, and adds the chosen quantity', () => {
+      renderWithProviders(<ProductActions product={createProduct({ priceCents: 2000 })} />);
+      expect(screen.queryByTestId('sticky-add-to-cart')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Increase quantity' }));
+      reportIntersection(false);
+      const bar = within(screen.getByTestId('sticky-add-to-cart'));
+      expect(bar.getByRole('button', { name: 'Add to Cart · $40.00' })).toBeEnabled();
+
+      // Both steppers share one quantity.
+      fireEvent.click(bar.getByRole('button', { name: 'Increase quantity' }));
+      expect(within(screen.getByTestId('product-actions')).getByText('3')).toBeInTheDocument();
+      fireEvent.click(bar.getByRole('button', { name: 'Add to Cart · $60.00' }));
+      expect(useCartStore.getState().items[0]?.quantity).toBe(3);
+
+      reportIntersection(true);
+      expect(screen.queryByTestId('sticky-add-to-cart')).not.toBeInTheDocument();
+    });
+
+    it('stays away when the product is sold out', () => {
+      renderWithProviders(
+        <ProductActions
+          product={createProduct({
+            variants: [{ id: 'sold-out', name: 'Default', priceCents: 2000, sortOrder: 0, isAvailable: false }],
+          })}
+        />,
+      );
+      reportIntersection(false);
+
+      expect(screen.queryByTestId('sticky-add-to-cart')).not.toBeInTheDocument();
+    });
   });
 });
