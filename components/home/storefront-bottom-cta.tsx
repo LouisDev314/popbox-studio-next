@@ -1,5 +1,5 @@
-import Image from 'next/image';
 import Link from 'next/link';
+import { KujiTicketBox } from '@/components/kuji/kuji-ticket-box';
 import { Button } from '@/components/ui/button';
 
 export function StorefrontBottomCta() {
@@ -48,14 +48,7 @@ export function StorefrontBottomCta() {
             </Button>
           </div>
 
-          <Image
-            src="/popbox-kuji-box.webp"
-            alt="PopBox Studio Kuji box filled with tickets"
-            width={820}
-            height={1037}
-            sizes="(max-width: 639px) 260px, (max-width: 1023px) 280px, 340px"
-            className="mx-auto -mb-7 h-auto w-65 sm:-mt-10 sm:w-70 lg:-mb-8 lg:w-85"
-          />
+          <KujiTicketBox className="mx-auto -mb-7 w-65 sm:-mt-10 sm:w-70 lg:-mb-8 lg:w-85" />
         </div>
       </div>
     </section>

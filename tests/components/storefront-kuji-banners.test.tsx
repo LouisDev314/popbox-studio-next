@@ -20,7 +20,10 @@ describe('StorefrontBottomCta', () => {
 
     expect(screen.getByRole('heading', { name: 'Every ticket wins a prize.' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Browse Kuji' })).toHaveAttribute('href', '/products?type=kuji');
-    expect(screen.getByRole('img', { name: 'PopBox Studio Kuji box filled with tickets' })).toBeInTheDocument();
+    // The loose tickets are decoration: only the box itself is announced.
+    expect(screen.getAllByRole('img')).toEqual([
+      screen.getByRole('img', { name: 'PopBox Studio Kuji box filled with tickets' }),
+    ]);
   });
 
   it('makes the whole button the link', () => {

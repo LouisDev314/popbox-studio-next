@@ -31,9 +31,33 @@
     filter: drop-shadow(-3px -2px 5px rgb(110 30 60 / 0.32));
     transition: width 350ms cubic-bezier(0.2, 0.8, 0.2, 1), height 350ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+  /* KujiTicketBox: the front lip of the opening hides the feet of the tickets. The points trace the lip in the art. */
+  .kuji-box-mouth {
+    clip-path: polygon(
+      -50% -50%, 150% -50%, 150% 31.6%, 75.4% 31.6%, 75% 32.6%, 72.9% 34.3%, 69.1% 36%, 63.7% 37.6%, 57.2% 38.9%,
+      49.9% 40%, 42.5% 40.5%, 35.5% 40.6%, 29.5% 40.2%, 24.9% 39.4%, 22.2% 38.1%, 21.4% 36.6%, -50% 36.6%
+    );
+  }
+  .kuji-box-ticket {
+    position: absolute;
+    width: 24.5%;
+    max-width: none;
+    height: auto;
+    border-radius: 5% / 2.6%;
+    box-shadow: 0 0 0 1px rgb(142 28 62 / 0.1), -2px 3px 7px rgb(142 28 62 / 0.22);
+    transform: translateX(-50%) rotate(var(--rest));
+    transform-origin: 50% 100%;
+    transition: transform 450ms cubic-bezier(0.3, 1.2, 0.5, 1);
+  }
+  @media (hover: hover) {
+    .kuji-box:hover .kuji-box-ticket {
+      transform: translateX(calc(-50% + var(--slide))) rotate(var(--fan));
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .kuji-peel-sheet,
-    .kuji-peel-flap {
+    .kuji-peel-flap,
+    .kuji-box-ticket {
       transition: none;
     }
   }
