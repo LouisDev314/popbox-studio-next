@@ -6,14 +6,14 @@ const variantCacheControl = 'public, max-age=3600, s-maxage=86400';
 const fallbackCacheControl = 'public, max-age=300, s-maxage=86400';
 export const imageFallbackHeader = 'X-PopBox-Image-Fallback';
 const cacheStatusHeader = 'X-PopBox-Image-Cache';
-const cacheableImageType = /^image\/(?:avif|gif|jpeg|png|webp)$/i;
+export const cacheableImageType = /^image\/(?:avif|gif|jpeg|png|webp)$/i;
 const allowedWidths = new Set([...nextImageVariants.deviceSizes, ...nextImageVariants.imageSizes].map(String));
 const allowedQualities = new Set(nextImageVariants.qualities.map(String));
 const originRequestHeaders = [
   'Authorization', 'Range', 'If-Match', 'If-None-Match', 'If-Modified-Since', 'If-Unmodified-Since', 'If-Range',
 ];
 
-function isPublicProductImage(source, env) {
+export function isPublicProductImage(source, env) {
   let imageUrl;
   let supabaseOrigin;
   try {

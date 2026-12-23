@@ -474,7 +474,12 @@ The Worker uses Workers Static Assets, a KV namespace for Next.js incremental
 cache build seeds, two SQLite Durable Object classes for timed regeneration and
 tag invalidation, and the Free Images binding for Supabase Storage transforms.
 On an Images quota error, the image route serves the original source through
-OpenNext's existing allowlist. The Kuji video alone uses Worker-first routing to
+OpenNext's existing allowlist. The renderer also keeps each public product original
+in its own SQLite storage for seven days (`worker-image-originals.mjs`). New
+sizes, formats and edge locations reuse that copy, so Supabase egress follows
+the catalog instead of traffic. An expired copy still serves while Supabase
+returns an error. A deleted image can stay visible until its copy expires.
+The `/media/product-images` route still reads Supabase directly. The Kuji video alone uses Worker-first routing to
 support HTTP byte ranges required by Safari. `workers.dev` allows anonymous
 catalog reads and omits production service credentials from the preview build.
 Its pages carry `X-Robots-Tag: noindex`. [OpenNext caching](https://opennext.js.org/cloudflare/caching) ·
