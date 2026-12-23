@@ -388,6 +388,21 @@ describe('customer auth forms', () => {
     }));
   });
 
+  it('posts every credential form, so submitting before hydration never puts details in the URL', async () => {
+    window.sessionStorage.setItem('popbox:password-recovery', '1');
+
+    for (const [form, label] of [
+      [<SignInForm key="sign-in" next="/account" />, 'Password'],
+      [<SignUpForm key="sign-up" next="/account" />, 'Password'],
+      [<ForgotPasswordForm key="forgot" />, 'Email'],
+      [<ResetPasswordForm key="reset" />, 'New Password'],
+    ] as const) {
+      const { unmount } = render(form);
+      expect((await screen.findByLabelText(label)).closest('form')).toHaveAttribute('method', 'post');
+      unmount();
+    }
+  });
+
   it('says which fields are empty instead of "incorrect" on an empty submission', async () => {
     const user = userEvent.setup();
     render(<SignInForm next="/account" />);

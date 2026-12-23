@@ -57,6 +57,10 @@ function buildCallbackUrl(next: string) {
 const invalidControlClassName =
   '!border-destructive/80 focus-visible:!border-destructive focus-visible:!ring-destructive/20';
 
+// Submitting before React hydrates makes the browser send the form itself. The default GET would put
+// the email and password in the URL, history and server logs; POST keeps them in the request body.
+const credentialFormProps = { method: 'post', noValidate: true } as const;
+
 function AuthSubmitButton({ children, isPending }: { children: string; isPending: boolean }) {
   return (
     <Button type="submit" size="lg" className="w-full" disabled={isPending}>
@@ -184,7 +188,7 @@ export function SignInForm({ next, showResetSuccess = false }: { next: string; s
         </p>
       ) : null}
       <GoogleAuthButton next={next} onError={handleGoogleError} />
-      <form className="space-y-5" noValidate onSubmit={form.handleSubmit(handleSubmit, handleInvalidSubmit)}>
+      <form {...credentialFormProps} className="space-y-5" onSubmit={form.handleSubmit(handleSubmit, handleInvalidSubmit)}>
         <FieldGroup>
           <Controller
             name="email"
@@ -282,7 +286,7 @@ export function SignUpForm({ next }: { next: string }) {
   return (
     <div className="mx-auto w-full max-w-[400px] space-y-6">
       <GoogleAuthButton next={next} onError={handleGoogleError} />
-      <form className="space-y-5" noValidate onSubmit={form.handleSubmit(handleSubmit)}>
+      <form {...credentialFormProps} className="space-y-5" onSubmit={form.handleSubmit(handleSubmit)}>
         <FieldGroup>
           <Controller
             name="email"
@@ -516,7 +520,7 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <form className="space-y-5" noValidate onSubmit={form.handleSubmit(handleSubmit)}>
+    <form {...credentialFormProps} className="space-y-5" onSubmit={form.handleSubmit(handleSubmit)}>
       <Controller
         name="email"
         control={form.control}
@@ -636,7 +640,7 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <form className="space-y-5" noValidate onSubmit={form.handleSubmit(handleSubmit)}>
+    <form {...credentialFormProps} className="space-y-5" onSubmit={form.handleSubmit(handleSubmit)}>
       <Controller
         name="password"
         control={form.control}

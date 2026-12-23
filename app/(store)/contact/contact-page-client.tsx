@@ -223,6 +223,8 @@ export default function ContactPageClient(props: { initialRequestedSeries?: stri
 
             <form
               id="contact-form"
+              // Sent natively before hydration, a GET would put the name, email and message in the URL.
+              method="post"
               noValidate
               onSubmit={form.handleSubmit(handleSubmitContact)}
             >

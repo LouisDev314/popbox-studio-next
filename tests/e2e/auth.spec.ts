@@ -286,3 +286,49 @@ test('a successful callback cannot restore an external next destination', async 
   await expect(page).toHaveURL(/\/account$/);
   expect(new URL(page.url()).origin).toBe(expectedOrigin);
 });
+
+test.describe('before the app code loads', () => {
+  // A slow connection: the page and its inline scripts are there, the bundles that handle submits are not.
+  test.beforeEach(async ({ page }) => {
+    await page.route(/\/_next\/static\/.*\.js/, (route) => route.abort());
+  });
+
+  for (const { path, button, hasPassword } of [
+    { path: '/account/sign-in', button: 'Sign in', hasPassword: true },
+    { path: '/account/sign-up', button: 'Sign up', hasPassword: true },
+    { path: '/account/forgot-password', button: 'Send Reset Link', hasPassword: false },
+  ]) {
+    test(`submitting ${path} keeps credentials out of the URL`, async ({ page }) => {
+      await page.goto(`${path}?next=%2Faccount%2Forders`);
+      await page.getByLabel('Email').fill('confirmed@example.com');
+      if (hasPassword) {
+        await page.getByLabel('Password', { exact: true }).fill('valid123');
+      }
+
+      const submission = page.waitForRequest((request) => request.isNavigationRequest());
+      await page.getByRole('button', { name: button, exact: true }).click();
+      expect((await submission).method()).toBe('POST');
+
+      // The page comes back ready for another try, still knowing where to go next.
+      await expect(page.getByLabel('Email')).toHaveValue('');
+      const url = new URL(page.url());
+      expect(url.pathname).toBe(path);
+      expect([...url.searchParams]).toEqual([['next', '/account/orders']]);
+    });
+  }
+
+  test('submitting the contact form keeps the message out of the URL', async ({ page }) => {
+    await page.goto('/contact');
+    const form = page.locator('#contact-form');
+    await form.locator('[name="firstName"]').fill('Confirmed');
+    await form.locator('[name="email"]').fill('confirmed@example.com');
+    await form.locator('[name="message"]').fill('A private question.');
+
+    const submission = page.waitForRequest((request) => request.isNavigationRequest());
+    await form.locator('[type="submit"]').click();
+    expect((await submission).method()).toBe('POST');
+
+    await expect(form.locator('[name="message"]')).toHaveValue('');
+    expect(new URL(page.url()).search).toBe('');
+  });
+});
