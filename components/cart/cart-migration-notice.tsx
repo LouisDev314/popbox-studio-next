@@ -10,7 +10,7 @@ export function CartMigrationNotice(props: {
 }) {
   return (
     <div
-      className="flex items-start gap-3 rounded-2xl border border-amber-300/60 bg-amber-50 px-4 py-3 text-amber-950"
+      className="flex items-start gap-3 rounded-2xl border border-warning/25 bg-warning-surface px-4 py-3 text-warning"
       role="status"
     >
       <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
@@ -25,7 +25,7 @@ export function CartMigrationNotice(props: {
         type="button"
         variant="ghost"
         size="icon"
-        className="size-8 shrink-0 text-amber-950 hover:bg-amber-100"
+        className="size-8 shrink-0 text-warning hover:bg-warning/10 hover:text-warning"
         onClick={props.onDismiss}
         aria-label="Dismiss cart update notice"
       >

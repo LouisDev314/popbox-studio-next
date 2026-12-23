@@ -13,8 +13,9 @@ export function AppProviders(props: IAppProvidersProps) {
   return (
     <ThemeProvider
       attribute="class"
-      defaultTheme="light"
-      enableSystem
+      // The store only has a light palette, so it must not follow the device's dark mode.
+      forcedTheme="light"
+      enableSystem={false}
       disableTransitionOnChange
     >
       <ReactQueryProvider>

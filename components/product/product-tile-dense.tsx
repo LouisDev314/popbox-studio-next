@@ -30,24 +30,15 @@ interface IProductTileDenseProps {
   sizes?: string;
 }
 
-export function ProductTileDense(props: IProductTileDenseProps) {
-  const { product, priority = false, sizes = DENSE_PRODUCT_IMAGE_SIZES } = props;
+function ProductTileWishlistButton(props: { isSoldOut: boolean; product: IProductCard }) {
+  const { product } = props;
   const hasWishlistHydrated = useWishlistStore((state) => state.hasHydrated);
   const isWishlisted = useWishlistStore((state) => state.isProductWishlisted(product.id));
   const toggleWishlistItem = useWishlistStore((state) => state.toggleWishlistItem);
-  const pricePresentation = getProductPricePresentation(product);
-  const isSoldOut = pricePresentation.availabilityLabel === 'Sold out';
-  const sortedImages = getSortedProductImages(product);
-  const coverImage = getProductCoverImage(product);
-  const fallbackImage = sortedImages[0]?.url !== coverImage?.url ? sortedImages[0] : undefined;
   const isWishlistActive = hasWishlistHydrated && isWishlisted;
   const wishlistLabel = isWishlistActive
     ? `Remove ${product.name} from wishlist`
     : `Add ${product.name} to wishlist`;
-  const isKuji = product.productType === 'kuji';
-  // Most Kuji names already say so; label only the ones that don't, so a mixed grid never repeats itself.
-  const showKujiLabel = isKuji && !/kuji/i.test(product.name);
-  const priceLabel = pricePresentation.priceLabel;
 
   const handleWishlistClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -55,6 +46,46 @@ export function ProductTileDense(props: IProductTileDenseProps) {
 
     toggleWishlistItem(mapProductToWishlistItem(product));
   };
+
+  // Saving a sold-out product leads nowhere, so its heart only shows to take it off the wishlist.
+  if (props.isSoldOut && !isWishlistActive) {
+    return null;
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label={wishlistLabel}
+      aria-pressed={isWishlistActive}
+      className={cn(
+        'cursor-pointer absolute right-2 top-2 z-10 flex size-8 xl:size-9 after:absolute after:-inset-1.5 after:rounded-full after:content-[\'\'] items-center justify-center rounded-full border border-white/70 bg-white/85 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-primary/30  hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ',
+        isWishlistActive && 'border-primary/30 text-primary',
+      )}
+      onClick={handleWishlistClick}
+      data-testid="product-card-wishlist-toggle"
+    >
+      <Heart
+        aria-hidden="true"
+        className={cn(
+          'size-4.5 xl:size-5',
+          isWishlistActive && 'fill-current',
+        )}
+      />
+    </button>
+  );
+}
+
+export function ProductTileDense(props: IProductTileDenseProps) {
+  const { product, priority = false, sizes = DENSE_PRODUCT_IMAGE_SIZES } = props;
+  const pricePresentation = getProductPricePresentation(product);
+  const isSoldOut = pricePresentation.availabilityLabel === 'Sold out';
+  const sortedImages = getSortedProductImages(product);
+  const coverImage = getProductCoverImage(product);
+  const fallbackImage = sortedImages[0]?.url !== coverImage?.url ? sortedImages[0] : undefined;
+  const isKuji = product.productType === 'kuji';
+  // Most Kuji names already say so; label only the ones that don't, so a mixed grid never repeats itself.
+  const showKujiLabel = isKuji && !/kuji/i.test(product.name);
+  const priceLabel = pricePresentation.priceLabel;
 
   return (
     <div className="relative">
@@ -105,25 +136,7 @@ export function ProductTileDense(props: IProductTileDenseProps) {
         </div>
       </Link>
 
-      <button
-        type="button"
-        aria-label={wishlistLabel}
-        aria-pressed={isWishlistActive}
-        className={cn(
-          'cursor-pointer absolute right-2 top-2 z-10 flex size-8 xl:size-9 after:absolute after:-inset-1.5 after:rounded-full after:content-[\'\'] items-center justify-center rounded-full border border-white/70 bg-white/85 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-primary/30  hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ',
-          isWishlistActive && 'border-primary/30 text-primary',
-        )}
-        onClick={handleWishlistClick}
-        data-testid="product-card-wishlist-toggle"
-      >
-        <Heart
-          aria-hidden="true"
-          className={cn(
-            'size-4.5 xl:size-5',
-            isWishlistActive && 'fill-current',
-          )}
-        />
-      </button>
+      <ProductTileWishlistButton isSoldOut={isSoldOut} product={product} />
     </div>
   );
 }

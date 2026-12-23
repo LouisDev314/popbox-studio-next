@@ -152,7 +152,7 @@ export const FileUpload = ({
       </label>
 
       {validationMessage ? (
-        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+        <div className="mt-4 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">
           {validationMessage}
         </div>
       ) : null}

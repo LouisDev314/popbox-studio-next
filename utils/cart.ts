@@ -1,3 +1,4 @@
+import { formatPrice } from '@/lib/utils';
 import {
   type ICartItem,
   type ICartLineIdentity,
@@ -26,6 +27,16 @@ export function getCartItemUnitPrice(item: ICartItem): number {
   return item.product.productType === 'standard'
     ? item.variant?.priceCents ?? item.product.priceCents
     : item.product.priceCents;
+}
+
+/** What one unit costs, for a line whose total covers several; null when the total already says it. */
+export function getCartItemUnitPriceLabel(item: ICartItem): string | null {
+  if (item.quantity <= 1) {
+    return null;
+  }
+
+  const unitPrice = formatPrice(getCartItemUnitPrice(item), item.product.currency);
+  return item.product.productType === 'kuji' ? `${unitPrice} / ticket` : `${unitPrice} each`;
 }
 
 export function buildCartTotals(items: ICartItem[]): ICartTotals {

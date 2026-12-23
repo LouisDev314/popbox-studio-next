@@ -19,7 +19,8 @@ import { useCheckoutUiStore } from '@/hooks/use-checkout-ui';
 import { usePublicShippingSettings } from '@/hooks/use-public-shipping-settings';
 import { formatPrice } from '@/lib/utils';
 import { getProductCartLimitMessage, getProductCartQuantityLimit, MAX_CART_LINE_QUANTITY } from '@/utils/product-stock';
-import { getCartItemUnitPrice } from '@/utils/cart';
+import { getCartItemUnitPrice, getCartItemUnitPriceLabel } from '@/utils/cart';
+import { getVariantDisplayName } from '@/utils/product-variant';
 
 interface ICartDrawerProps {
   isOpen: boolean;
@@ -201,27 +202,42 @@ export function CartDrawer(props: ICartDrawerProps) {
                           ? 'Maximum quantity reached. Exact availability is confirmed at checkout.'
                           : null
                         : getProductCartLimitMessage(item.product, item.quantity);
+                      const productHref = `/products/${item.product.slug}`;
+                      const unitPriceLabel = getCartItemUnitPriceLabel(item);
+                      const variantName = getVariantDisplayName(item.variant?.name);
 
                       return (
                         <div className="flex gap-4">
-                          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-muted/30">
+                          <Link
+                            href={productHref}
+                            className="block h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-muted/30"
+                            onClick={onClose}
+                            // The name beside it links to the same page; one stop per product is enough.
+                            tabIndex={-1}
+                            aria-hidden="true"
+                          >
                             <StorefrontImage
                               src={item.product.images[0]?.url}
-                              alt={item.product.name}
+                              alt=""
                               label={item.product.name}
                               sizes="80px"
                             />
-                          </div>
+                          </Link>
                           <div className="min-w-0 flex-1">
-                            <p className="line-clamp-2 text-sm font-semibold leading-5 text-foreground">
+                            <Link
+                              href={productHref}
+                              className="line-clamp-2 text-sm font-semibold leading-5 text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                              onClick={onClose}
+                            >
                               {item.product.name}
-                            </p>
+                            </Link>
                             <p className="mt-1 text-sm text-muted-foreground">
-                              {formatPrice(getCartItemUnitPrice(item), item.product.currency)}
+                              {formatPrice(getCartItemUnitPrice(item) * item.quantity, item.product.currency)}
+                              {unitPriceLabel ? ` · ${unitPriceLabel}` : null}
                             </p>
-                            {item.variant ? (
+                            {variantName ? (
                               <p className="mt-1 text-xs font-medium text-muted-foreground">
-                                Variant: {item.variant.name}
+                                Variant: {variantName}
                               </p>
                             ) : null}
                             <div className="mt-3 flex items-center justify-between gap-3">

@@ -176,7 +176,7 @@ const DialogContent = forwardRef<
           data-state={visualState}
           className={cn(
             'relative grid w-full max-w-[72rem] max-h-[calc(100dvh-1.5rem)] gap-4 overflow-hidden',
-            'rounded-[2rem] border border-border/70 bg-background shadow-[0_32px_90px_-34px_rgba(15,23,42,0.55)]',
+            'rounded-4xl border border-border/70 bg-background shadow-[0_32px_90px_-34px_rgba(15,23,42,0.55)]',
             'duration-300 ease-out will-change-transform fill-mode-both',
             'data-[state=closed]:animate-out data-[state=closed]:fade-out-0',
             'data-[state=open]:animate-in data-[state=open]:fade-in-0',

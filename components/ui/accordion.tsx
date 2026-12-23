@@ -31,10 +31,13 @@ function AccordionItem({ className, ...props }: AccordionPrimitive.Item.Props) {
 function AccordionTrigger({
                             className,
                             children,
+                            headingLevel = 'h3',
                             ...props
-                          }: AccordionPrimitive.Trigger.Props) {
+                          }: AccordionPrimitive.Trigger.Props & { headingLevel?: 'h2' | 'h3' }) {
+  const Heading = headingLevel;
+
   return (
-    <AccordionPrimitive.Header className="flex">
+    <AccordionPrimitive.Header render={<Heading />} className="flex">
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(

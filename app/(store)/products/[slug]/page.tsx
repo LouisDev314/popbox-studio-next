@@ -252,7 +252,7 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
               value={item.value}
               className="border-b last:border-b-0"
             >
-              <AccordionTrigger>{item.trigger}</AccordionTrigger>
+              <AccordionTrigger headingLevel="h2">{item.trigger}</AccordionTrigger>
               <AccordionContent>{item.content}</AccordionContent>
             </AccordionItem>
           ))}

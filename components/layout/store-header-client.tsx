@@ -12,7 +12,7 @@ import { MobileNavOverlay } from '@/components/layout/mobile-nav-overlay';
 import { MobileSearchPanel } from '@/components/layout/mobile-search-panel';
 import { StorefrontBanner } from '@/components/layout/store-banner';
 import {
-  DESKTOP_PRIMARY_NAV_ITEMS,
+  PRIMARY_NAV_ITEMS,
   FEATURED_NAV_HREF,
   getActiveTopLevelNavKey,
   IStoreCollectionNavItem,
@@ -61,6 +61,8 @@ const HEADER_ACTION_CLASS_NAME = cn(
 );
 
 interface IStoreHeaderActionsProps {
+  isCartOpen: boolean;
+  isWishlistOpen: boolean;
   hasCartHydrated: boolean;
   hasWishlistHydrated: boolean;
   isAccountMenuOpen: boolean;
@@ -99,6 +101,7 @@ function StoreHeaderActions(props: IStoreHeaderActionsProps) {
       <button
         id={MOBILE_SEARCH_BUTTON_ID}
         type="button"
+        aria-haspopup="dialog"
         aria-expanded={props.isSearchOpen}
         aria-label={props.isSearchOpen ? 'Close search' : 'Open search'}
         className={cn(
@@ -114,6 +117,8 @@ function StoreHeaderActions(props: IStoreHeaderActionsProps) {
         id={WISHLIST_BUTTON_ID}
         type="button"
         data-fly-target="wishlist"
+        aria-haspopup="dialog"
+        aria-expanded={props.isWishlistOpen}
         className={cn(HEADER_ACTION_CLASS_NAME, 'bg-background')}
         onClick={props.onWishlistOpen}
       >
@@ -130,6 +135,8 @@ function StoreHeaderActions(props: IStoreHeaderActionsProps) {
         id={MOBILE_CART_BUTTON_ID}
         type="button"
         data-fly-target="cart"
+        aria-haspopup="dialog"
+        aria-expanded={props.isCartOpen}
         className={cn(HEADER_ACTION_CLASS_NAME, 'bg-background')}
         onClick={props.onCartOpen}
       >
@@ -150,6 +157,7 @@ function StoreHeaderActions(props: IStoreHeaderActionsProps) {
       <button
         id={MOBILE_MENU_BUTTON_ID}
         type="button"
+        aria-haspopup="dialog"
         aria-expanded={props.isMenuOpen}
         aria-label={props.isMenuOpen ? 'Close menu' : 'Open menu'}
         className={cn(
@@ -236,7 +244,7 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
   const shouldHideForCheckoutSuccessCleanup = Boolean(
     checkoutSuccessSessionId && checkoutSuccessCleanupSessionId !== checkoutSuccessSessionId,
   );
-  const desktopNavItems = DESKTOP_PRIMARY_NAV_ITEMS.map((item) => ({
+  const desktopNavItems = PRIMARY_NAV_ITEMS.map((item) => ({
     key: item.key,
     href: item.href,
     label: item.label,
@@ -494,6 +502,8 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
               hasCartHydrated={hasCartHydrated}
               hasWishlistHydrated={hasWishlistHydrated}
               isAccountMenuOpen={isAccountMenuOpen}
+              isCartOpen={isCartOpen}
+              isWishlistOpen={isWishlistOpen}
               isMenuOpen={isMenuOpen}
               isSearchOpen={isSearchOpen}
               onAccountMenuOpenChange={setIsAccountMenuOpen}

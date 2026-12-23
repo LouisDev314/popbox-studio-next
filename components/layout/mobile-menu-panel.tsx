@@ -3,7 +3,7 @@
 import { type CSSProperties } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { ArrowUpRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useCustomerAuth } from '@/components/auth/customer-auth-provider';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,7 +12,7 @@ import {
   FEATURED_NAV_HREF,
   getActiveTopLevelNavKey,
   IStoreCollectionNavItem,
-  MOBILE_PRIMARY_NAV_ITEMS,
+  PRIMARY_NAV_ITEMS,
   isStoreNavItemActive,
 } from '@/components/layout/store-navigation';
 import { cn } from '@/lib/utils';
@@ -45,7 +45,7 @@ export function MobileMenuPanel(props: IMobileMenuPanelProps) {
       <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-4">
         <div className="space-y-5">
           <div className="space-y-1">
-            {MOBILE_PRIMARY_NAV_ITEMS.map((item, index) => {
+            {PRIMARY_NAV_ITEMS.map((item, index) => {
               const isActive = activeTopLevelNavKey === item.key;
               const itemStyle: CSSProperties = {
                 transitionDelay: props.isOpen ? `${index * 55}ms` : '0ms',
@@ -55,6 +55,7 @@ export function MobileMenuPanel(props: IMobileMenuPanelProps) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={isActive ? 'page' : undefined}
                   style={itemStyle}
                   className={cn(
                     'flex min-h-11 items-center justify-between gap-3 rounded-2xl px-3 py-2.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
@@ -68,7 +69,7 @@ export function MobileMenuPanel(props: IMobileMenuPanelProps) {
                   <span className="min-w-0 text-sm font-medium leading-snug break-words">
                     {item.label}
                   </span>
-                  <ArrowUpRight className="h-4 w-4 shrink-0" />
+                  <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
                 </Link>
               );
             })}
@@ -84,7 +85,7 @@ export function MobileMenuPanel(props: IMobileMenuPanelProps) {
                   const isActive = isStoreNavItemActive(pathname, searchParams, item.href);
                   const itemStyle: CSSProperties = {
                     transitionDelay: props.isOpen
-                      ? `${(MOBILE_PRIMARY_NAV_ITEMS.length + index) * 55}ms`
+                      ? `${(PRIMARY_NAV_ITEMS.length + index) * 55}ms`
                       : '0ms',
                   };
 
@@ -92,6 +93,7 @@ export function MobileMenuPanel(props: IMobileMenuPanelProps) {
                     <Link
                       key={item.href}
                       href={item.href}
+                      aria-current={isActive ? 'page' : undefined}
                       style={itemStyle}
                       className={cn(
                         'flex min-h-11 items-center justify-between gap-3 rounded-2xl px-3 py-2.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
@@ -105,7 +107,7 @@ export function MobileMenuPanel(props: IMobileMenuPanelProps) {
                       <span className="min-w-0 text-sm font-medium leading-snug break-words">
                         {item.label}
                       </span>
-                      <ArrowUpRight className="h-4 w-4 shrink-0" />
+                      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
                     </Link>
                   );
                 })}

@@ -491,6 +491,8 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
             type="button"
             variant="outline"
             className={`lg:hidden ${toolbarControlClassName}`}
+            aria-haspopup="dialog"
+            aria-expanded={isFiltersOpen}
             onClick={handleOpenFilters}
           >
             <SlidersHorizontal className="mr-2 h-4 w-4" />
@@ -571,6 +573,8 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
         }}
       >
         <DrawerContent
+          // The title says it all; without this the dialog library asks for a description.
+          aria-describedby={undefined}
           className={cn(
             'flex flex-col overflow-hidden overscroll-none bg-background p-0',
             isDesktopFilterDrawer

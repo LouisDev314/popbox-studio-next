@@ -1,6 +1,5 @@
 "use client";
 
-import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import {
   CircleCheckIcon,
@@ -14,13 +13,11 @@ const Toaster = ({
                    position = "top-center",
                    ...props
                  }: ToasterProps) => {
-  const { theme = "light" } = useTheme();
-
   return (
     <Sonner
       position={position}
       richColors
-      theme={(theme === "dark" ? "light" : theme) as ToasterProps["theme"]}
+      theme="light"
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

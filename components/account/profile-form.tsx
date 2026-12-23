@@ -119,7 +119,7 @@ export function ProfileForm({ initialProfile }: { initialProfile: IAccountProfil
           <FieldLabel htmlFor="profile-email">Email</FieldLabel>
           <div className="relative">
             <Input id="profile-email" value={profile.account.email} readOnly className="pr-28" />
-            <span className="absolute inset-y-0 right-3 flex items-center gap-1 text-xs font-medium text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />Verified</span>
+            <span className="absolute inset-y-0 right-3 flex items-center gap-1 text-xs font-medium text-success"><CheckCircle2 className="h-3.5 w-3.5" />Verified</span>
           </div>
         </Field>
         <FieldGroup className="sm:grid sm:grid-cols-2">

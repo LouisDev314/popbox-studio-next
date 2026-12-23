@@ -32,7 +32,8 @@ export function ProductInventoryStatus(props: IProductInventoryStatusProps) {
     return (
       <div
         className={cn(
-          'mt-5 w-fit rounded-2xl border border-primary/30 bg-primary/8 px-4 py-2 text-primary',
+          'mt-5 w-fit rounded-2xl border px-4 py-2',
+          isSoldOut ? 'border-border bg-muted/60' : 'border-primary/30 bg-primary/8',
           props.className,
         )}
         data-testid="product-inventory-status"
@@ -75,21 +76,21 @@ function getCardTextClasses(
   status: ReturnType<typeof getProductInventoryState>['status'],
 ): string {
   if (status === 'sold_out') {
-    return 'text-destructive';
+    return 'text-muted-foreground';
   }
 
   if (status === 'low_stock') {
     return 'text-primary';
   }
 
-  return 'text-emerald-600';
+  return 'text-success';
 }
 
 function getDetailTextClasses(
   status: ReturnType<typeof getProductInventoryState>['status'],
 ): string {
   if (status === 'sold_out') {
-    return 'text-destructive';
+    return 'text-muted-foreground';
   }
 
   return 'text-primary';

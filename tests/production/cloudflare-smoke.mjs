@@ -14,7 +14,7 @@ const http = axios.create({
 
 export async function checkSignIn(client, { clientId, commit }) {
   const page = await client.get(signInPath);
-  if (page.status !== 200 || !page.data.includes('Login to your account')
+  if (page.status !== 200 || !page.data.includes('Sign in to your account')
     || !page.headers['cache-control']?.includes('no-store')) {
     return 'Production sign-in did not return its private login page.';
   }

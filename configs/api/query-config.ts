@@ -6,7 +6,7 @@ import { withAdminAuth } from '@/lib/api/admin-client';
 import { buildAdminProductListQueryParams, buildAdminProductsRequestParams, IAdminProductListQueryParams } from '@/lib/admin-product-filters';
 import { buildAdminOrdersRequestParams, IAdminOrderListQueryParams } from '@/lib/admin-order-filters';
 import { ICollection, ITag,
-  IProductSuggestionResponse, IAdminProductDetail, IAdminProductListResponse, IKujiPrize,
+  IProduct, IProductSuggestionResponse, IAdminProductDetail, IAdminProductListResponse, IKujiPrize,
   IAdminFeaturedOrderResponse,
 } from '@/interfaces/product';
 import { IAdminOrderDetail, IGuestTicketView, IAdminOrderListResponse } from '@/interfaces/order';
@@ -52,6 +52,9 @@ const QueryConfigs = {
         limit: AUTOCOMPLETE_SUGGESTION_LIMIT,
       },
     });
+  },
+  fetchProduct: (slug: string): Promise<AxiosResponse<IBaseApiResponse<IProduct>>> => {
+    return httpClient.get(`/api/v1/products/${encodeURIComponent(slug)}`);
   },
   fetchCheckoutSuccess: (sessionId: string): Promise<AxiosResponse<IBaseApiResponse<ICheckoutSuccess>>> => {
     return httpClient.get('/api/v1/checkout/success', {

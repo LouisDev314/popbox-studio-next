@@ -109,6 +109,31 @@ describe('CartPageClient', () => {
     expect(screen.queryByText(/Backend quote/i)).not.toBeInTheDocument();
   });
 
+  it('shows the unit price under a multi-item total and hides the placeholder variant', () => {
+    resetStores();
+    act(() => {
+      useCartStore.setState({
+        hasHydrated: true,
+        invalidItems: [],
+        items: [
+          createCartItem({ quantity: 3, product: { priceCents: 1699 } }),
+          createCartItem({
+            id: 'cart-item-2',
+            product: { id: '55555555-5555-4555-8555-555555555555', productType: 'kuji', priceCents: 2000 },
+            quantity: 2,
+          }),
+        ],
+      });
+    });
+
+    renderWithProviders(<CartPageClient />);
+
+    expect(screen.getByText('$50.97')).toBeInTheDocument();
+    expect(screen.getByText('$16.99 each')).toBeInTheDocument();
+    expect(screen.getByText('$20.00 / ticket')).toBeInTheDocument();
+    expect(screen.queryByText(/Variant:/)).not.toBeInTheDocument();
+  });
+
   it('uses a focused two-column checkout layout on desktop', () => {
     resetStores();
 

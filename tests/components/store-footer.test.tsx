@@ -12,4 +12,12 @@ describe('StoreFooter', () => {
     expect(screen.getByRole('link', { name: 'Follow PopBox Studio on Instagram' })).toHaveAttribute('href', 'https://www.instagram.com/popbox_studio/');
     expect(screen.getByRole('link', { name: 'Follow PopBox Studio on Facebook' })).toHaveAttribute('href', 'https://www.facebook.com/p/PopBox-Studio-61574809973184/');
   });
+
+  it('uses second-level headings for its link groups, with no stray label', () => {
+    renderWithProviders(<StoreFooter />);
+
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent))
+      .toEqual(['Shop', 'Support', 'Company', 'Legal']);
+    expect(screen.queryByText('About PopBox Studio')).not.toBeInTheDocument();
+  });
 });

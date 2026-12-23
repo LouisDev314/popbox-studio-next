@@ -134,6 +134,8 @@ export function FilterPanelContent(props: IFilterPanelContentProps) {
     label: tagLookup.get(normalizeTagSlug(tagSlug))?.name ?? formatTagLabel(tagSlug),
   }));
   const isDrawer = variant === 'drawer';
+  // The drawer has its own "Filters" heading above these; the sidebar sits right under the page title.
+  const Heading = isDrawer ? 'h3' : 'h2';
 
   return (
     <div
@@ -146,7 +148,7 @@ export function FilterPanelContent(props: IFilterPanelContentProps) {
     >
       <div className={cn('space-y-6', isDrawer ? 'px-1 py-1' : 'space-y-5')}>
         <section className="space-y-3">
-          <h3 className="text-base font-semibold text-foreground">Product Type</h3>
+          <Heading className="text-base font-semibold text-foreground">Product Type</Heading>
 
           <div
             role="group"
@@ -169,7 +171,7 @@ export function FilterPanelContent(props: IFilterPanelContentProps) {
         {selectedTagItems.length > 0 && (
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-foreground">Selected</h3>
+              <Heading className="text-sm font-semibold text-foreground">Selected</Heading>
               {selectedTagItems.length > 0 && (
                 <Button
                   type="button"
@@ -196,7 +198,7 @@ export function FilterPanelContent(props: IFilterPanelContentProps) {
           return (
             <section key={group.key} className="space-y-3 border-t border-border/70 pt-5">
               <div className="flex items-center justify-between gap-3">
-                <h3 className="text-base font-semibold text-foreground">{group.label}</h3>
+                <Heading className="text-base font-semibold text-foreground">{group.label}</Heading>
                 {selectedCount > 0 ? (
                   <span className="text-xs font-medium text-muted-foreground">{selectedCount} selected</span>
                 ) : null}

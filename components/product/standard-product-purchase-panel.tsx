@@ -86,7 +86,7 @@ export function StandardProductPurchasePanel({ product }: { product: IProduct })
           'mt-5 w-fit rounded-2xl px-4 py-2 text-base font-semibold',
           selectedVariant?.isAvailable
             ? 'border border-primary/30 bg-primary/8 text-primary'
-            : 'border border-destructive/20 bg-destructive/10 text-destructive',
+            : 'border border-border bg-muted/60 text-muted-foreground',
         )}
         role="status"
         aria-live="polite"

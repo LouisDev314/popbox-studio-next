@@ -56,21 +56,21 @@ export function StorefrontSuccessAlert(props: IStorefrontSuccessAlertProps) {
         className={cn(
           'w-full max-w-md transition-all duration-300',
           isWarning
-            ? 'border-amber-200 bg-amber-50 text-amber-900 shadow-[0_18px_40px_-24px_rgba(180,83,9,0.2)]'
-            : 'border-emerald-200 bg-emerald-50 text-emerald-900 shadow-[0_18px_40px_-24px_rgba(5,150,105,0.32)]',
+            ? 'border-warning/25 bg-warning-surface text-warning shadow-[0_18px_40px_-24px_rgba(180,83,9,0.2)]'
+            : 'border-success/25 bg-success-surface text-success shadow-[0_18px_40px_-24px_rgba(5,150,105,0.32)]',
           isVisible ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0',
         )}
       >
         {isWarning ? (
-          <CircleX className="text-amber-700" />
+          <CircleX className="text-warning" />
         ) : (
-          <CheckCircle2 className="text-emerald-600" />
+          <CheckCircle2 className="text-success" />
         )}
-        <AlertTitle className={cn(isWarning ? 'text-amber-800' : 'text-emerald-800')}>
+        <AlertTitle className={cn(isWarning ? 'text-warning' : 'text-success')}>
           {message}
         </AlertTitle>
         {description ? (
-          <AlertDescription className={cn(isWarning ? 'text-amber-700/90' : 'text-emerald-700/90')}>
+          <AlertDescription className={cn(isWarning ? 'text-warning' : 'text-success')}>
             {description}
           </AlertDescription>
         ) : null}

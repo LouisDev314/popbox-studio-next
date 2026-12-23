@@ -1,4 +1,4 @@
-import { type IKujiPrize, type IKujiTicketSummary, type IProductCard } from '@/interfaces/product';
+import { type IKujiPrize, type IKujiTicketSummary, type IProduct, type IProductCard } from '@/interfaces/product';
 import { isLastOnePrizeTier } from '@/lib/kuji-prize-codes';
 
 type TProductStockLike = Pick<IProductCard, 'inventory' | 'productType' | 'ticketSummary'> & {
@@ -191,6 +191,13 @@ export function getProductSellableQuantity(product: TProductStockLike): number {
 }
 
 /** How many of this product one cart line may hold: what's sellable, never more than the per-line cap. */
+/** True when nothing about this product can be bought: no Kuji tickets left, or no variant in stock. */
+export function isProductSoldOut(product: TProductStockLike & Pick<IProduct, 'variants'>): boolean {
+  return isKujiProduct(product)
+    ? getProductSellableQuantity(product) <= 0
+    : !product.variants?.some((variant) => variant.isAvailable);
+}
+
 export function getProductCartQuantityLimit(product: TProductStockLike): number {
   return Math.min(getProductSellableQuantity(product), MAX_CART_LINE_QUANTITY);
 }

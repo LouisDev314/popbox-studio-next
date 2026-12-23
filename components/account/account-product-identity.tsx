@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 import { cn } from '@/lib/utils';
+import { getVariantDisplayName } from '@/utils/product-variant';
 
 interface IAccountProductIdentityProps {
   imageAltText: string | null;
@@ -25,6 +26,7 @@ export function AccountProductIdentity({
   variantName,
   variantSku,
 }: IAccountProductIdentityProps) {
+  const displayVariantName = getVariantDisplayName(variantName);
   const imageClassName = size === 'compact' ? 'h-12 w-12 rounded-md' : 'h-18 w-18 rounded-lg';
   const content = (
     <>
@@ -41,9 +43,9 @@ export function AccountProductIdentity({
         <span className={cn('block font-medium', size === 'compact' ? 'line-clamp-2 text-sm' : 'line-clamp-2')}>
           {name}
         </span>
-        {variantName ? (
+        {displayVariantName ? (
           <span className="mt-0.5 block text-xs text-muted-foreground">
-            {variantName}{variantSku ? ` · ${variantSku}` : ''}
+            {displayVariantName}{variantSku ? ` · ${variantSku}` : ''}
           </span>
         ) : null}
       </span>

@@ -1,10 +1,12 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { type ImgHTMLAttributes } from 'react';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProductTileDense } from '@/components/product/product-tile-dense';
+import { useWishlistStore } from '@/hooks/use-wishlist';
+import { mapProductToWishlistItem } from '@/utils/wishlist';
 import { createProductCard } from '../fixtures';
 import { renderWithProviders, resetStores } from '../test-utils';
 
@@ -249,5 +251,20 @@ describe('ProductTileDense', () => {
 
     expect(screen.getByAltText('Primary standard image')).toHaveAttribute('src', 'https://example.com/products/standard-primary.jpg');
     expect(screen.queryByAltText('Secondary standard image')).not.toBeInTheDocument();
+  });
+
+  it('offers no wishlist heart on a sold-out product unless it is already saved', async () => {
+    const product = createProductCard({ isSoldOut: true });
+    const { unmount } = renderWithProviders(<ProductTileDense product={product} />);
+    expect(screen.queryByTestId('product-card-wishlist-toggle')).not.toBeInTheDocument();
+    unmount();
+
+    act(() => {
+      useWishlistStore.setState({ hasHydrated: true, items: [mapProductToWishlistItem(product)] });
+    });
+    renderWithProviders(<ProductTileDense product={product} />);
+    await userEvent.click(screen.getByRole('button', { name: `Remove ${product.name} from wishlist` }));
+
+    expect(useWishlistStore.getState().items).toHaveLength(0);
   });
 });

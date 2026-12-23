@@ -86,7 +86,7 @@ export default function AboutPage() {
               </div>
             </div>
 
-            <aside className="rounded-[2rem] border border-border/70 bg-background p-6 shadow-sm sm:p-7">
+            <aside className="rounded-4xl border border-border/70 bg-background p-6 shadow-sm sm:p-7">
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                 Why people shop here
               </p>
@@ -186,7 +186,7 @@ export default function AboutPage() {
             {reasonsToShop.map((reason) => (
               <div
                 key={reason}
-                className="rounded-[1.5rem] border border-border/70 bg-background px-5 py-5 shadow-sm"
+                className="rounded-3xl border border-border/70 bg-background px-5 py-5 shadow-sm"
               >
                 <p className="text-base leading-7 text-foreground">{reason}</p>
               </div>
@@ -233,7 +233,7 @@ export default function AboutPage() {
           ))}
         </div>
 
-        <div className="mt-12 rounded-[2rem] border border-border/70 bg-muted/20 p-7 sm:p-8">
+        <div className="mt-12 rounded-4xl border border-border/70 bg-muted/20 p-7 sm:p-8">
           <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Questions before you order?
           </h2>

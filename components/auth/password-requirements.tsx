@@ -31,7 +31,7 @@ export function PasswordRequirements({ id, password }: IPasswordRequirementsProp
             data-state={isMet ? 'met' : 'unmet'}
             className={cn(
               'flex items-center gap-2 leading-5 text-muted-foreground',
-              isMet && 'text-emerald-600',
+              isMet && 'text-success',
             )}
           >
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />

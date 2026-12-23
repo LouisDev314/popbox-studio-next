@@ -23,7 +23,7 @@ function fixture({
     '/account/sign-in': {
       status: 200,
       headers: { 'cache-control': 'private, no-store' },
-      data: `<html data-popbox-build="${servedCommit}"><h1>Login to your account</h1>
+      data: `<html data-popbox-build="${servedCommit}"><h1>Sign in to your account</h1>
         <script src="${jsPath}" async></script>
         ${includeStylesheet ? `<link rel="stylesheet" href="${cssPath}"/>` : ''}
         </html>`,

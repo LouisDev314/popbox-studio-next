@@ -4,6 +4,8 @@ import InstagramIcon from '@/assets/icons/instagram-icon';
 import FacebookIcon from '@/assets/icons/facebook-icon';
 import { BrandLogo } from '@/components/layout/brand-logo';
 
+const SOCIAL_LINK_CLASS_NAME = 'inline-flex size-11 items-center justify-center rounded-full transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
 export function StoreFooter() {
   return (
     <footer className="mt-auto border-t border-border bg-background">
@@ -16,44 +18,47 @@ export function StoreFooter() {
                 PopBox <span className="text-foreground">Studio</span>
               </div>
             </div>
-            <p>About PopBox Studio</p>
             <p className="mt-4 max-w-sm text-sm leading-6 text-muted-foreground">
               PopBox Studio is a Canadian anime collectibles store specializing in authentic Ichiban Kuji, anime merchandise, figures, plushies, and limited-edition collectibles.
             </p>
             <p className="mt-4 max-w-sm text-sm leading-6 text-muted-foreground">
               We proudly ship across all provinces and territories in Canada, making it easy for anime fans nationwide to discover new releases.
             </p>
-            <div className="mt-5 flex items-center gap-4">
+            {/* 44px targets; the offset keeps the first icon aligned with the text above. */}
+            <div className="mt-3 -ml-3 flex items-center">
               <Link
                 href="https://www.tiktok.com/@popbox_studio"
                 aria-label="Follow PopBox Studio on TikTok"
+                className={SOCIAL_LINK_CLASS_NAME}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <TikTokIcon className="size-4" />
+                <TikTokIcon className="size-5" />
               </Link>
               <Link
                 href="https://www.instagram.com/popbox_studio/"
                 aria-label="Follow PopBox Studio on Instagram"
+                className={SOCIAL_LINK_CLASS_NAME}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <InstagramIcon className="size-4" />
+                <InstagramIcon className="size-5" />
               </Link>
               <Link
                 href="https://www.facebook.com/p/PopBox-Studio-61574809973184/"
                 aria-label="Follow PopBox Studio on Facebook"
+                className={SOCIAL_LINK_CLASS_NAME}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <FacebookIcon className="size-4" />
+                <FacebookIcon className="size-5" />
               </Link>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
             <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground">Shop</h3>
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-foreground">Shop</h2>
               <ul className="mt-4 space-y-3">
                 <li>
                   <Link href="/collections/featured" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
@@ -79,7 +84,7 @@ export function StoreFooter() {
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground">Support</h3>
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-foreground">Support</h2>
               <ul className="mt-4 space-y-3">
                 <li>
                   <Link href="/contact" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
@@ -100,7 +105,7 @@ export function StoreFooter() {
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground">Company</h3>
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-foreground">Company</h2>
               <ul className="mt-4 space-y-3">
                 <li>
                   <Link href="/about" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
@@ -111,7 +116,7 @@ export function StoreFooter() {
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground">Legal</h3>
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-foreground">Legal</h2>
               <ul className="mt-4 space-y-3">
                 <li>
                   <Link href="/legal/terms" className="text-sm text-muted-foreground transition-colors hover:text-foreground">

@@ -15,45 +15,13 @@ type TStorefrontSearchParamSerializer = Pick<URLSearchParams, 'toString'>;
 export const FEATURED_NAV_HREF = '/collections/featured';
 export const TRENDING_NAV_HREF = '/products?sort=trending';
 
-export const DESKTOP_PRIMARY_NAV_ITEMS = [
+// One list, so the desktop bar and the mobile menu always agree on items and order.
+export const PRIMARY_NAV_ITEMS = [
   { key: 'show-all', href: '/products', label: 'Show All' },
   { key: 'trending', href: TRENDING_NAV_HREF, label: 'Trending' },
   { key: 'featured', href: FEATURED_NAV_HREF, label: 'Featured' },
   { key: 'kuji', href: '/products?type=kuji', label: 'Ichiban Kuji' },
   { key: 'standard', href: '/products?type=standard', label: 'Anime Merchandise' },
-] as const;
-
-export const MOBILE_PRIMARY_NAV_ITEMS = [
-  {
-    key: 'show-all',
-    label: 'Show All',
-    href: '/products',
-    description: 'Browse every figure, collectible, and PopBox Studio release.',
-  },
-  {
-    key: 'featured',
-    label: 'Featured',
-    href: FEATURED_NAV_HREF,
-    description: 'Browse the featured storefront drops already highlighted on the home page.',
-  },
-  {
-    key: 'trending',
-    label: 'Trending',
-    href: TRENDING_NAV_HREF,
-    description: 'Browse the products trending across the storefront right now.',
-  },
-  {
-    key: 'kuji',
-    label: 'Ichiban Kuji',
-    href: '/products?type=kuji',
-    description: 'Authentic Ichiban Kuji sets where every ticket wins a prize.',
-  },
-  {
-    key: 'standard',
-    label: 'Anime Merchandise',
-    href: '/products?type=standard',
-    description: 'Browse figures, collectibles, and standard merchandise releases.',
-  },
 ] as const;
 
 function normalizeStorefrontPathname(pathname: string) {

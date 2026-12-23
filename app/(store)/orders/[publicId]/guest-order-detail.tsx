@@ -9,6 +9,7 @@ import { GuestOrderMeta } from './guest-order-meta';
 import { getGuestTicketsPath } from './guest-order-routing';
 import { LocalDate } from '@/components/storefront/local-date';
 import { getTrackingUrl } from '@/utils/shipping';
+import { getVariantDisplayName } from '@/utils/product-variant';
 import { TrackPackageButton } from '@/components/storefront/track-package-button';
 
 interface IGuestOrderDetailProps {
@@ -173,7 +174,7 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
                       <h3 className="line-clamp-2 text-base font-semibold leading-6 text-foreground">
                         {item.productName}
                       </h3>
-                      {item.variantName ? (
+                      {getVariantDisplayName(item.variantName) ? (
                         <p className="mt-1 text-sm text-muted-foreground">
                           {item.variantName}{item.variantSku ? ` · ${item.variantSku}` : ''}
                         </p>

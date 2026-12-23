@@ -7,7 +7,8 @@ import { QuantityStepper } from '@/components/ui/quantity-stepper';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 import { type ICartItem } from '@/interfaces/cart';
 import { formatPrice } from '@/lib/utils';
-import { getCartItemUnitPrice } from '@/utils/cart';
+import { getCartItemUnitPrice, getCartItemUnitPriceLabel } from '@/utils/cart';
+import { getVariantDisplayName } from '@/utils/product-variant';
 
 interface ICartPageItemProps {
   disabled?: boolean;
@@ -22,6 +23,8 @@ interface ICartPageItemProps {
 export function CartPageItem(props: ICartPageItemProps) {
   const unitPriceCents = getCartItemUnitPrice(props.item);
   const lineTotalCents = unitPriceCents * props.item.quantity;
+  const unitPriceLabel = getCartItemUnitPriceLabel(props.item);
+  const variantName = getVariantDisplayName(props.item.variant?.name);
 
   return (
     <article
@@ -67,9 +70,9 @@ export function CartPageItem(props: ICartPageItemProps) {
                 </Button>
               </div>
 
-              {props.item.variant ? (
+              {variantName ? (
                 <p className="mt-2 text-sm font-medium text-muted-foreground">
-                  Variant: {props.item.variant.name}
+                  Variant: {variantName}
                 </p>
               ) : null}
             </div>
@@ -86,9 +89,12 @@ export function CartPageItem(props: ICartPageItemProps) {
               onDecrease={props.onDecrease}
               onIncrease={props.onIncrease}
             />
-            <p className="text-lg font-semibold tabular-nums text-foreground sm:text-right">
-              {formatPrice(lineTotalCents, props.item.product.currency)}
-            </p>
+            <div className="ml-auto text-right tabular-nums">
+              <p className="text-lg font-semibold text-foreground">
+                {formatPrice(lineTotalCents, props.item.product.currency)}
+              </p>
+              {unitPriceLabel ? <p className="text-xs text-muted-foreground sm:text-sm">{unitPriceLabel}</p> : null}
+            </div>
           </div>
 
           {props.limitMessage ? (

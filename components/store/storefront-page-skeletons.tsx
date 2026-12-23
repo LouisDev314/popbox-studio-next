@@ -65,7 +65,7 @@ function ListingSidebarSkeleton() {
 
 function CartItemSkeleton() {
   return (
-    <div className="rounded-[2rem] border border-border/60 bg-card p-5 shadow-sm sm:p-6">
+    <div className="rounded-4xl border border-border/60 bg-card p-5 shadow-sm sm:p-6">
       <div className="flex items-start gap-4">
         <Skeleton className="aspect-square w-24 shrink-0 rounded-2xl sm:w-28" />
         <div className="min-w-0 flex-1 space-y-3 pt-1">
@@ -91,8 +91,8 @@ export function HomePageSkeleton() {
             <div className="min-w-0">
               <Skeleton className="mb-3 h-3 w-28 rounded-full sm:h-4 sm:w-32" />
               <div className="space-y-3">
-                <Skeleton className="h-10 w-4/5 rounded-[1rem] sm:h-12 md:h-14" />
-                <Skeleton className="h-10 w-3/5 rounded-[1rem] sm:h-12 md:h-14" />
+                <Skeleton className="h-10 w-4/5 rounded-2xl sm:h-12 md:h-14" />
+                <Skeleton className="h-10 w-3/5 rounded-2xl sm:h-12 md:h-14" />
               </div>
               <Skeleton className="mt-3 h-5 w-24 rounded-full sm:mt-4 sm:h-6 sm:w-28" />
             </div>
@@ -131,7 +131,7 @@ export function HomePageSkeleton() {
         <section className="mx-auto w-full pt-2 text-center">
           <div className="border border-border/70 bg-card px-6 py-18 sm:px-10 sm:py-14 lg:px-16 lg:py-16">
             <div className="mx-auto max-w-2xl">
-              <Skeleton className="mx-auto h-10 w-3/4 rounded-[1rem] sm:h-11" />
+              <Skeleton className="mx-auto h-10 w-3/4 rounded-2xl sm:h-11" />
               <div className="mt-4 space-y-3">
                 <Skeleton className="mx-auto h-4 w-full rounded-full" />
                 <Skeleton className="mx-auto h-4 w-4/5 rounded-full" />
@@ -148,8 +148,8 @@ export function HomePageSkeleton() {
             <Skeleton className="min-h-48 rounded-none sm:min-h-58 lg:min-h-68" />
             <div className="absolute inset-0 flex min-h-48 items-end px-6 py-6 sm:min-h-58 sm:px-8 sm:py-8 lg:min-h-68 lg:px-10 lg:py-10">
               <div className="space-y-3">
-                <Skeleton className="h-10 w-64 rounded-[1rem] sm:h-11 sm:w-80" />
-                <Skeleton className="h-10 w-56 rounded-[1rem] sm:h-11 sm:w-72" />
+                <Skeleton className="h-10 w-64 rounded-2xl sm:h-11 sm:w-80" />
+                <Skeleton className="h-10 w-56 rounded-2xl sm:h-11 sm:w-72" />
               </div>
             </div>
           </div>
@@ -165,7 +165,7 @@ export function LegalPageSkeleton() {
       <div className="container mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
         <header className="mb-10 border-b border-border/60 pb-6 sm:mb-12 sm:pb-8">
           <div className="space-y-4">
-            <Skeleton className="h-10 w-3/4 rounded-[1rem] sm:h-11" />
+            <Skeleton className="h-10 w-3/4 rounded-2xl sm:h-11" />
             <Skeleton className="h-4 w-36 rounded-full" />
           </div>
         </header>
@@ -195,7 +195,7 @@ export function FaqPageSkeleton() {
       <div className="container mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
         <header className="mb-10 border-b border-border/60 pb-6 sm:mb-12 sm:pb-8">
           <div className="space-y-4">
-            <Skeleton className="h-10 w-28 rounded-[1rem] sm:h-11" />
+            <Skeleton className="h-10 w-28 rounded-2xl sm:h-11" />
             <Skeleton className="h-4 w-36 rounded-full" />
           </div>
         </header>
@@ -229,7 +229,7 @@ export function ContactPageSkeleton() {
         <div className="grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
           <div className="flex flex-col justify-between lg:justify-start">
             <div className="max-w-2xl space-y-4">
-              <Skeleton className="h-12 w-2/3 rounded-[1rem] sm:h-14 lg:h-16" />
+              <Skeleton className="h-12 w-2/3 rounded-2xl sm:h-14 lg:h-16" />
               <Skeleton className="h-4 w-full rounded-full" />
               <Skeleton className="h-4 w-4/5 rounded-full" />
             </div>
@@ -245,7 +245,7 @@ export function ContactPageSkeleton() {
           </div>
 
           <div className="rounded-3xl border border-border/70 bg-card/95 p-6 shadow-sm sm:p-8">
-            <Skeleton className="mb-6 h-9 w-40 rounded-[1rem]" />
+            <Skeleton className="mb-6 h-9 w-40 rounded-2xl" />
 
             <div className="space-y-5">
               <div className="grid gap-5 sm:grid-cols-2">
@@ -301,8 +301,8 @@ export function AboutPageSkeleton() {
             <div className="max-w-3xl">
               <SkeletonPill className="w-40" />
               <div className="mt-5 space-y-4">
-                <Skeleton className="h-12 w-full rounded-[1rem] sm:h-14 lg:h-16" />
-                <Skeleton className="h-12 w-5/6 rounded-[1rem] sm:h-14 lg:h-16" />
+                <Skeleton className="h-12 w-full rounded-2xl sm:h-14 lg:h-16" />
+                <Skeleton className="h-12 w-5/6 rounded-2xl sm:h-14 lg:h-16" />
               </div>
               <div className="mt-6 max-w-xl space-y-3">
                 <Skeleton className="h-4 w-full rounded-full" />
@@ -315,7 +315,7 @@ export function AboutPageSkeleton() {
               </div>
             </div>
 
-            <aside className="rounded-[2rem] border border-border/70 bg-background p-6 shadow-sm sm:p-7">
+            <aside className="rounded-4xl border border-border/70 bg-background p-6 shadow-sm sm:p-7">
               <Skeleton className="h-4 w-28 rounded-full" />
               <ul className="mt-5 space-y-4">
                 {Array.from({ length: 3 }).map((_, index) => (
@@ -337,7 +337,7 @@ export function AboutPageSkeleton() {
         <div className="grid gap-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-16">
           <div className="space-y-4">
             <Skeleton className="h-4 w-24 rounded-full" />
-            <Skeleton className="h-10 w-3/4 rounded-[1rem]" />
+            <Skeleton className="h-10 w-3/4 rounded-2xl" />
           </div>
           <div className="max-w-2xl space-y-4">
             <SkeletonTextBlock lines={['w-full', 'w-full', 'w-5/6']} />
@@ -350,7 +350,7 @@ export function AboutPageSkeleton() {
         <div className="container mx-auto px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
           <div className="max-w-2xl space-y-4">
             <Skeleton className="h-4 w-24 rounded-full" />
-            <Skeleton className="h-10 w-2/3 rounded-[1rem]" />
+            <Skeleton className="h-10 w-2/3 rounded-2xl" />
             <Skeleton className="h-4 w-3/4 rounded-full" />
           </div>
 
@@ -383,8 +383,8 @@ export function IchibanKujiPageSkeleton() {
             <div className="max-w-3xl">
               <Skeleton className="h-4 w-28 rounded-full" />
               <div className="mt-4 space-y-4">
-                <Skeleton className="h-12 w-full rounded-[1rem] sm:h-14 lg:h-16" />
-                <Skeleton className="h-12 w-5/6 rounded-[1rem] sm:h-14 lg:h-16" />
+                <Skeleton className="h-12 w-full rounded-2xl sm:h-14 lg:h-16" />
+                <Skeleton className="h-12 w-5/6 rounded-2xl sm:h-14 lg:h-16" />
               </div>
               <div className="mt-6 max-w-2xl space-y-3">
                 <Skeleton className="h-4 w-full rounded-full" />
@@ -397,7 +397,7 @@ export function IchibanKujiPageSkeleton() {
               </div>
             </div>
 
-            <div className="relative overflow-hidden rounded-[2rem] bg-card px-6 py-8 shadow-sm ring-1 ring-border/70 sm:px-8">
+            <div className="relative overflow-hidden rounded-4xl bg-card px-6 py-8 shadow-sm ring-1 ring-border/70 sm:px-8">
               <Skeleton className="absolute inset-x-0 top-0 h-18 rounded-none" />
               <div className="relative">
                 <Skeleton className="h-[4.5rem] w-[4.5rem] rounded-2xl" />
@@ -422,7 +422,7 @@ export function IchibanKujiPageSkeleton() {
         <div className="grid gap-10 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-16">
           <div className="space-y-4">
             <Skeleton className="h-4 w-36 rounded-full" />
-            <Skeleton className="h-10 w-full rounded-[1rem]" />
+            <Skeleton className="h-10 w-full rounded-2xl" />
           </div>
           <div className="space-y-8">
             {Array.from({ length: 3 }).map((_, index) => (
@@ -453,7 +453,7 @@ export function OrderTicketsPageSkeleton() {
         <div className="space-y-4">
           <div className="flex items-center gap-4">
             <Skeleton className="h-10 w-10 rounded-full lg:h-12 lg:w-12" />
-            <Skeleton className="h-12 w-52 rounded-[1rem] lg:h-14 lg:w-60" />
+            <Skeleton className="h-12 w-52 rounded-2xl lg:h-14 lg:w-60" />
           </div>
           <Skeleton className="h-4 w-full max-w-2xl rounded-full" />
         </div>
@@ -505,7 +505,7 @@ export function ProductsListingSkeleton(props: {
     <div className="container mx-auto w-full px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
         <div className="max-w-3xl space-y-3">
-          <Skeleton className={cn('h-11 rounded-[1rem] sm:h-[3.25rem]', headingWidthClassName)} />
+          <Skeleton className={cn('h-11 rounded-2xl sm:h-[3.25rem]', headingWidthClassName)} />
           {showDescription ? <Skeleton className="h-4 w-full max-w-2xl rounded-full" /> : null}
         </div>
 
@@ -537,9 +537,9 @@ export function ProductsListingSkeleton(props: {
 export function SearchLandingSkeleton() {
   return (
     <div className="container mx-auto select-none px-4 py-20 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-2xl rounded-[2rem] border border-border/70 bg-card px-6 py-10 text-center shadow-sm sm:px-8">
+      <div className="mx-auto max-w-2xl rounded-4xl border border-border/70 bg-card px-6 py-10 text-center shadow-sm sm:px-8">
         <div className="mx-auto mb-8 max-w-xl space-y-4">
-          <Skeleton className="mx-auto h-10 w-4/5 rounded-[1rem] sm:h-12" />
+          <Skeleton className="mx-auto h-10 w-4/5 rounded-2xl sm:h-12" />
           <Skeleton className="mx-auto h-4 w-2/3 rounded-full" />
         </div>
 
@@ -556,7 +556,7 @@ export function SearchResultsSkeleton() {
   return (
     <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
       <div className="mb-8 space-y-3">
-        <Skeleton className="h-10 w-56 rounded-[1rem] sm:h-12 sm:w-72" />
+        <Skeleton className="h-10 w-56 rounded-2xl sm:h-12 sm:w-72" />
         <Skeleton className="h-4 w-52 rounded-full sm:w-72" />
       </div>
 
@@ -586,8 +586,8 @@ export function ProductDetailSkeleton() {
           </div>
 
           <div className="mt-4 space-y-4">
-            <Skeleton className="h-11 w-full rounded-[1rem] md:h-12" />
-            <Skeleton className="h-11 w-4/5 rounded-[1rem] md:h-12" />
+            <Skeleton className="h-11 w-full rounded-2xl md:h-12" />
+            <Skeleton className="h-11 w-4/5 rounded-2xl md:h-12" />
           </div>
 
           <div className="mt-5 flex flex-wrap items-end gap-2">
@@ -647,8 +647,8 @@ export function CartPageSkeleton() {
         <div className="w-full max-w-xl">
           <Skeleton className="mx-auto h-4 w-16 rounded-full sm:mx-0" />
           <div className="mt-3 space-y-3">
-            <Skeleton className="mx-auto h-10 w-full rounded-[1rem] sm:mx-0 sm:h-11" />
-            <Skeleton className="mx-auto h-10 w-5/6 rounded-[1rem] sm:mx-0 sm:w-3/4 sm:h-11" />
+            <Skeleton className="mx-auto h-10 w-full rounded-2xl sm:mx-0 sm:h-11" />
+            <Skeleton className="mx-auto h-10 w-5/6 rounded-2xl sm:mx-0 sm:w-3/4 sm:h-11" />
           </div>
           <Skeleton className="mt-6 h-12 w-full rounded-full" />
         </div>
@@ -706,7 +706,7 @@ export function CheckoutSuccessSkeleton() {
     <div className="container mx-auto flex max-w-3xl flex-col items-center px-4 py-20 text-center">
       <Skeleton className="mb-8 h-20 w-20 rounded-full" />
       <div className="w-full max-w-2xl space-y-4">
-        <Skeleton className="mx-auto h-12 w-3/4 rounded-[1rem] md:h-14" />
+        <Skeleton className="mx-auto h-12 w-3/4 rounded-2xl md:h-14" />
         <Skeleton className="mx-auto h-5 w-full rounded-full" />
         <Skeleton className="mx-auto h-5 w-4/5 rounded-full" />
       </div>
@@ -743,8 +743,8 @@ export function GuestOrderDetailSkeleton() {
           <div className="min-w-0 flex-1">
             <div className="space-y-4 text-center">
               <Skeleton className="mx-auto h-4 w-28 rounded-full" />
-              <Skeleton className="mx-auto h-11 w-3/4 rounded-[1rem] sm:h-12" />
-              <Skeleton className="mx-auto h-11 w-2/3 rounded-[1rem] sm:h-12" />
+              <Skeleton className="mx-auto h-11 w-3/4 rounded-2xl sm:h-12" />
+              <Skeleton className="mx-auto h-11 w-2/3 rounded-2xl sm:h-12" />
               <Skeleton className="mx-auto h-4 w-full max-w-xl rounded-full" />
             </div>
 

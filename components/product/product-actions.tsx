@@ -29,6 +29,7 @@ import {
   getProductInventoryState,
   isKujiProduct,
   isOrderLineLimitBinding,
+  isProductSoldOut,
   MAX_IN_CART_MESSAGE,
 } from '@/utils/product-stock';
 
@@ -196,7 +197,8 @@ function WishlistActionButton(props: {
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const isSuccessVisible = props.feedback !== null && props.isBusy;
-  const normalLabel = props.hasWishlistHydrated && props.isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist';
+  const isSaved = props.hasWishlistHydrated && props.isWishlisted;
+  const normalLabel = isSaved ? 'Remove from Wishlist' : 'Add to Wishlist';
   const label = isSuccessVisible
     ? props.feedback === 'removed' ? 'Removed' : 'Added'
     : normalLabel;
@@ -206,13 +208,11 @@ function WishlistActionButton(props: {
       type="button"
       variant="outline"
       aria-label={label}
-      aria-pressed={props.hasWishlistHydrated && props.isWishlisted}
+      aria-pressed={isSaved}
       className={cn(
         SECONDARY_ACTION_BUTTON_CLASS_NAME,
         'w-auto flex-1',
-        props.hasWishlistHydrated && props.isWishlisted
-          ? 'border-primary/30 bg-accent hover:bg-accent'
-          : undefined,
+        isSaved ? 'border-primary/30 bg-accent hover:bg-accent' : undefined,
       )}
       disabled={props.isBusy}
       onClick={props.onClick}
@@ -225,13 +225,54 @@ function WishlistActionButton(props: {
           <Heart
             className={cn(
               'mr-2 h-5 w-5',
-              props.hasWishlistHydrated && props.isWishlisted ? 'text-primary' : 'text-muted-foreground',
+              isSaved ? 'text-primary' : 'text-muted-foreground',
             )}
           />
           <span aria-live="polite">{label}</span>
         </>
       )}
     </Button>
+  );
+}
+
+function SecondaryActions(props: {
+  isKuji: boolean;
+  isShareBusy: boolean;
+  isSoldOut: boolean;
+  onShare: () => void;
+  wishlist: ComponentProps<typeof WishlistActionButton>;
+}) {
+  const { wishlist } = props;
+  const isSaved = wishlist.hasWishlistHydrated && wishlist.isWishlisted;
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-3">
+        {props.isSoldOut ? (
+          <Button asChild className="h-12 flex-1 rounded-2xl text-sm font-semibold">
+            <Link href={props.isKuji ? '/products?type=kuji' : '/products'}>
+              {props.isKuji ? 'See other Ichiban Kuji' : 'See other products'}
+            </Link>
+          </Button>
+        ) : <WishlistActionButton {...wishlist} />}
+
+        <Button
+          type="button"
+          variant="outline"
+          aria-label="Share product"
+          className={cn(SECONDARY_ACTION_BUTTON_CLASS_NAME, 'w-fit')}
+          disabled={props.isShareBusy}
+          onClick={props.onShare}
+        >
+          <Share className="size-5" />
+        </Button>
+      </div>
+
+      {/* Saving a sold-out product leads nowhere, so only someone who already saved it can take it off. */}
+      {props.isSoldOut && (isSaved || wishlist.feedback) ? (
+        <div className="flex"><WishlistActionButton {...wishlist} /></div>
+      ) : null}
+    </>
   );
 }
 
@@ -319,6 +360,7 @@ export function ProductActions(props: IProductActionsProps) {
   const isShareBusy = disabledActions.share;
   const isWishlistBusy = disabledActions.wishlist;
   const isKuji = isKujiProduct(props.product);
+  const isSoldOut = isProductSoldOut(props.product);
   const isCartSuccessVisible = cartFeedback !== null && isCartBusy;
   const fireProductFlyAnimation = (target: 'cart' | 'wishlist', sourceElement: Element) => {
     try {
@@ -523,57 +565,53 @@ export function ProductActions(props: IProductActionsProps) {
 
   return (
     <div className="mt-8 space-y-4" data-testid="product-actions">
-      <div className="flex flex-wrap gap-3">
-        <WishlistActionButton
-          feedback={wishlistFeedback}
-          hasWishlistHydrated={hasWishlistHydrated}
-          isBusy={isWishlistBusy}
-          isWishlisted={isWishlisted}
-          onClick={handleWishlistToggle}
-        />
-
-        <Button
-          type="button"
-          variant="outline"
-          aria-label="Share product"
-          className={cn(SECONDARY_ACTION_BUTTON_CLASS_NAME, 'w-fit')}
-          disabled={isShareBusy}
-          onClick={handleShare}
-        >
-          <Share className="size-5" />
-        </Button>
-      </div>
-
-      <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm">
-        <div className="flex flex-row flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="font-medium text-lg">Quantity</p>
-            {isKuji && isOrderLineLimitBinding(props.product) ? (
-              <p className="mt-0.5 text-sm text-muted-foreground">{getOrderLineLimitMessage(props.product)}</p>
-            ) : null}
+      {/* Nothing to buy: the status above says so, and a way to other products takes this card's place. */}
+      {isSoldOut ? null : (
+        <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm">
+          <div className="flex flex-row flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="font-medium text-lg">Quantity</p>
+              {isKuji && isOrderLineLimitBinding(props.product) ? (
+                <p className="mt-0.5 text-sm text-muted-foreground">{getOrderLineLimitMessage(props.product)}</p>
+              ) : null}
+            </div>
+            <QuantityStepper {...stepperProps} />
           </div>
-          <QuantityStepper {...stepperProps} />
+
+          {actionState.hasReachedCartLimit ? (
+            <p className="mt-3 text-sm font-medium text-muted-foreground">
+              {actionState.increaseLimitMessage}
+            </p>
+          ) : null}
+
+          {!actionState.hasReachedCartLimit && feedbackMessage ? (
+            <p className="mt-3 text-sm font-medium text-foreground">{feedbackMessage}</p>
+          ) : null}
+
+          <div ref={addToCartRef}>
+            <AddToCartButton
+              addButtonLabel={actionState.addButtonLabel}
+              disabled={actionState.isAddDisabled || isCartBusy}
+              isSuccessVisible={isCartSuccessVisible}
+              onClick={handleAdd}
+            />
+          </div>
         </div>
+      )}
 
-        {actionState.hasReachedCartLimit ? (
-          <p className="mt-3 text-sm font-medium text-muted-foreground">
-            {actionState.increaseLimitMessage}
-          </p>
-        ) : null}
-
-        {!actionState.hasReachedCartLimit && feedbackMessage ? (
-          <p className="mt-3 text-sm font-medium text-foreground">{feedbackMessage}</p>
-        ) : null}
-
-        <div ref={addToCartRef}>
-          <AddToCartButton
-            addButtonLabel={actionState.addButtonLabel}
-            disabled={actionState.isAddDisabled || isCartBusy}
-            isSuccessVisible={isCartSuccessVisible}
-            onClick={handleAdd}
-          />
-        </div>
-      </div>
+      <SecondaryActions
+        isKuji={isKuji}
+        isShareBusy={isShareBusy}
+        isSoldOut={isSoldOut}
+        onShare={handleShare}
+        wishlist={{
+          feedback: wishlistFeedback,
+          hasWishlistHydrated,
+          isBusy: isWishlistBusy,
+          isWishlisted,
+          onClick: handleWishlistToggle,
+        }}
+      />
 
       <StickyAddToCartBar
         anchorRef={addToCartRef}

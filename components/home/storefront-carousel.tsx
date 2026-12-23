@@ -262,7 +262,7 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
                       <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/28 via-45% to-transparent" />
                       <div className="absolute inset-x-0 bottom-0 px-4 pb-4 pt-16 text-white sm:px-7 sm:pb-6 sm:pt-20 lg:px-10 lg:pb-9 lg:pt-20 xl:px-12 xl:pb-10">
                         <div className="min-w-0 pr-12 sm:pr-14 xl:max-w-2xl">
-                          <p className="mb-2 text-[10px] font-semibold tracking-[0.28em] text-white/72 uppercase sm:mb-3 sm:text-xs">
+                          <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-white/80 uppercase sm:mb-3 sm:tracking-[0.28em]">
                             {getCarouselEyebrowLabel(product)}
                           </p>
                           <p className="line-clamp-2 text-2xl leading-[0.98] font-semibold tracking-[-0.03em] sm:text-3xl md:text-4xl">

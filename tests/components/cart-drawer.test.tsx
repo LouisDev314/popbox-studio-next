@@ -361,4 +361,20 @@ describe('CartDrawer', () => {
     expect(screen.queryByText(/Kuji items are random draw and final sale/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Shipping & Returns' })).toHaveAttribute('href', '/legal/shipping-returns');
   });
+
+  it('links each line to its product and shows the unit price beside a multi-item total', async () => {
+    act(() => {
+      useCartStore.setState({
+        hasHydrated: true,
+        invalidItems: [],
+        items: [createCartItem({ quantity: 2, product: { priceCents: 1699 } })],
+      });
+    });
+
+    renderWithProviders(<CartDrawer isOpen={true} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('link', { name: 'Ichiban Figure' })).toHaveAttribute('href', '/products/ichiban-figure');
+    expect(screen.getByText('$33.98 · $16.99 each')).toBeInTheDocument();
+    expect(screen.queryByText(/Variant:/)).not.toBeInTheDocument();
+  });
 });

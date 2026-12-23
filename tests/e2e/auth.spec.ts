@@ -26,7 +26,7 @@ test('account header hydrates into the signed-out control without console errors
 
 test('sign-in keeps Google first and exposes accessible password visibility', async ({ page }) => {
   await page.goto('/account/sign-in');
-  await expect(page.getByRole('heading', { name: 'Login to your account' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to your account' })).toBeVisible();
   const googleButton = page.getByRole('button', { name: 'Continue with Google' });
   await expect(googleButton).toBeVisible();
   await expect(page.getByText('or', { exact: true })).toBeVisible();
@@ -87,7 +87,7 @@ test('Google GIS keeps the nonce-bound session flow through logout and login aga
   await page.waitForURL(/\/account\/sign-in/);
 
   await page.goto('/account/sign-in?next=%2Faccount');
-  await expect(page.getByRole('heading', { name: 'Login to your account' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to your account' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue with Google' }).click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();

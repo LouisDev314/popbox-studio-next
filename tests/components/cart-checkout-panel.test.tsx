@@ -853,7 +853,7 @@ describe('CartCheckoutPanel', () => {
 
     renderWithProviders(<CartCheckoutPanel />);
 
-    const noteField = screen.getByLabelText('Order Note (Optional)');
+    const noteField = screen.getByLabelText('Order Note (optional)');
 
     expect(noteField).toHaveAttribute('placeholder', 'Add preferred prize variant. Subject to availability.');
     expect(noteField).toHaveAttribute('maxLength', '200');
@@ -877,7 +877,7 @@ describe('CartCheckoutPanel', () => {
 
     renderWithProviders(<CartCheckoutPanel />);
 
-    const noteField = screen.getByLabelText('Order Note (Optional)');
+    const noteField = screen.getByLabelText('Order Note (optional)');
 
     const user = userEvent.setup();
     await user.click(noteField);
@@ -917,7 +917,7 @@ describe('CartCheckoutPanel', () => {
     const quoteCountAfterFreshQuote = quoteBodies.length;
     expect(quoteBodies.at(-1)).not.toHaveProperty('customerNote');
 
-    await userEvent.type(screen.getByLabelText('Order Note (Optional)'), '  Please pack away from heavy items.  ');
+    await userEvent.type(screen.getByLabelText('Order Note (optional)'), '  Please pack away from heavy items.  ');
 
     expect(quoteBodies).toHaveLength(quoteCountAfterFreshQuote);
     expect(screen.getByText('$69.43')).toBeInTheDocument();
@@ -953,7 +953,7 @@ describe('CartCheckoutPanel', () => {
 
     const quoteCountAfterFreshQuote = quoteBodies.length;
 
-    await userEvent.type(screen.getByLabelText('Order Note (Optional)'), 'Leave near the lobby.');
+    await userEvent.type(screen.getByLabelText('Order Note (optional)'), 'Leave near the lobby.');
 
     expect(quoteBodies).toHaveLength(quoteCountAfterFreshQuote);
     expect(screen.getByText('$69.43')).toBeInTheDocument();
@@ -1804,7 +1804,7 @@ describe('CartCheckoutPanel', () => {
 
     renderWithProviders(<CartCheckoutPanel />);
 
-    await userEvent.type(screen.getByLabelText('Order Note (Optional)'), '  Ring the doorbell once.  ');
+    await userEvent.type(screen.getByLabelText('Order Note (optional)'), '  Ring the doorbell once.  ');
     await fillValidCheckoutForm();
 
     await waitFor(() => {
@@ -1841,7 +1841,7 @@ describe('CartCheckoutPanel', () => {
 
     renderWithProviders(<CartCheckoutPanel />);
 
-    await userEvent.type(screen.getByLabelText('Order Note (Optional)'), '     ');
+    await userEvent.type(screen.getByLabelText('Order Note (optional)'), '     ');
     await fillValidCheckoutForm();
 
     await waitFor(() => {

@@ -1,14 +1,12 @@
 'use client';
 
-import Link from 'next/link';
 import { Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StorefrontDrawerEmptyState } from '@/components/ui/storefront-drawer-empty-state';
 import { StorefrontDrawer } from '@/components/ui/storefront-drawer';
-import { StorefrontImage } from '@/components/ui/storefront-image';
+import { WishlistDrawerItem } from '@/components/wishlist/wishlist-drawer-item';
 import { useWishlistStore } from '@/hooks/use-wishlist';
-import { formatPrice } from '@/lib/utils';
 
 interface IWishlistDrawerProps {
   isOpen: boolean;
@@ -43,10 +41,6 @@ export function WishlistDrawer(props: IWishlistDrawerProps) {
   const items = useWishlistStore((state) => state.items);
   const hasHydrated = useWishlistStore((state) => state.hasHydrated);
   const removeWishlistItem = useWishlistStore((state) => state.removeWishlistItem);
-
-  const handleRemoveWishlistItem = (productId: string) => {
-    removeWishlistItem(productId);
-  };
 
   return (
     <StorefrontDrawer
@@ -88,39 +82,12 @@ export function WishlistDrawer(props: IWishlistDrawerProps) {
           ) : (
             <div className="space-y-4">
               {items.map((item) => (
-                <article key={item.id} className="rounded-[1.75rem] border border-border/70 bg-card p-4 pb-2">
-                  <div className="flex gap-4">
-                    <Link
-                      href={`/products/${item.slug}`}
-                      className="block h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-muted/30"
-                      onClick={onClose}
-                    >
-                      <StorefrontImage src={item.imageUrl} alt={item.name} label={item.name} sizes="80px" />
-                    </Link>
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={`/products/${item.slug}`}
-                        className="line-clamp-2 text-sm font-semibold leading-5 text-foreground transition-colors hover:text-primary"
-                        onClick={onClose}
-                      >
-                        {item.name}
-                      </Link>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {formatPrice(item.priceCents, item.currency)}
-                      </p>
-                      <div className="flex items-center justify-end gap-3">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="h-9 rounded-full px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => handleRemoveWishlistItem(item.id)}
-                        >
-                          Remove
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </article>
+                <WishlistDrawerItem
+                  key={item.id}
+                  item={item}
+                  onClose={onClose}
+                  onRemove={removeWishlistItem}
+                />
               ))}
             </div>
           )}

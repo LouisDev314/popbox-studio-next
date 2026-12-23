@@ -10,7 +10,7 @@ interface IStorefrontHeroProps {
 
 export function StorefrontHero(props: IStorefrontHeroProps) {
   return (
-    <section className="relative mb-10 overflow-hidden border-y border-border/60 bg-card md:mb-12 md:rounded-[2rem] md:border">
+    <section className="relative mb-10 overflow-hidden border-y border-border/60 bg-card md:mb-12 md:rounded-4xl md:border">
       <div className="relative z-10 flex min-h-[420px] w-full flex-col items-start justify-center gap-5 px-6 py-12 sm:px-8 md:min-h-[500px] md:px-14 md:py-16">
         <p className="rounded-full border border-border/60 bg-background px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground">
           PopBox Studio storefront

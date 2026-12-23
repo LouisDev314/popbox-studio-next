@@ -391,8 +391,8 @@ function CheckoutCustomerNoteField(props: {
       render={({ field, fieldState }) => (
         <Field data-invalid={fieldState.invalid}>
           <div className="flex items-center justify-between gap-3">
-            <FieldLabel htmlFor="checkout-customer-note">Order Note (Optional)</FieldLabel>
-            <span className="shrink-0 text-xs text-muted-foreground" aria-live="polite">
+            <FieldLabel htmlFor="checkout-customer-note">Order Note (optional)</FieldLabel>
+            <span id="checkout-customer-note-count" className="shrink-0 text-xs text-muted-foreground">
               {props.noteLength}
               {' / 200'}
             </span>
@@ -402,6 +402,7 @@ function CheckoutCustomerNoteField(props: {
             id="checkout-customer-note"
             placeholder="Add preferred prize variant. Subject to availability."
             maxLength={200}
+            aria-describedby="checkout-customer-note-count"
             disabled={props.disabled}
             aria-invalid={fieldState.invalid}
             className={cn(

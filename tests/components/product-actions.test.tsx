@@ -5,6 +5,7 @@ import { ProductActions } from '@/components/product/product-actions';
 import { useCartStore } from '@/hooks/use-cart';
 import { useWishlistStore } from '@/hooks/use-wishlist';
 import { type IProduct } from '@/interfaces/product';
+import { mapProductToWishlistItem } from '@/utils/wishlist';
 import { createProductCard } from '../fixtures';
 import { renderWithProviders, resetStores } from '../test-utils';
 
@@ -37,6 +38,8 @@ function createProduct(overrides: Partial<IProduct> = {}): IProduct {
     updatedAt: overrides.updatedAt ?? '2026-01-01T00:00:00.000Z',
   };
 }
+
+const soldOutVariants = [{ id: 'sold-out', name: 'Default', priceCents: 2000, sortOrder: 0, isAvailable: false }];
 
 function mockNavigatorClipboard(writeText?: (text: string) => Promise<void>) {
   Object.defineProperty(window.navigator, 'clipboard', {
@@ -304,6 +307,50 @@ describe('ProductActions', () => {
     expect(useCartStore.getState().items).toHaveLength(0);
   });
 
+  it('points to other products, not the wishlist, when the product is sold out', () => {
+    renderWithProviders(<ProductActions product={createProduct({ variants: soldOutVariants })} />);
+
+    expect(screen.queryByRole('button', { name: 'Increase quantity' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('add-to-cart')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('sticky-add-to-cart')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('wishlist-toggle')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See other products' })).toHaveAttribute('href', '/products');
+  });
+
+  it('sends sold-out Kuji shoppers to the other Kuji', () => {
+    renderWithProviders(
+      <ProductActions
+        product={createProduct({
+          productType: 'kuji',
+          inventory: { onHand: 0, reserved: 0, available: 0, lowStockThreshold: 0 },
+        })}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: 'See other Ichiban Kuji' })).toHaveAttribute('href', '/products?type=kuji');
+    expect(screen.queryByTestId('wishlist-toggle')).not.toBeInTheDocument();
+  });
+
+  it('still lets a shopper take a saved product off the wishlist once it sells out', () => {
+    const product = createProduct({ variants: soldOutVariants });
+    act(() => {
+      useWishlistStore.setState({ hasHydrated: true, items: [mapProductToWishlistItem(product)] });
+    });
+    renderWithProviders(<ProductActions product={product} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from Wishlist' }));
+
+    expect(useWishlistStore.getState().items).toHaveLength(0);
+  });
+
+  it('puts Add to Cart ahead of the wishlist and share actions', () => {
+    renderWithProviders(<ProductActions product={createProduct()} />);
+
+    const addToCart = screen.getByRole('button', { name: 'Add to Cart' });
+    const wishlist = screen.getByRole('button', { name: 'Add to Wishlist' });
+    expect(addToCart.compareDocumentPosition(wishlist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   describe('phone Add to Cart bar', () => {
     let reportIntersection: (isIntersecting: boolean) => void;
 
@@ -342,19 +389,6 @@ describe('ProductActions', () => {
       expect(useCartStore.getState().items[0]?.quantity).toBe(3);
 
       reportIntersection(true);
-      expect(screen.queryByTestId('sticky-add-to-cart')).not.toBeInTheDocument();
-    });
-
-    it('stays away when the product is sold out', () => {
-      renderWithProviders(
-        <ProductActions
-          product={createProduct({
-            variants: [{ id: 'sold-out', name: 'Default', priceCents: 2000, sortOrder: 0, isAvailable: false }],
-          })}
-        />,
-      );
-      reportIntersection(false);
-
       expect(screen.queryByTestId('sticky-add-to-cart')).not.toBeInTheDocument();
     });
   });
