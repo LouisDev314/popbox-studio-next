@@ -193,7 +193,7 @@ describe('OrderTicketsPageClient', () => {
       />,
     );
 
-    const ticketImages = Array.from(container.querySelectorAll('img[src="/kuji-ticket.webp"]'));
+    const ticketImages = Array.from(container.querySelectorAll('img[src="/kuji-ticket-corner.webp"]'));
     const eagerTicketImages = ticketImages.filter((image) => image.getAttribute('loading') === 'eager');
 
     expect(eagerTicketImages).toHaveLength(1);

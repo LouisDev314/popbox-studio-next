@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import Image from 'next/image';
 import { Sparkles } from 'lucide-react';
+import { KujiPeel } from '@/components/kuji/kuji-peel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { IOrderTicket } from '@/interfaces/order';
 import { getPrizeTierLabel } from '@/lib/kuji-prize-codes';
@@ -15,34 +16,22 @@ interface ITicketRevealCardProps {
   priority?: boolean;
 }
 
-const TICKET_SHAPE_CLASS = '[clip-path:polygon(4.25%_0,95.75%_0,100%_13.5%,100%_86.5%,95.75%_100%,4.25%_100%,0_86.5%,0_13.5%)]';
+const TICKET_SHAPE_CLASS = 'rounded-2xl';
 
 function getTicketRootClassName(isRevealed: boolean, isRevealing: boolean) {
   return cn(
-    'group relative w-full overflow-visible bg-transparent [filter:drop-shadow(0_24px_26px_rgba(51,22,42,0.28))] transition-all duration-500 ease-out',
+    'group relative w-full overflow-visible bg-transparent [filter:drop-shadow(0_12px_16px_rgba(110,30,60,0.2))] transition-all duration-500 ease-out',
     'aspect-[1200/615]',
-    !isRevealed && !isRevealing && 'hover:-translate-y-[3px] hover:scale-[1.02] hover:[filter:drop-shadow(0_30px_32px_rgba(51,22,42,0.36))]',
+    !isRevealed && !isRevealing && 'hover:-translate-y-[3px] hover:scale-[1.02] hover:[filter:drop-shadow(0_18px_22px_rgba(110,30,60,0.26))]',
     isRevealing && 'pointer-events-none scale-[1.02]',
   );
 }
 
-function getFaceClassName(isInteractive: boolean) {
-  return cn(
-    TICKET_SHAPE_CLASS,
-    'relative h-full w-full overflow-hidden bg-background text-left',
-    isInteractive && [
-      'cursor-pointer appearance-none border-0 bg-transparent p-0',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-    ],
-  );
-}
-
-function TicketFace(props: {
-  children: ReactNode;
-  isInteractive?: boolean;
-  ariaLabel?: string;
-  disabled?: boolean;
-  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+/** The front: a printed ticket with its corner peeled up. The whole ticket is the reveal button. */
+function TicketFront(props: {
+  ariaLabel: string;
+  isRevealing: boolean;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   priority?: boolean;
 }) {
   const [isTicketImageLoaded, setIsTicketImageLoaded] = useState(false);
@@ -64,101 +53,76 @@ function TicketFace(props: {
     };
   }, []);
 
-  const content = (
-    <>
-      {!isTicketImageLoaded && !hasTicketImageError ? (
-        <Skeleton
-          aria-hidden="true"
-          data-testid="ticket-image-skeleton"
-          className="absolute inset-0 h-full w-full rounded-none bg-muted/60"
-        />
-      ) : null}
-      {!hasTicketImageError ? (
-        <Image
-          ref={ticketImageRef}
-          src="/kuji-ticket.webp"
-          alt=""
-          fill
-          fetchPriority={props.priority ? 'high' : undefined}
-          loading={props.priority ? 'eager' : undefined}
-          priority={props.priority ?? false}
-          sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 1023px) 608px, (max-width: 1151px) 48vw, (max-width: 1279px) 548px, 358px"
-          className={cn(
-            'object-cover object-center transition-all duration-700 ease-out group-data-[ticket-state=unrevealed]:saturate-[0.94] group-hover:scale-[1.015]',
-            isTicketImageLoaded ? 'opacity-100' : 'opacity-0',
-          )}
-          onError={() => setHasTicketImageError(true)}
-          onLoad={() => setIsTicketImageLoaded(true)}
-        />
-      ) : null}
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,rgba(255,255,255,0.34)_0%,rgba(255,244,250,0.16)_34%,rgba(255,255,255,0)_62%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.88),inset_0_-1px_0_rgba(219,39,119,0.16)] ring-1 ring-inset ring-white/65"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-[-24%] left-[-35%] z-[1] w-[18%] -skew-x-12 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.42),transparent)] opacity-0 motion-safe:animate-[ticket-shine-sweep_5.4s_ease-in-out_infinite] motion-reduce:hidden"
-      />
-      <div className="relative z-10 flex h-full flex-col justify-between p-4 sm:p-5">
-        {props.children}
-      </div>
-    </>
-  );
-
-  if (props.isInteractive) {
-    return (
-      <button
-        type="button"
-        className={getFaceClassName(true)}
-        onClick={props.onClick}
-        aria-label={props.ariaLabel}
-        aria-disabled={props.disabled ? true : undefined}
-        disabled={props.disabled}
-      >
-        {content}
-      </button>
-    );
-  }
-
   return (
-    <div className={getFaceClassName(false)}>
-      {content}
-    </div>
+    <button
+      type="button"
+      className={cn(
+        TICKET_SHAPE_CLASS,
+        'block h-full w-full cursor-pointer appearance-none border-0 bg-transparent p-0 text-left',
+        props.isRevealing ? '[--peel:34cqw]' : '[--peel:26cqw] group-hover:[--peel:30cqw] focus-visible:[--peel:30cqw]',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kuji-raspberry focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+      )}
+      onClick={props.onClick}
+      aria-label={props.ariaLabel}
+      aria-disabled={props.isRevealing ? true : undefined}
+      disabled={props.isRevealing}
+    >
+      <KujiPeel
+        className="h-full rounded-[inherit]"
+        underneath={props.isRevealing ? null : (
+          <span className="absolute bottom-[3.2cqw] right-[4cqw] whitespace-nowrap text-[clamp(0.75rem,3.1cqw,1.125rem)] font-semibold leading-tight">
+            <span className="pointer-fine:hidden">Tap to reveal</span>
+            <span className="hidden pointer-fine:inline">Click to reveal</span>
+          </span>
+        )}
+      >
+        <div className="absolute inset-0 bg-kuji-ivory" />
+        {!isTicketImageLoaded && !hasTicketImageError ? (
+          <Skeleton
+            aria-hidden="true"
+            data-testid="ticket-image-skeleton"
+            className="absolute inset-0 h-full w-full rounded-none bg-muted/60"
+          />
+        ) : null}
+        {!hasTicketImageError ? (
+          <Image
+            ref={ticketImageRef}
+            src="/kuji-ticket-corner.webp"
+            alt=""
+            fill
+            fetchPriority={props.priority ? 'high' : undefined}
+            loading={props.priority ? 'eager' : undefined}
+            priority={props.priority ?? false}
+            sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 1023px) 608px, (max-width: 1151px) 48vw, (max-width: 1279px) 548px, 358px"
+            className={cn(
+              'object-cover object-center transition-opacity duration-700 ease-out',
+              isTicketImageLoaded ? 'opacity-100' : 'opacity-0',
+            )}
+            onError={() => setHasTicketImageError(true)}
+            onLoad={() => setIsTicketImageLoaded(true)}
+          />
+        ) : null}
+
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-[-24%] left-[-35%] w-[18%] -skew-x-12 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.42),transparent)] opacity-0 motion-safe:animate-[ticket-shine-sweep_5.4s_ease-in-out_infinite] motion-reduce:hidden"
+        />
+      </KujiPeel>
+    </button>
   );
 }
 
-function TicketMeta(props: {
-  eyebrow: string;
-  title?: string | null;
-  badge?: ReactNode;
-}) {
+/** The back: the opened ticket, with the prize where the logo was. */
+function TicketBack(props: { tierLabel: string; prizeName: string }) {
   return (
-    <>
-      <div className="max-w-[58%] space-y-2 sm:max-w-[56%]">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-foreground/68 sm:text-[11px]">
-          {props.eyebrow}
-        </p>
-        {props.title ? (
-          <h3 className="line-clamp-3 text-base font-semibold leading-tight text-foreground sm:text-lg">
-            {props.title}
-          </h3>
-        ) : null}
+    <div className={cn(TICKET_SHAPE_CLASS, 'h-full w-full bg-kuji-sakura p-2')}>
+      <div className="kuji-ticket-panel flex h-full flex-col items-center justify-center px-8 text-center">
+        <p className="text-sm font-semibold text-kuji-raspberry">{props.tierLabel}</p>
+        <h3 className="mt-1 line-clamp-3 text-lg font-bold leading-tight text-foreground sm:text-xl xl:text-lg">
+          {props.prizeName}
+        </h3>
       </div>
-
-      <div className="max-w-[54%] space-y-2 sm:max-w-[50%]">
-        {props.badge ? (
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-foreground shadow-[0_10px_28px_-18px_rgba(15,23,42,0.65)] ring-1 ring-white/80 backdrop-blur-sm sm:text-[11px]">
-            {props.badge}
-            <Sparkles aria-hidden="true" className="h-3 w-3 text-primary-foreground/75" />
-          </span>
-        ) : null}
-      </div>
-    </>
+    </div>
   );
 }
 
@@ -180,24 +144,13 @@ export function TicketRevealCard(props: ITicketRevealCardProps) {
         )}
       >
         {/* Only the face that is showing is exposed: a flipped card must not read out (or focus) its hidden side. */}
-        <div className="absolute inset-0 backface-hidden" aria-hidden={isRevealed || undefined} inert={isRevealed}>
-          <TicketFace
-            isInteractive={!isRevealed}
+        <div className="@container absolute inset-0 backface-hidden" aria-hidden={isRevealed || undefined} inert={isRevealed}>
+          <TicketFront
             ariaLabel={`Reveal ticket for ${props.ticket.kujiProduct.name}`}
-            disabled={props.isRevealing}
+            isRevealing={props.isRevealing}
             onClick={(event) => props.onReveal(props.ticket.id, event.currentTarget)}
             priority={props.priority}
-          >
-            <TicketMeta
-              eyebrow="Ichiban Kuji"
-              badge={props.isRevealing ? null : (
-                <>
-                  <span className="pointer-fine:hidden">Tap to reveal</span>
-                  <span className="hidden pointer-fine:inline">Click to reveal</span>
-                </>
-              )}
-            />
-          </TicketFace>
+          />
 
           {props.isRevealing ? (
             <div
@@ -207,19 +160,17 @@ export function TicketRevealCard(props: ITicketRevealCardProps) {
               )}
             >
               <div className="rounded-full bg-background/88 p-4 shadow-lg">
-                <Sparkles className="h-8 w-8 animate-pulse text-primary" />
+                <Sparkles className="h-8 w-8 animate-pulse text-kuji-raspberry" />
               </div>
             </div>
           ) : null}
         </div>
 
         <div className="absolute inset-0 backface-hidden [transform:rotateY(180deg)]" aria-hidden={!isRevealed || undefined}>
-          <TicketFace>
-            <TicketMeta
-              eyebrow={prize ? getPrizeTierLabel(prize.prizeTier) : 'Prize revealed'}
-              title={prize?.name ?? 'Prize revealed'}
-            />
-          </TicketFace>
+          <TicketBack
+            tierLabel={prize ? getPrizeTierLabel(prize.prizeTier) : 'Prize revealed'}
+            prizeName={prize?.name ?? 'Prize revealed'}
+          />
         </div>
       </div>
     </div>

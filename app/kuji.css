@@ -5,4 +5,36 @@
   .backface-hidden {
     backface-visibility: hidden;
   }
+  /* The printed wave pattern on the PopBox kuji box. */
+  .kuji-waves {
+    background-color: var(--color-kuji-sakura);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='24'%3E%3Cg fill='%23ffb3c6' stroke='%23ffc9d6' stroke-width='1.6'%3E%3Cpath stroke='none' d='M0 0h48v24H0z'/%3E%3Ccircle cx='0' cy='12' r='24'/%3E%3Ccircle cx='0' cy='12' r='17.3' fill='none'/%3E%3Ccircle cx='0' cy='12' r='10.6' fill='none'/%3E%3Ccircle cx='0' cy='12' r='4.3' fill='none'/%3E%3Ccircle cx='48' cy='12' r='24'/%3E%3Ccircle cx='48' cy='12' r='17.3' fill='none'/%3E%3Ccircle cx='48' cy='12' r='10.6' fill='none'/%3E%3Ccircle cx='48' cy='12' r='4.3' fill='none'/%3E%3Ccircle cx='24' cy='24' r='24'/%3E%3Ccircle cx='24' cy='24' r='17.3' fill='none'/%3E%3Ccircle cx='24' cy='24' r='10.6' fill='none'/%3E%3Ccircle cx='24' cy='24' r='4.3' fill='none'/%3E%3Ccircle cx='0' cy='36' r='24'/%3E%3Ccircle cx='0' cy='36' r='17.3' fill='none'/%3E%3Ccircle cx='0' cy='36' r='10.6' fill='none'/%3E%3Ccircle cx='0' cy='36' r='4.3' fill='none'/%3E%3Ccircle cx='48' cy='36' r='24'/%3E%3Ccircle cx='48' cy='36' r='17.3' fill='none'/%3E%3Ccircle cx='48' cy='36' r='10.6' fill='none'/%3E%3Ccircle cx='48' cy='36' r='4.3' fill='none'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  /* The ivory panel with scooped corners printed on the PopBox kuji ticket. It scales to any size. */
+  .kuji-ticket-panel {
+    border: 1px solid transparent;
+    border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath fill='%23fff6f0' d='M16 0H80A16 16 0 0 0 96 16V80A16 16 0 0 0 80 96H16A16 16 0 0 0 0 80V16A16 16 0 0 0 16 0Z'/%3E%3Cpath fill='none' stroke='%23e55882' stroke-width='1.5' d='M21 6H75A15 15 0 0 0 90 21V75A15 15 0 0 0 75 90H21A15 15 0 0 0 6 75V21A15 15 0 0 0 21 6Z'/%3E%3C/svg%3E") 32 fill / 32px stretch;
+  }
+  /* KujiPeel: the top sheet loses its bottom-right corner, and the flap is that corner folded over. */
+  .kuji-peel-sheet {
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--peel)), calc(100% - var(--peel) * 1.6) 100%, 0 100%);
+    transition: clip-path 350ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .kuji-peel-flap {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: calc(var(--peel) * 1.6);
+    height: calc(var(--peel) * 1.438);
+    overflow: visible;
+    pointer-events: none;
+    filter: drop-shadow(-3px -2px 5px rgb(110 30 60 / 0.32));
+    transition: width 350ms cubic-bezier(0.2, 0.8, 0.2, 1), height 350ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .kuji-peel-sheet,
+    .kuji-peel-flap {
+      transition: none;
+    }
+  }
 }

@@ -471,14 +471,7 @@ export function OrderTicketsPageSkeleton() {
 
             <div className="grid grid-cols-1 justify-items-center gap-4 sm:gap-5 lg:grid-cols-2 lg:gap-6 xl:grid-cols-3">
               {Array.from({ length: 3 }).map((__, cardIndex) => (
-                <div key={cardIndex} className="w-full max-w-152 rounded-[1.75rem] border border-border/60 bg-card p-5 shadow-sm">
-                  <Skeleton className="aspect-[4/5] w-full rounded-[1.25rem]" />
-                  <div className="mt-4 space-y-3">
-                    <Skeleton className="h-5 w-2/3 rounded-full" />
-                    <Skeleton className="h-4 w-1/2 rounded-full" />
-                    <Skeleton className="h-11 w-full rounded-xl" />
-                  </div>
-                </div>
+                <Skeleton key={cardIndex} className="aspect-[1200/615] w-full max-w-152 rounded-2xl" />
               ))}
             </div>
           </section>

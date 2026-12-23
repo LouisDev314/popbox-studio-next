@@ -96,6 +96,19 @@ describe('TicketRevealCard', () => {
     expect(screen.getByText('Tap to reveal')).toBeInTheDocument();
   });
 
+  it('hides the reveal label under the peeled corner while the ticket is being revealed', () => {
+    render(
+      <TicketRevealCard
+        ticket={createTicket({ revealedAt: null, prize: null })}
+        onReveal={() => {}}
+        isRevealing
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Reveal ticket for Test Product 2' })).toBeDisabled();
+    expect(screen.queryByText('Tap to reveal')).not.toBeInTheDocument();
+  });
+
   it('keeps the unrevealed interaction behavior unchanged and calls onReveal', async () => {
     const user = userEvent.setup();
     const onReveal = vi.fn();

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { KujiPrizeTrio } from '@/components/kuji/kuji-prize-trio';
 import { Button } from '@/components/ui/button';
-import { StorefrontImage } from '@/components/ui/storefront-image';
 import { createPageMetadata } from '@/lib/seo';
 
 const PAGE_TITLE = 'What\'s Ichiban Kuji?';
@@ -80,19 +80,18 @@ export default function IchibanKujiPage() {
               </div>
             </div>
 
-            <div className="space-y-4">
-              <div className="relative aspect-[20/7] overflow-hidden rounded-[1.75rem] border border-border/60 bg-muted/20">
-                <StorefrontImage
-                  src="/what-is-ichiban-kuji.webp"
-                  alt="Ichiban Kuji product lineup"
+            <figure className="rounded-[1.75rem] bg-kuji-sakura p-2.5 sm:p-3">
+              <div className="kuji-ticket-panel px-7 py-7 sm:px-12 sm:py-10">
+                <KujiPrizeTrio
+                  alt="Chiikawa, Hachiware and Usagi ice-cream plushies"
                   priority
-                  loading='eager'
-                  className="h-full w-full"
-                  imageClassName="object-cover"
-                  sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 767px) calc(100vw - 48px), (max-width: 1023px) 720px, (max-width: 1279px) 50vw, 640px"
+                  sizes="(max-width: 639px) calc(100vw - 110px), (max-width: 1023px) calc(100vw - 170px), 50vw"
                 />
+                <figcaption className="mt-4 text-center text-xs leading-5 text-muted-foreground sm:text-sm">
+                  Prizes A, B and C from Ichiban Kuji Chiikawa: Sweets Shop
+                </figcaption>
               </div>
-            </div>
+            </figure>
           </div>
         </div>
       </section>
