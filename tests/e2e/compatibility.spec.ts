@@ -13,12 +13,10 @@ test('Kuji prizes hydrate and open without Array.prototype.toSorted', async ({ p
 
   await page.goto('/products/second-featured-kuji');
   await expect(page.getByRole('heading', { name: 'Prizes List', exact: true })).toBeVisible();
-  const prizeA = page.getByRole('region', { name: 'Prize A', exact: true });
-  await expect(prizeA.getByRole('button')).toHaveText([
-    /Second Prize/,
-    /Tenth Prize/,
-  ]);
-  await prizeA.getByRole('button', { name: /Second Prize/ }).click();
+  // One grid in tier order, with prize codes sorted by number: A2 before A10.
+  const prizes = page.getByRole('button', { name: /(Second Prize|Tenth Prize|Last One Bonus)/ });
+  await expect(prizes).toHaveText([/Second Prize/, /Tenth Prize/, /Last One Bonus/]);
+  await prizes.filter({ hasText: 'Second Prize' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('dialog').getByRole('heading', { name: /Second Prize/ })).toBeVisible();
   expect(errors).toEqual([]);

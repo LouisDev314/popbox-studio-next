@@ -17,6 +17,8 @@ export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
   workers: 1,
+  // The first visit to each page compiles it, because the web server starts without a cache.
+  timeout: 60_000,
   retries: process.env.CI ? 2 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
@@ -42,7 +44,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `pnpm exec next dev -p ${playwrightPort}`,
+    // Start clean: from a saved Turbopack cache, Next 16.4 can reload every page in a loop
+    // ("HMR hash mismatch"), which fails tests at random.
+    command: `rm -rf .next-playwright && pnpm exec next dev -p ${playwrightPort}`,
     // The fake API starts in test fixtures, after Playwright verifies readiness.
     // A static route avoids depending on a successful homepage origin request.
     url: `${playwrightBaseUrl}/robots.txt`,

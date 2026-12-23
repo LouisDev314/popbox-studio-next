@@ -79,11 +79,12 @@ test('Google GIS keeps the nonce-bound session flow through logout and login aga
     await page.getByRole('dialog', { name: 'Store navigation menu' })
       .getByRole('button', { name: 'Sign Out' })
       .click();
-    await page.waitForURL(/\/account\/sign-in/);
   } else {
     await page.getByRole('button', { name: 'Open account menu' }).click();
     await page.getByRole('menuitem', { name: 'Sign Out' }).click();
   }
+  // Leaving before sign-out finishes would keep the session.
+  await page.waitForURL(/\/account\/sign-in/);
 
   await page.goto('/account/sign-in?next=%2Faccount');
   await expect(page.getByRole('heading', { name: 'Login to your account' })).toBeVisible();
@@ -92,7 +93,7 @@ test('Google GIS keeps the nonce-bound session flow through logout and login aga
   await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
 });
 
-test('sign-in uses only generic submitted validation without native browser validation', async ({ page }) => {
+test('sign-in names empty fields on submit and keeps every other failure generic, without native browser validation', async ({ page }) => {
   await page.goto('/account/sign-in');
   const form = page.locator('form[novalidate]');
   const email = page.getByLabel('Email');
@@ -113,9 +114,10 @@ test('sign-in uses only generic submitted validation without native browser vali
   await email.fill('');
   await password.fill('');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.locator('#sign-in-form-error')).toHaveText('Incorrect email or password.');
-  await expect(page.getByText('Email is required.')).toHaveCount(0);
-  await expect(page.getByText('Password is required.')).toHaveCount(0);
+  await expect(page.locator('#sign-in-email-error')).toHaveText('Email is required.');
+  await expect(page.locator('#sign-in-password-error')).toHaveText('Password is required.');
+  await expect(page.locator('#sign-in-form-error')).toHaveCount(0);
+  await expect(email).toBeFocused();
 });
 
 test('all normal credential failures have one private error and raw provider text stays hidden', async ({ page }) => {

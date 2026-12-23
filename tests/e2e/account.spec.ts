@@ -299,7 +299,8 @@ test('authenticated orders and Kuji history are prize-first and responsive', asy
 
   await page.goto('/account/orders/PBX-KUJI-ONLY');
   await expect(page.getByRole('heading', { name: 'PBX-KUJI-ONLY' })).toBeVisible();
-  const heroFigureName = page.getByText('Hero Figure', { exact: true });
+  // The heading also carries the tier for screen readers.
+  const heroFigureName = page.getByRole('heading', { name: /^Hero Figure\s*, Prize A$/ });
   await expect(heroFigureName).toHaveCount(1);
   await expect(heroFigureName).toBeVisible();
   await expect(page.getByText('Secret Prize')).toHaveCount(0);
