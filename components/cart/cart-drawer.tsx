@@ -20,6 +20,7 @@ import { usePublicShippingSettings } from '@/hooks/use-public-shipping-settings'
 import { formatPrice } from '@/lib/utils';
 import { getProductCartLimitMessage, getProductCartQuantityLimit, MAX_CART_LINE_QUANTITY } from '@/utils/product-stock';
 import { getCartItemUnitPrice, getCartItemUnitPriceLabel } from '@/utils/cart';
+import { getProductCoverImage } from '@/utils/product-images';
 import { getVariantDisplayName } from '@/utils/product-variant';
 
 interface ICartDrawerProps {
@@ -217,7 +218,8 @@ export function CartDrawer(props: ICartDrawerProps) {
                             aria-hidden="true"
                           >
                             <StorefrontImage
-                              src={item.product.images[0]?.url}
+                              src={getProductCoverImage(item.product)?.url}
+                              fallbackSrc={item.product.images[0]?.url}
                               alt=""
                               label={item.product.name}
                               sizes="80px"

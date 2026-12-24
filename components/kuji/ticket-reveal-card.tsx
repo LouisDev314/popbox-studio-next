@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import Image from 'next/image';
 import { Sparkles } from 'lucide-react';
 import { KujiPeel } from '@/components/kuji/kuji-peel';
@@ -17,6 +17,7 @@ interface ITicketRevealCardProps {
 }
 
 const TICKET_SHAPE_CLASS = 'rounded-2xl';
+const TICKET_IMAGE_SIZES = '(max-width: 639px) calc(100vw - 32px), (max-width: 1023px) 608px, (max-width: 1151px) 48vw, (max-width: 1279px) 548px, 358px';
 
 function getTicketRootClassName(isRevealed: boolean, isRevealing: boolean) {
   return cn(
@@ -27,13 +28,8 @@ function getTicketRootClassName(isRevealed: boolean, isRevealing: boolean) {
   );
 }
 
-/** The front: a printed ticket with its corner peeled up. The whole ticket is the reveal button. */
-function TicketFront(props: {
-  ariaLabel: string;
-  isRevealing: boolean;
-  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
-  priority?: boolean;
-}) {
+/** The printed ticket with its corner peeled up. Needs an @container parent, and --peel for the size of the peel. */
+export function TicketPrint(props: { underneath?: ReactNode; priority?: boolean; imageSizes?: string }) {
   const [isTicketImageLoaded, setIsTicketImageLoaded] = useState(false);
   const [hasTicketImageError, setHasTicketImageError] = useState(false);
   const ticketImageRef = useRef<HTMLImageElement | null>(null);
@@ -54,6 +50,50 @@ function TicketFront(props: {
   }, []);
 
   return (
+    <KujiPeel className="h-full rounded-[inherit]" underneath={props.underneath}>
+      <div className="absolute inset-0 bg-kuji-ivory" />
+      {!isTicketImageLoaded && !hasTicketImageError ? (
+        <Skeleton
+          aria-hidden="true"
+          data-testid="ticket-image-skeleton"
+          className="absolute inset-0 h-full w-full rounded-none bg-muted/60"
+        />
+      ) : null}
+      {!hasTicketImageError ? (
+        <Image
+          ref={ticketImageRef}
+          src="/kuji-ticket-corner.webp"
+          alt=""
+          fill
+          fetchPriority={props.priority ? 'high' : undefined}
+          loading={props.priority ? 'eager' : undefined}
+          priority={props.priority ?? false}
+          sizes={props.imageSizes ?? TICKET_IMAGE_SIZES}
+          className={cn(
+            'object-cover object-center transition-opacity duration-700 ease-out',
+            isTicketImageLoaded ? 'opacity-100' : 'opacity-0',
+          )}
+          onError={() => setHasTicketImageError(true)}
+          onLoad={() => setIsTicketImageLoaded(true)}
+        />
+      ) : null}
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-[-24%] left-[-35%] w-[18%] -skew-x-12 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.42),transparent)] opacity-0 motion-safe:animate-[ticket-shine-sweep_5.4s_ease-in-out_infinite] motion-reduce:hidden"
+      />
+    </KujiPeel>
+  );
+}
+
+/** The front: the whole ticket is the reveal button. */
+function TicketFront(props: {
+  ariaLabel: string;
+  isRevealing: boolean;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  priority?: boolean;
+}) {
+  return (
     <button
       type="button"
       className={cn(
@@ -67,47 +107,15 @@ function TicketFront(props: {
       aria-disabled={props.isRevealing ? true : undefined}
       disabled={props.isRevealing}
     >
-      <KujiPeel
-        className="h-full rounded-[inherit]"
+      <TicketPrint
+        priority={props.priority}
         underneath={props.isRevealing ? null : (
           <span className="absolute bottom-[3.2cqw] right-[4cqw] whitespace-nowrap text-[clamp(0.75rem,3.1cqw,1.125rem)] font-semibold leading-tight">
             <span className="pointer-fine:hidden">Tap to reveal</span>
             <span className="hidden pointer-fine:inline">Click to reveal</span>
           </span>
         )}
-      >
-        <div className="absolute inset-0 bg-kuji-ivory" />
-        {!isTicketImageLoaded && !hasTicketImageError ? (
-          <Skeleton
-            aria-hidden="true"
-            data-testid="ticket-image-skeleton"
-            className="absolute inset-0 h-full w-full rounded-none bg-muted/60"
-          />
-        ) : null}
-        {!hasTicketImageError ? (
-          <Image
-            ref={ticketImageRef}
-            src="/kuji-ticket-corner.webp"
-            alt=""
-            fill
-            fetchPriority={props.priority ? 'high' : undefined}
-            loading={props.priority ? 'eager' : undefined}
-            priority={props.priority ?? false}
-            sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 1023px) 608px, (max-width: 1151px) 48vw, (max-width: 1279px) 548px, 358px"
-            className={cn(
-              'object-cover object-center transition-opacity duration-700 ease-out',
-              isTicketImageLoaded ? 'opacity-100' : 'opacity-0',
-            )}
-            onError={() => setHasTicketImageError(true)}
-            onLoad={() => setIsTicketImageLoaded(true)}
-          />
-        ) : null}
-
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-[-24%] left-[-35%] w-[18%] -skew-x-12 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.42),transparent)] opacity-0 motion-safe:animate-[ticket-shine-sweep_5.4s_ease-in-out_infinite] motion-reduce:hidden"
-        />
-      </KujiPeel>
+      />
     </button>
   );
 }

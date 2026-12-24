@@ -377,11 +377,11 @@ function accountOrderDetail(state: IAuthMockState) {
   };
 }
 
-function accountOrderSummary(publicId: string, status: 'paid' | 'packed' | 'shipped' | 'refunded') {
+function accountOrderSummary(publicId: string, status: 'paid' | 'packed' | 'shipped' | 'refunded', unrevealedTicketCount = 0) {
   return {
     publicId, status, createdAt: confirmedAt, placedAt: confirmedAt, currency: 'CAD',
     subtotalCents: 5000, shippingCents: 0, taxCents: 250, taxBreakdown: accountTaxBreakdown,
-    discountCents: 0, totalCents: 5250, shipment: null,
+    discountCents: 0, totalCents: 5250, unrevealedTicketCount, shipment: null,
     products: [
       { productId: 'standard-1', productName: 'Active Figure', productType: 'standard', productSlug: 'active-figure', isStorefrontAccessible: true, quantity: 1, imageUrl: null, imageAltText: null },
       { productId: 'kuji-1', productName: 'Archived Kuji Snapshot', productType: 'kuji', productSlug: 'archived-kuji', isStorefrontAccessible: false, quantity: 2, imageUrl: null, imageAltText: null },
@@ -560,9 +560,9 @@ function createRequestHandler(state: IAuthMockState) {
     if (pathname === '/api/v1/account/orders') {
       sendJson(response, apiData({
         items: [
-          accountOrderSummary('PBX-ACCOUNT-1', 'paid'),
+          accountOrderSummary('PBX-ACCOUNT-1', 'paid', state.revealedResultIds.has('result-hidden') ? 0 : 1),
           accountOrderSummary('PBX-STANDARD-ONLY', 'packed'),
-          accountOrderSummary('PBX-KUJI-ONLY', 'shipped'),
+          accountOrderSummary('PBX-KUJI-ONLY', 'shipped', 1),
           accountOrderSummary('PBX-REFUNDED', 'refunded'),
         ],
         nextCursor: null,
@@ -598,9 +598,10 @@ function createRequestHandler(state: IAuthMockState) {
       return;
     }
 
-    if (pathname === '/api/v1/account/orders/PBX-ACCOUNT-1/tickets/result-hidden/reveal' && request.method === 'POST') {
-      state.revealedResultIds.add('result-hidden');
-      sendJson(response, apiData(accountKujiResult('result-hidden', true)));
+    const revealTicketId = pathname.match(/^\/api\/v1\/account\/orders\/PBX-ACCOUNT-1\/tickets\/(result-hidden|history-hidden)\/reveal$/)?.[1];
+    if (revealTicketId && request.method === 'POST') {
+      state.revealedResultIds.add(revealTicketId);
+      sendJson(response, apiData(accountKujiResult(revealTicketId, true)));
       return;
     }
 
@@ -621,7 +622,7 @@ function createRequestHandler(state: IAuthMockState) {
             product: { productId: 'kuji-active', name: 'Active History Kuji', slug: 'active-history-kuji', isStorefrontAccessible: true, imageUrl: null, imageAltText: null },
           },
           {
-            ...accountKujiResult('history-hidden', false),
+            ...accountKujiResult('history-hidden', state.revealedResultIds.has('history-hidden')),
             order: { publicId: 'PBX-ACCOUNT-1', placedAt: confirmedAt },
             product: { productId: 'kuji-active', name: 'Active History Kuji', slug: 'active-history-kuji', isStorefrontAccessible: true, imageUrl: null, imageAltText: null },
           },

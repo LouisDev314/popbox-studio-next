@@ -8,6 +8,7 @@ import { StorefrontImage } from '@/components/ui/storefront-image';
 import { type ICartItem } from '@/interfaces/cart';
 import { formatPrice } from '@/lib/utils';
 import { getCartItemUnitPrice, getCartItemUnitPriceLabel } from '@/utils/cart';
+import { getProductCoverImage } from '@/utils/product-images';
 import { getVariantDisplayName } from '@/utils/product-variant';
 
 interface ICartPageItemProps {
@@ -39,7 +40,8 @@ export function CartPageItem(props: ICartPageItemProps) {
           className="size-24 shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:size-28"
         >
           <StorefrontImage
-            src={props.item.product.images[0]?.url}
+            src={getProductCoverImage(props.item.product)?.url}
+            fallbackSrc={props.item.product.images[0]?.url}
             alt={props.item.product.name}
             label={props.item.product.name}
             sizes="(max-width: 640px) 96px, 112px"

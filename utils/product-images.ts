@@ -6,6 +6,7 @@ type ProductWithImages = Pick<IProductCard, 'images' | 'productType'>;
 // "product" in place of "cover" (e.g. "<name>-cover.webp" -> "<name>-product.webp").
 // Older keys end in "-webp" instead of a real ".webp" extension, so both forms are supported.
 const KUJI_COVER_ASSET_PATTERN = /cover([.-](?:webp|jpe?g|png|avif))(?=($|[?#]))/;
+const KUJI_PRODUCT_ASSET_PATTERN = /product[.-](?:webp|jpe?g|png|avif)$/;
 
 function replaceKujiCoverAssetPath(value: string | null): string | null {
   return value?.replace(KUJI_COVER_ASSET_PATTERN, 'product$1') ?? null;
@@ -43,7 +44,8 @@ export function getProductCoverImageIndex(product: ProductWithImages): number {
   const sortedImages = getSortedProductImages(product);
 
   if (product.productType === 'kuji' && sortedImages.length > 1) {
-    return 1;
+    // The first image is normally the wide campaign banner; skip it unless it already is the artwork.
+    return KUJI_PRODUCT_ASSET_PATTERN.test(sortedImages[0].storageKey) ? 0 : 1;
   }
 
   return 0;

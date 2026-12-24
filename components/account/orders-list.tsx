@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { PackageOpen } from 'lucide-react';
+import { PackageOpen, Ticket } from 'lucide-react';
 import { AccountEmptyState } from '@/components/account/account-empty-state';
 import { AccountProductIdentity } from '@/components/account/account-product-identity';
 import { getAccountOrderItemCount, OrderStatusBadge } from '@/components/account/order-status-badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import QueryConfigs from '@/configs/api/query-config';
@@ -48,8 +49,14 @@ export function OrdersList({ initialPage }: { initialPage: IAccountOrderListPage
                 orderGridColumns,
               )}
             >
-              <span className="col-start-1 row-start-1 min-w-0 truncate font-semibold transition-colors group-hover/order:text-primary md:col-auto md:row-auto">
-                {order.publicId}
+              <span className="col-start-1 row-start-1 min-w-0 md:col-auto md:row-auto">
+                <span className="block truncate font-semibold transition-colors group-hover/order:text-primary">{order.publicId}</span>
+                {order.unrevealedTicketCount > 0 ? (
+                  <Badge className="mt-1.5 bg-kuji-sakura/40 text-kuji-raspberry-deep">
+                    <Ticket aria-hidden="true" />
+                    {order.unrevealedTicketCount} {order.unrevealedTicketCount === 1 ? 'ticket' : 'tickets'} to reveal
+                  </Badge>
+                ) : null}
               </span>
               <div className="col-span-2 row-start-2 min-w-0 space-y-2 md:col-auto md:row-auto">
                 {order.products.slice(0, 2).map((product) => (

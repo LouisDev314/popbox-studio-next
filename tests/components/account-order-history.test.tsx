@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { forwardRef, type ImgHTMLAttributes, type ReactNode } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,6 +14,7 @@ import type {
   ICustomerOrderDetail,
   IKujiHistoryPage,
 } from '@/interfaces/account';
+import MutationConfigs from '@/configs/api/mutation-config';
 import {
   normalizeAccountKujiResultCollection,
   normalizeAccountOrderDetail,
@@ -64,6 +65,7 @@ const baseOrder = {
   },
   discountCents: 0,
   totalCents: 5250,
+  unrevealedTicketCount: 0,
   shipment: null,
 };
 
@@ -175,6 +177,24 @@ describe('account orders list', () => {
     expect(within(secondRow).getByText('$79.79')).toBeInTheDocument();
   });
 
+  it('shows how many tickets are still to reveal, and nothing once they are all open', () => {
+    const products: IAccountOrderListPage['items'][number]['products'] = [
+      { productId: 'p1', productName: 'Kuji Set', productType: 'kuji', productSlug: 'kuji-set', isStorefrontAccessible: true, quantity: 3, imageUrl: null, imageAltText: null },
+    ];
+    renderWithQueryClient(<OrdersList initialPage={{
+      items: [
+        { ...baseOrder, publicId: 'PBX-THREE', unrevealedTicketCount: 3, products },
+        { ...baseOrder, publicId: 'PBX-ONE', unrevealedTicketCount: 1, products },
+        { ...baseOrder, publicId: 'PBX-NONE', unrevealedTicketCount: 0, products },
+      ],
+      nextCursor: null,
+    }} />);
+
+    expect(within(screen.getByTestId('order-row-PBX-THREE')).getByText('3 tickets to reveal')).toBeInTheDocument();
+    expect(within(screen.getByTestId('order-row-PBX-ONE')).getByText('1 ticket to reveal')).toBeInTheDocument();
+    expect(within(screen.getByTestId('order-row-PBX-NONE')).queryByText(/to reveal/)).not.toBeInTheDocument();
+  });
+
   it('preserves the empty state', () => {
     renderWithQueryClient(<OrdersList initialPage={{ items: [], nextCursor: null }} />);
     expect(screen.getByText('No orders yet')).toBeInTheDocument();
@@ -241,10 +261,9 @@ describe('account order detail', () => {
     expect(screen.getByText('Standard Figure')).toBeInTheDocument();
     expect(screen.getByText('Historical Kuji')).toBeInTheDocument();
     expect(screen.getByText('Hero Figure')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reveal prize' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reveal ticket for Historical Kuji' })).toBeInTheDocument();
     expect(screen.queryByText('Secret Prize')).not.toBeInTheDocument();
     expect(screen.queryByText('Secret details')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Ticket/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Standard Figure/ })).toHaveAttribute('href', '/products/standard-figure');
     expect(screen.queryByRole('link', { name: /Historical Kuji/ })).not.toBeInTheDocument();
 
@@ -252,6 +271,20 @@ describe('account order detail', () => {
     prizeButton.focus();
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('dialog')).toHaveTextContent('Prize details');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    vi.mocked(MutationConfigs.revealAccountTicket).mockResolvedValueOnce({
+      data: { data: {
+        id: 'result-hidden', createdAt: baseOrder.createdAt, revealedAt: baseOrder.createdAt, voidedAt: null, voidReason: null,
+        prize: { prizeCode: 'S', prizeTier: 'S', name: 'Secret Prize', description: null, imageUrl: null },
+      } },
+    } as Awaited<ReturnType<typeof MutationConfigs.revealAccountTicket>>);
+    await user.click(screen.getByRole('button', { name: 'Reveal ticket for Historical Kuji' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /Secret Prize/ })).toHaveFocus());
+    expect(MutationConfigs.revealAccountTicket).toHaveBeenLastCalledWith({ publicId: baseOrder.publicId, ticketId: 'result-hidden' });
+    expect(screen.queryByRole('button', { name: /Reveal ticket/ })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -356,7 +389,7 @@ describe('account order detail', () => {
 });
 
 describe('Kuji History', () => {
-  it('uses prize language, active product links, and the shared prize dialog', async () => {
+  it('links active products, opens the shared prize dialog, and reveals a ticket in place', async () => {
     const user = userEvent.setup();
     const initialPage: IKujiHistoryPage = {
       items: [
@@ -380,11 +413,31 @@ describe('Kuji History', () => {
     expect(screen.getByRole('link', { name: /Active History Kuji/ })).toHaveAttribute('href', '/products/active-history-kuji');
     expect(screen.getByRole('link', { name: /Order PBX-ACCOUNT-1/ }).parentElement).toHaveTextContent('2 prizes');
     expect(screen.queryByText('Hidden History Prize')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Ticket/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View order to reveal' })).toHaveAttribute('href', `/account/orders/${baseOrder.publicId}#kuji-prizes`);
 
     await user.click(screen.getByRole('button', { name: /History Prize/ }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('History details');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const getTicket = () => screen.getByRole('button', { name: 'Reveal ticket for Active History Kuji' });
+    expect(screen.getByText('Not revealed yet')).toBeInTheDocument();
+    vi.mocked(MutationConfigs.revealAccountTicket).mockRejectedValueOnce(new Error('offline'));
+    await user.click(getTicket());
+    expect(await screen.findByRole('alert')).toHaveTextContent('This prize could not be revealed. Please try again.');
+
+    vi.mocked(MutationConfigs.revealAccountTicket).mockResolvedValueOnce({
+      data: { data: {
+        id: 'history-hidden', createdAt: baseOrder.createdAt, revealedAt: baseOrder.createdAt, voidedAt: null, voidReason: null,
+        prize: { prizeCode: 'S', prizeTier: 'S', name: 'Hidden Kuji Prize', description: null, imageUrl: null },
+      } },
+    } as Awaited<ReturnType<typeof MutationConfigs.revealAccountTicket>>);
+    await user.click(getTicket());
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /Hidden Kuji Prize/ })).toHaveFocus());
+    expect(MutationConfigs.revealAccountTicket).toHaveBeenLastCalledWith({ publicId: baseOrder.publicId, ticketId: 'history-hidden' });
+    expect(screen.queryByRole('button', { name: /Reveal ticket/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not revealed yet')).not.toBeInTheDocument();
   });
 
   it('preserves the empty state', () => {

@@ -40,6 +40,21 @@ describe('product image helpers', () => {
     expect(product.images.map((image) => image.id)).toEqual(['second', 'first']);
   });
 
+  it('keeps the product artwork when a kuji has it before the campaign banner', () => {
+    const image = (name: string) => ({
+      id: name, storageKey: `products/${name}.webp`, altText: null, sortOrder: 1, url: `https://example.com/products/${name}.webp`,
+    });
+
+    expect(getProductCoverImage(createProductCard({
+      productType: 'kuji',
+      images: [image('kuji-haikyu-product'), image('kuji-haikyu-cover')],
+    }))?.id).toBe('kuji-haikyu-product');
+    expect(getProductCoverImage(createProductCard({
+      productType: 'kuji',
+      images: [image('kuji-blue-lock-cover'), image('kuji-blue-lock-product')],
+    }))?.id).toBe('kuji-blue-lock-product');
+  });
+
   it('uses the second sorted image for kuji covers and the first sorted image for standard covers', () => {
     const images = [
       {

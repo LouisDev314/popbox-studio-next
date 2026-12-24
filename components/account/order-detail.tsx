@@ -10,6 +10,7 @@ import { AccountPrizeResults } from '@/components/kuji/account-prize-results';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import MutationConfigs from '@/configs/api/mutation-config';
+import { useFocusRevealedPrize } from '@/hooks/use-focus-revealed-prize';
 import type { IAccountKujiResult, ICustomerOrderDetail } from '@/interfaces/account';
 import type { IShipment } from '@/interfaces/order';
 import {
@@ -52,6 +53,7 @@ function ShipmentSection({ shipment }: { shipment: IShipment }) {
 export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }) {
   const order = useMemo(() => normalizeAccountOrderDetail(rawOrder), [rawOrder]);
   const queryClient = useQueryClient();
+  const focusRevealedPrize = useFocusRevealedPrize();
   const [results, setResults] = useState<IAccountKujiResult[]>(() => (
     order.items.flatMap((item) => item.kujiResults.filter(isAccountKujiResult))
   ));
@@ -70,7 +72,14 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
     setResults(order.items.flatMap((item) => item.kujiResults.filter(isAccountKujiResult)));
   }, [order.items]);
 
+  const refreshAccountLists = () => {
+    // Refetch in the background so the Orders badge and Kuji History are right when the customer goes back.
+    void queryClient.invalidateQueries({ queryKey: ['account', 'orders'], refetchType: 'all' });
+    void queryClient.invalidateQueries({ queryKey: ['account', 'kuji'], refetchType: 'all' });
+  };
+
   const revealOne = async (resultId: string) => {
+    if (pendingResultId !== null || isRevealingAll) return;
     setRevealError('');
     setPendingResultId(resultId);
 
@@ -78,9 +87,9 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
       const response = await MutationConfigs.revealAccountTicket({ publicId: order.publicId, ticketId: resultId });
       const revealed = normalizeAccountKujiResult(response.data.data);
       if (!revealed || revealed.id !== resultId) throw new Error('Invalid reveal response');
+      focusRevealedPrize(resultId);
       setResults((current) => current.map((result) => result.id === revealed.id ? revealed : result));
-      await queryClient.invalidateQueries({ queryKey: ['account', 'kuji'] });
-      window.setTimeout(() => document.getElementById(`prize-result-${resultId}`)?.focus(), 0);
+      refreshAccountLists();
     } catch {
       setRevealError('This prize could not be revealed. Please try again.');
     } finally {
@@ -95,11 +104,9 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
 
     try {
       const response = await MutationConfigs.revealAllAccountTickets(order.publicId);
+      focusRevealedPrize(firstUnrevealedId);
       setResults(normalizeAccountKujiResultCollection(response.data.data).results);
-      await queryClient.invalidateQueries({ queryKey: ['account', 'kuji'] });
-      if (firstUnrevealedId) {
-        window.setTimeout(() => document.getElementById(`prize-result-${firstUnrevealedId}`)?.focus(), 0);
-      }
+      refreshAccountLists();
     } catch {
       setRevealError('Your prizes could not be revealed. Please try again.');
     } finally {
@@ -169,8 +176,8 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
                       results={item.kujiResults
                         .filter(isAccountKujiResult)
                         .map((result) => resultById.get(result.id) ?? result)}
-                      pendingResultId={pendingResultId}
-                      disabled={pendingResultId !== null || isRevealingAll}
+                      productName={item.productName}
+                      isRevealing={(resultId) => isRevealingAll || pendingResultId === resultId}
                       onReveal={(resultId) => void revealOne(resultId)}
                     />
                   ) : null}

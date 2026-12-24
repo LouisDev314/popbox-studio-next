@@ -49,6 +49,8 @@ export interface IAccountOrderSummary {
   taxBreakdown: TaxBreakdown;
   discountCents: number;
   totalCents: number;
+  /** Kuji tickets that are neither revealed nor voided. */
+  unrevealedTicketCount: number;
   products: IAccountOrderProduct[];
   shipment: IShipment | null;
 }

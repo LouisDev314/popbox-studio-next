@@ -245,6 +245,8 @@ test('authenticated orders and Kuji history are prize-first and responsive', asy
   await expect(mixedOrderRow).toHaveAttribute('href', '/account/orders/PBX-ACCOUNT-1');
   await expect(mixedOrderRow.locator('a')).toHaveCount(0);
   await expect(mixedOrderRow.getByText('Archived Kuji Snapshot')).toBeVisible();
+  await expect(mixedOrderRow.getByText('1 ticket to reveal')).toBeVisible();
+  await expect(page.getByTestId('order-row-PBX-REFUNDED').getByText(/to reveal/)).toHaveCount(0);
   await expect(page.locator('a a')).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 
@@ -287,15 +289,20 @@ test('authenticated orders and Kuji history are prize-first and responsive', asy
   await expect(page.getByRole('dialog')).toContainText('A premium revealed prize.');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Reveal prize' }).click();
+  await page.getByRole('button', { name: 'Reveal ticket for Archived Kuji Snapshot' }).click();
   const revealedSecret = page.getByRole('button', { name: /Secret Prize/ });
   await expect(revealedSecret).toBeVisible();
   await expect(revealedSecret).toBeFocused();
 
+  await page.getByRole('link', { name: 'Back to Orders' }).click();
+  await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible();
+  await expect(mixedOrderRow).toBeVisible();
+  await expect(mixedOrderRow.getByText(/to reveal/)).toHaveCount(0);
+
   await page.goto('/account/orders/PBX-STANDARD-ONLY');
   await expect(page.getByRole('heading', { name: 'PBX-STANDARD-ONLY' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Active Figure/ })).toHaveAttribute('href', '/products/active-figure');
-  await expect(page.getByRole('button', { name: 'Reveal prize' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Reveal ticket/ })).toHaveCount(0);
 
   await page.goto('/account/orders/PBX-KUJI-ONLY');
   await expect(page.getByRole('heading', { name: 'PBX-KUJI-ONLY' })).toBeVisible();
@@ -313,6 +320,11 @@ test('authenticated orders and Kuji history are prize-first and responsive', asy
   await page.getByRole('button', { name: /Secret Prize/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Reveal ticket for Active History Kuji' }).click();
+  await expect(page.getByRole('button', { name: /Secret Prize/ })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /Reveal ticket/ })).toHaveCount(0);
+  await expect(page).toHaveURL('/account/kuji');
 
   const hiddenRequests = [
     ['http://127.0.0.1:4010/api/v1/account/orders/PBX-EXPIRED', 'GET'],

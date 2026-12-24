@@ -1,15 +1,19 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { type InfiniteData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Gift } from 'lucide-react';
 import { AccountEmptyState } from '@/components/account/account-empty-state';
 import { AccountProductIdentity } from '@/components/account/account-product-identity';
-import { KujiPrizeTiles } from '@/components/kuji/kuji-prize-tiles';
+import { AccountPrizeTile } from '@/components/kuji/account-prize-tile';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import MutationConfigs from '@/configs/api/mutation-config';
 import QueryConfigs from '@/configs/api/query-config';
+import { useFocusRevealedPrize } from '@/hooks/use-focus-revealed-prize';
 import type { IKujiHistoryItem, IKujiHistoryPage } from '@/interfaces/account';
+import { normalizeAccountKujiResult } from '@/lib/account-order-normalizers';
 import { LocalDate } from '@/components/storefront/local-date';
 
 interface IKujiGroup { key: string; orderPublicId: string; placedAt: string | null; product: IKujiHistoryItem['product']; results: IKujiHistoryItem[] }
@@ -26,6 +30,10 @@ function groupHistory(items: IKujiHistoryItem[]) {
 }
 
 export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) {
+  const queryClient = useQueryClient();
+  const focusRevealedPrize = useFocusRevealedPrize();
+  const [revealingId, setRevealingId] = useState<string | null>(null);
+  const [failedId, setFailedId] = useState<string | null>(null);
   const query = useInfiniteQuery({
     queryKey: ['account', 'kuji'],
     queryFn: async ({ pageParam }: { pageParam: string | undefined }) => (await QueryConfigs.fetchAccountKujiHistory(pageParam)).data.data,
@@ -36,6 +44,32 @@ export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) 
   });
   const items = query.data.pages.flatMap((page) => page.items);
   const groups = groupHistory(items);
+
+  const reveal = async (item: IKujiHistoryItem) => {
+    if (revealingId !== null) return;
+    setFailedId(null);
+    setRevealingId(item.id);
+
+    try {
+      const response = await MutationConfigs.revealAccountTicket({ publicId: item.order.publicId, ticketId: item.id });
+      const revealed = normalizeAccountKujiResult(response.data.data);
+      if (!revealed?.prize || revealed.id !== item.id) throw new Error('Invalid reveal response');
+      focusRevealedPrize(revealed.id);
+      queryClient.setQueryData<InfiniteData<IKujiHistoryPage>>(['account', 'kuji'], (current) => current && {
+        ...current,
+        pages: current.pages.map((page) => ({
+          ...page,
+          items: page.items.map((entry) => entry.id === revealed.id ? { ...entry, ...revealed } : entry),
+        })),
+      });
+      // Refetch in the background so the Orders badge is right when the customer opens that page.
+      void queryClient.invalidateQueries({ queryKey: ['account', 'orders'], refetchType: 'all' });
+    } catch {
+      setFailedId(item.id);
+    } finally {
+      setRevealingId(null);
+    }
+  };
 
   if (groups.length === 0) {
     return <AccountEmptyState icon={Gift} title="No Kuji history yet" description="Your Kuji prizes will appear here after an eligible purchase." actionHref="/products?type=kuji" actionLabel="Browse Kuji" />;
@@ -62,52 +96,26 @@ export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) 
               </p>
             </div>
           </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {group.results.map((result) => {
-              const revealedPrize = result.revealedAt ? result.prize : null;
-
-              if (revealedPrize) {
-                return (
-                  <div key={result.id}>
-                    <KujiPrizeTiles
-                      compact
-                      gridClassName="grid-cols-1 sm:grid-cols-1 lg:grid-cols-1 xl:grid-cols-1"
-                      imageSizes="(max-width: 639px) 92vw, (max-width: 1023px) 46vw, (max-width: 1151px) 35vw, 414px"
-                      items={[
-                        {
-                          id: result.id,
-                          prizeCode: revealedPrize.prizeCode,
-                          prizeTier: revealedPrize.prizeTier,
-                          name: revealedPrize.name,
-                          description: revealedPrize.description,
-                          imageUrl: revealedPrize.imageUrl,
-                          stockLabel: result.voidedAt ? `${revealedPrize.prizeCode} · Voided` : `Prize ${revealedPrize.prizeCode}`,
-                        },
-                      ]}
-                    />
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Revealed <LocalDate value={result.revealedAt} />
-                    </p>
-                  </div>
-                );
-              }
-
-              if (result.voidedAt) {
-                return (
-                  <article key={result.id} className="rounded-xl border border-border/70 bg-muted/20 px-4 py-4 text-sm">
-                    <p className="font-medium">Prize unavailable</p>
-                    {result.voidReason ? <p className="mt-1 text-muted-foreground">{result.voidReason}</p> : null}
-                  </article>
-                );
-              }
-
-              return (
-                <article key={result.id} className="rounded-xl border border-border/70 bg-muted/20 px-4 py-4 text-sm">
-                  <p className="font-medium">Prize not revealed</p>
-                  <Link href={`/account/orders/${encodeURIComponent(group.orderPublicId)}#kuji-prizes`} className="mt-2 inline-flex font-medium text-primary underline-offset-4 hover:underline">View order to reveal</Link>
-                </article>
-              );
-            })}
+          <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
+            {group.results.map((result) => (
+              <div key={result.id} className="flex flex-col">
+                <div className="grow">
+                  <AccountPrizeTile
+                    result={result}
+                    productName={group.product.name}
+                    isRevealing={revealingId === result.id}
+                    onReveal={() => void reveal(result)}
+                  />
+                </div>
+                {failedId === result.id ? (
+                  <p role="alert" className="mt-2 text-xs text-destructive">This prize could not be revealed. Please try again.</p>
+                ) : (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {result.revealedAt ? <>Revealed <LocalDate value={result.revealedAt} /></> : result.voidedAt ? null : 'Not revealed yet'}
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
         </section>
       ))}
