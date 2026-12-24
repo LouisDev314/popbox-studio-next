@@ -17,7 +17,8 @@
   }
   /* KujiPeel: the top sheet loses its bottom-right corner, and the flap is that corner folded over. */
   .kuji-peel-sheet {
-    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--peel)), calc(100% - var(--peel) * 1.6) 100%, 0 100%);
+    /* 1px past the fold, so no sliver of the sheet shows between it and the flap. */
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--peel) - 1px), calc(100% - var(--peel) * 1.6 - 1.6px) 100%, 0 100%);
     transition: clip-path 350ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .kuji-peel-flap {

@@ -2,15 +2,17 @@ import { TicketPrint } from '@/components/kuji/ticket-reveal-card';
 import { cn } from '@/lib/utils';
 
 interface IAccountTicketProps {
+  id: string;
   isRevealing: boolean;
   onReveal: () => void;
   productName: string;
 }
 
 /** An unrevealed ticket in the same tile as a revealed prize, so the prize lands exactly where its ticket was. */
-export function AccountTicket({ isRevealing, onReveal, productName }: IAccountTicketProps) {
+export function AccountTicket({ id, isRevealing, onReveal, productName }: IAccountTicketProps) {
   return (
     <button
+      id={id}
       type="button"
       aria-label={`Reveal ticket for ${productName}`}
       disabled={isRevealing}
@@ -21,13 +23,13 @@ export function AccountTicket({ isRevealing, onReveal, productName }: IAccountTi
         <span
           className={cn(
             '@container block aspect-[1200/615] w-full rounded-lg [filter:drop-shadow(0_5px_7px_rgba(110,30,60,0.2))]',
-            isRevealing ? '[--peel:40cqw]' : '[--peel:28cqw] group-hover:[--peel:34cqw] group-focus-visible:[--peel:34cqw]',
+            isRevealing ? '[--peel:34cqw]' : '[--peel:26cqw] group-hover:[--peel:30cqw] group-focus-visible:[--peel:30cqw]',
           )}
         >
           <TicketPrint imageSizes="(max-width: 639px) 42vw, (max-width: 1023px) 29vw, 190px" />
         </span>
       </span>
-      <span className="block w-full p-2.5 text-center text-sm font-semibold leading-5 text-kuji-raspberry sm:p-3">
+      <span className="block w-full p-2.5 text-center text-sm font-semibold leading-5 text-primary-strong sm:p-3">
         {isRevealing ? 'Revealing…' : (
           <>
             <span className="pointer-fine:hidden">Tap to reveal</span>

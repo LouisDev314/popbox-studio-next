@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import {
   getRevealVariant,
   prefersReducedMotion,
+  useRevealViewport,
   type TRevealVariant,
 } from '@/hooks/use-reveal-viewport';
 
@@ -186,5 +187,28 @@ export function KujiRevealPlayer({
         </Button>
       </div>
     </>
+  );
+}
+
+// Warms the browser cache with only the film this viewport will play. Renders nothing on the server
+// and during hydration; follows rotation so the next draw starts from cache.
+export function KujiRevealVideoWarmup() {
+  const variant = useRevealViewport();
+
+  if (!variant || prefersReducedMotion()) {
+    return null;
+  }
+
+  return (
+    <video
+      key={variant}
+      aria-hidden="true"
+      className="pointer-events-none absolute h-px w-px overflow-hidden opacity-0"
+      muted
+      playsInline
+      preload="auto"
+      src={KUJI_REVEAL_SOURCES[variant].src}
+      tabIndex={-1}
+    />
   );
 }

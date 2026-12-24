@@ -57,7 +57,7 @@ A single-vendor online store for anime merchandise and Ichiban Kuji, shipping wi
 
 ## Evidence on Hand
 
-- Kuji media: `public/kuji-reveal-desktop.mp4`, `public/kuji-reveal-mobile.mp4`, their posters, `public/kuji-ticket-corner.webp`, `public/kuji-box-open.webp`, `public/kuji-box-ticket.webp`, `public/kuji-prizes-abc.webp`, `public/kuji-bottom-cta.webp`.
+- Kuji media: `public/kuji-reveal-desktop.mp4`, `public/kuji-reveal-mobile.mp4`, their posters, `public/kuji-ticket-print.webp`, `public/kuji-box-open.webp`, `public/kuji-box-ticket-print.webp`, `public/kuji-prizes-abc.webp`, `public/kuji-bottom-cta.webp`.
 - Real catalog content and product images come from the backend/admin.
 - Existing copy: About, FAQ, legal, and contact pages.
 - **None on hand; do not fabricate:** customer testimonials, reviews, ratings, press mentions, sales or customer counts, authenticity certificates or licensor partnerships, and guarantees beyond what the legal pages state.

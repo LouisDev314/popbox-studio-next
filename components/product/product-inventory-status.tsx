@@ -80,7 +80,7 @@ function getCardTextClasses(
   }
 
   if (status === 'low_stock') {
-    return 'text-primary';
+    return 'text-primary-strong';
   }
 
   return 'text-success';
@@ -93,5 +93,5 @@ function getDetailTextClasses(
     return 'text-muted-foreground';
   }
 
-  return 'text-primary';
+  return 'text-primary-strong';
 }

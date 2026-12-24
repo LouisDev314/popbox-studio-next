@@ -7,13 +7,15 @@ import { Gift } from 'lucide-react';
 import { AccountEmptyState } from '@/components/account/account-empty-state';
 import { AccountProductIdentity } from '@/components/account/account-product-identity';
 import { AccountPrizeTile } from '@/components/kuji/account-prize-tile';
+import { AccountRevealOverlay } from '@/components/kuji/account-reveal-overlay';
+import { RevealAllButton } from '@/components/kuji/reveal-all-button';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import MutationConfigs from '@/configs/api/mutation-config';
 import QueryConfigs from '@/configs/api/query-config';
-import { useFocusRevealedPrize } from '@/hooks/use-focus-revealed-prize';
-import type { IKujiHistoryItem, IKujiHistoryPage } from '@/interfaces/account';
-import { normalizeAccountKujiResult } from '@/lib/account-order-normalizers';
+import { useAccountReveal } from '@/hooks/use-account-reveal';
+import type { IAccountKujiResult, IKujiHistoryItem, IKujiHistoryPage } from '@/interfaces/account';
+import { normalizeAccountKujiResult, normalizeAccountKujiResultCollection } from '@/lib/account-order-normalizers';
 import { LocalDate } from '@/components/storefront/local-date';
 
 interface IKujiGroup { key: string; orderPublicId: string; placedAt: string | null; product: IKujiHistoryItem['product']; results: IKujiHistoryItem[] }
@@ -29,10 +31,14 @@ function groupHistory(items: IKujiHistoryItem[]) {
   return [...groups.values()];
 }
 
+function isWaiting(item: IKujiHistoryItem) {
+  return !item.revealedAt && !item.voidedAt;
+}
+
 export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) {
   const queryClient = useQueryClient();
-  const focusRevealedPrize = useFocusRevealedPrize();
-  const [revealingId, setRevealingId] = useState<string | null>(null);
+  const reveal = useAccountReveal();
+  // The ticket, or the whole kuji group, whose last reveal failed.
   const [failedId, setFailedId] = useState<string | null>(null);
   const query = useInfiniteQuery({
     queryKey: ['account', 'kuji'],
@@ -45,29 +51,57 @@ export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) 
   const items = query.data.pages.flatMap((page) => page.items);
   const groups = groupHistory(items);
 
-  const reveal = async (item: IKujiHistoryItem) => {
-    if (revealingId !== null) return;
+  // In the order they appear on the page, so Reveal Next opens the next ticket down.
+  const nextItem = groups.flatMap((group) => group.results).find(isWaiting);
+
+  const applyRevealed = (revealed: IAccountKujiResult[]) => {
+    const revealedById = new Map(revealed.map((result) => [result.id, result]));
+    queryClient.setQueryData<InfiniteData<IKujiHistoryPage>>(['account', 'kuji'], (current) => current && {
+      ...current,
+      pages: current.pages.map((page) => ({
+        ...page,
+        items: page.items.map((entry) => ({ ...entry, ...revealedById.get(entry.id) })),
+      })),
+    });
+    // Refetch in the background so the Orders badge is right when the customer opens that page.
+    void queryClient.invalidateQueries({ queryKey: ['account', 'orders'], refetchType: 'all' });
+  };
+
+  const revealItem = async (item: IKujiHistoryItem) => {
     setFailedId(null);
-    setRevealingId(item.id);
 
     try {
-      const response = await MutationConfigs.revealAccountTicket({ publicId: item.order.publicId, ticketId: item.id });
-      const revealed = normalizeAccountKujiResult(response.data.data);
-      if (!revealed?.prize || revealed.id !== item.id) throw new Error('Invalid reveal response');
-      focusRevealedPrize(revealed.id);
-      queryClient.setQueryData<InfiniteData<IKujiHistoryPage>>(['account', 'kuji'], (current) => current && {
-        ...current,
-        pages: current.pages.map((page) => ({
-          ...page,
-          items: page.items.map((entry) => entry.id === revealed.id ? { ...entry, ...revealed } : entry),
-        })),
+      await reveal.play('single', [item.id], async () => {
+        const response = await MutationConfigs.revealAccountTicket({ publicId: item.order.publicId, ticketId: item.id });
+        const revealed = normalizeAccountKujiResult(response.data.data);
+        if (!revealed?.prize || revealed.id !== item.id) throw new Error('Invalid reveal response');
+        applyRevealed([revealed]);
+        return [{ id: revealed.id, kujiProduct: { name: item.product.name }, prize: revealed.prize }];
       });
-      // Refetch in the background so the Orders badge is right when the customer opens that page.
-      void queryClient.invalidateQueries({ queryKey: ['account', 'orders'], refetchType: 'all' });
     } catch {
       setFailedId(item.id);
-    } finally {
-      setRevealingId(null);
+    }
+  };
+
+  const revealGroup = async (group: IKujiGroup) => {
+    const alreadyOpen = new Set(group.results.filter((item) => !isWaiting(item)).map((item) => item.id));
+    setFailedId(null);
+
+    try {
+      await reveal.play('all', group.results.filter(isWaiting).map((item) => item.id), async () => {
+        const response = await MutationConfigs.revealAllAccountTickets({
+          publicId: group.orderPublicId,
+          productId: group.product.productId,
+        });
+        const { results } = normalizeAccountKujiResultCollection(response.data.data);
+        // Can include tickets of this kuji that are still behind Load More.
+        const opened = results.filter((result) => result.prize && !alreadyOpen.has(result.id));
+        if (opened.length === 0) throw new Error('Invalid reveal response');
+        applyRevealed(results);
+        return opened.map((result) => ({ id: result.id, kujiProduct: { name: group.product.name }, prize: result.prize }));
+      });
+    } catch {
+      setFailedId(group.key);
     }
   };
 
@@ -77,9 +111,16 @@ export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) 
 
   return (
     <div className="space-y-8">
-      {groups.map((group) => (
-        <section key={group.key} className="border-b border-border pb-8">
-          <div className="flex gap-4">
+      <AccountRevealOverlay
+        reveal={reveal}
+        hasTicketsToReveal={Boolean(nextItem)}
+        onRevealNext={nextItem ? () => void revealItem(nextItem) : undefined}
+      />
+      {groups.map((group) => {
+        const hasRevealedPrize = group.results.some((result) => result.revealedAt);
+
+        return (
+          <section key={group.key} className="border-b border-border pb-8">
             <div className="min-w-0">
               <AccountProductIdentity
                 size="compact"
@@ -95,30 +136,41 @@ export function KujiHistory({ initialPage }: { initialPage: IKujiHistoryPage }) 
                 {` · ${group.results.length} ${group.results.length === 1 ? 'prize' : 'prizes'}`}
               </p>
             </div>
-          </div>
-          <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
-            {group.results.map((result) => (
-              <div key={result.id} className="flex flex-col">
-                <div className="grow">
-                  <AccountPrizeTile
-                    result={result}
-                    productName={group.product.name}
-                    isRevealing={revealingId === result.id}
-                    onReveal={() => void reveal(result)}
-                  />
+            {group.results.filter(isWaiting).length > 1 ? (
+              <RevealAllButton
+                productName={group.product.name}
+                disabled={reveal.run !== null}
+                onClick={() => void revealGroup(group)}
+              />
+            ) : null}
+            {failedId === group.key ? (
+              <p role="alert" className="mt-3 text-sm text-destructive">These prizes could not be revealed. Please try again.</p>
+            ) : null}
+            <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
+              {group.results.map((result) => (
+                <div key={result.id} className="flex flex-col">
+                  <div className="grow">
+                    <AccountPrizeTile
+                      result={result}
+                      productName={group.product.name}
+                      isRevealing={Boolean(reveal.run?.ticketIds.includes(result.id))}
+                      onReveal={() => void revealItem(result)}
+                    />
+                  </div>
+                  {failedId === result.id ? (
+                    <p role="alert" className="mt-2 text-xs text-destructive">This prize could not be revealed. Please try again.</p>
+                  ) : result.revealedAt ? (
+                    <p className="mt-2 text-xs text-muted-foreground">Revealed <LocalDate value={result.revealedAt} /></p>
+                  ) : hasRevealedPrize ? (
+                    // Keeps a ticket the same height as the dated prize next to it.
+                    <p aria-hidden="true" className="mt-2 text-xs">&nbsp;</p>
+                  ) : null}
                 </div>
-                {failedId === result.id ? (
-                  <p role="alert" className="mt-2 text-xs text-destructive">This prize could not be revealed. Please try again.</p>
-                ) : (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {result.revealedAt ? <>Revealed <LocalDate value={result.revealedAt} /></> : result.voidedAt ? null : 'Not revealed yet'}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
+              ))}
+            </div>
+          </section>
+        );
+      })}
       {query.isFetchingNextPage ? (
         <div className="space-y-3" role="status" aria-label="Loading more prizes">
           {Array.from({ length: 2 }).map((_, index) => (

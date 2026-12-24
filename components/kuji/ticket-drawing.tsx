@@ -13,11 +13,10 @@ import {
   type TKujiRevealOverlayPhase,
 } from '@/components/kuji/kuji-reveal-overlay';
 import { KujiPrizeTiles, type IKujiPrizeTileItem } from '@/components/kuji/kuji-prize-tiles';
-import { KUJI_REVEAL_SOURCES } from '@/components/kuji/kuji-reveal-player';
+import { KujiRevealVideoWarmup } from '@/components/kuji/kuji-reveal-player';
 import { TicketRevealCard } from '@/components/kuji/ticket-reveal-card';
 import { Button } from '@/components/ui/button';
 import { useStorefrontAlert } from '@/hooks/use-storefront-alert';
-import { prefersReducedMotion, useRevealViewport } from '@/hooks/use-reveal-viewport';
 
 interface TicketDrawingProps {
   initialViewData: IGuestTicketView;
@@ -38,29 +37,6 @@ interface IGroupedTicketsSection {
   productName: string;
   revealed: IOrderTicket[];
   unrevealed: IOrderTicket[];
-}
-
-// Warms the browser cache with only the film this viewport will play. Renders nothing on the server
-// and during hydration; follows rotation so the next draw starts from cache.
-function KujiRevealVideoWarmup() {
-  const variant = useRevealViewport();
-
-  if (!variant || prefersReducedMotion()) {
-    return null;
-  }
-
-  return (
-    <video
-      key={variant}
-      aria-hidden="true"
-      className="pointer-events-none absolute h-px w-px overflow-hidden opacity-0"
-      muted
-      playsInline
-      preload="auto"
-      src={KUJI_REVEAL_SOURCES[variant].src}
-      tabIndex={-1}
-    />
-  );
 }
 
 function upsertTicket(tickets: IOrderTicket[], nextTicket: IOrderTicket) {
@@ -595,7 +571,7 @@ export default function TicketDrawing({
           </Link> : <span />}
 
           <div className="flex rounded-full border border-border bg-muted/50 px-4 py-1.5 text-sm font-semibold tracking-wide">
-            <span className="text-primary">{counts.revealed}</span>
+            <span className="text-primary-strong">{counts.revealed}</span>
             <span className="mx-1 text-muted-foreground">/</span>
             <span className="text-foreground">{counts.total} Revealed</span>
           </div>
@@ -617,7 +593,7 @@ export default function TicketDrawing({
                 : props.pendingMessage ?? 'Open a ticket to reveal it, or use Reveal All. Results are final, and your prizes ship with your order.'}
             </p>
             {allRevealed && viewData.includesLastOnePrize ? (
-              <p className="mt-2 font-semibold text-primary">You also received the Last One Prize.</p>
+              <p className="mt-2 font-semibold text-primary-strong">You also received the Last One Prize.</p>
             ) : null}
           </div>
 

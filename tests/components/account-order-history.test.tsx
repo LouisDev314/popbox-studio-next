@@ -1,10 +1,10 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { forwardRef, type ImgHTMLAttributes, type ReactNode } from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountProductIdentity } from '@/components/account/account-product-identity';
 import { KujiHistory } from '@/components/account/kuji-history';
 import { OrderDetail } from '@/components/account/order-detail';
@@ -34,6 +34,10 @@ vi.mock('@/configs/api/mutation-config', () => ({
     revealAllAccountTickets: vi.fn(),
   },
 }));
+
+beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+});
 
 function renderWithQueryClient(children: ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -282,6 +286,15 @@ describe('account order detail', () => {
     } as Awaited<ReturnType<typeof MutationConfigs.revealAccountTicket>>);
     await user.click(screen.getByRole('button', { name: 'Reveal ticket for Historical Kuji' }));
 
+    // The answer is already in, but the prize stays hidden until the film ends.
+    const film = await screen.findByTestId('kuji-reveal-video');
+    await waitFor(() => expect(MutationConfigs.revealAccountTicket).toHaveBeenCalled());
+    expect(screen.queryByRole('heading', { name: /you won/ })).not.toBeInTheDocument();
+    fireEvent.ended(film);
+    expect(await screen.findByRole('heading', { name: /you won .*Secret Prize/ })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Reveal Next' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
     await waitFor(() => expect(screen.getByRole('button', { name: /Secret Prize/ })).toHaveFocus());
     expect(MutationConfigs.revealAccountTicket).toHaveBeenLastCalledWith({ publicId: baseOrder.publicId, ticketId: 'result-hidden' });
     expect(screen.queryByRole('button', { name: /Reveal ticket/ })).not.toBeInTheDocument();
@@ -420,10 +433,11 @@ describe('Kuji History', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     const getTicket = () => screen.getByRole('button', { name: 'Reveal ticket for Active History Kuji' });
-    expect(screen.getByText('Not revealed yet')).toBeInTheDocument();
     vi.mocked(MutationConfigs.revealAccountTicket).mockRejectedValueOnce(new Error('offline'));
     await user.click(getTicket());
     expect(await screen.findByRole('alert')).toHaveTextContent('This prize could not be revealed. Please try again.');
+    expect(screen.queryByTestId('kuji-reveal-video')).not.toBeInTheDocument();
+    await waitFor(() => expect(getTicket()).toHaveFocus());
 
     vi.mocked(MutationConfigs.revealAccountTicket).mockResolvedValueOnce({
       data: { data: {
@@ -432,12 +446,101 @@ describe('Kuji History', () => {
       } },
     } as Awaited<ReturnType<typeof MutationConfigs.revealAccountTicket>>);
     await user.click(getTicket());
+    await user.click(await screen.findByRole('button', { name: 'Skip' }));
+    await user.click(await screen.findByRole('button', { name: 'Done' }));
 
     await waitFor(() => expect(screen.getByRole('button', { name: /Hidden Kuji Prize/ })).toHaveFocus());
     expect(MutationConfigs.revealAccountTicket).toHaveBeenLastCalledWith({ publicId: baseOrder.publicId, ticketId: 'history-hidden' });
     expect(screen.queryByRole('button', { name: /Reveal ticket/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByText('Not revealed yet')).not.toBeInTheDocument();
+  });
+
+  it('plays the film for each ticket and once for all of them', async () => {
+    const user = userEvent.setup();
+    const ids = ['ticket-1', 'ticket-2', 'ticket-3'];
+    const toResult = (id: string, isRevealed: boolean) => ({
+      id, createdAt: baseOrder.createdAt, revealedAt: isRevealed ? baseOrder.createdAt : null, voidedAt: null, voidReason: null,
+      prize: isRevealed ? { prizeCode: 'B', prizeTier: 'B', name: `Prize of ${id}`, description: null, imageUrl: null } : null,
+    });
+    vi.mocked(MutationConfigs.revealAccountTicket).mockReset().mockImplementation(async ({ ticketId }) => (
+      { data: { data: toResult(ticketId, true) } } as Awaited<ReturnType<typeof MutationConfigs.revealAccountTicket>>
+    ));
+    vi.mocked(MutationConfigs.revealAllAccountTickets).mockResolvedValueOnce({
+      data: { data: { results: ids.map((id) => toResult(id, true)) } },
+    } as Awaited<ReturnType<typeof MutationConfigs.revealAllAccountTickets>>);
+    const order = {
+      ...baseOrder,
+      includesLastOnePrize: false, customerNote: null, paidAt: null, cancelledAt: null, refundedAt: null,
+      shippingAddress: {}, billingAddress: null,
+      customer: { firstName: 'Jamie', lastName: 'Lee', email: 'jamie@example.com', phone: null },
+      items: [{
+        productId: 'kuji', variantId: null, variantName: null, variantSku: null, productName: 'Triple Kuji', productSlug: 'triple-kuji',
+        isStorefrontAccessible: true, productType: 'kuji', quantity: 3, unitPriceCents: 1000, lineTotalCents: 3000,
+        imageUrl: null, imageAltText: null, kujiResults: ids.map((id) => toResult(id, false)),
+      }],
+    } as unknown as ICustomerOrderDetail;
+    const { unmount } = renderWithQueryClient(<OrderDetail order={order} />);
+
+    await user.click(screen.getAllByRole('button', { name: 'Reveal ticket for Triple Kuji' })[0]);
+    fireEvent.ended(await screen.findByTestId('kuji-reveal-video'));
+    expect(await screen.findByRole('heading', { name: /you won .*Prize of ticket-1/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reveal Next' }));
+    fireEvent.ended(await screen.findByTestId('kuji-reveal-video'));
+    expect(await screen.findByRole('heading', { name: /you won .*Prize of ticket-2/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back to tickets' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Prize of ticket-2/ })).toHaveFocus());
+    expect(MutationConfigs.revealAccountTicket).toHaveBeenCalledTimes(2);
+    unmount();
+
+    renderWithQueryClient(<OrderDetail order={order} />);
+    await user.click(screen.getByRole('button', { name: 'Reveal All tickets for Triple Kuji' }));
+    fireEvent.ended(await screen.findByTestId('kuji-reveal-video'));
+    const summary = await screen.findByRole('dialog', { name: 'Your prizes' });
+    ids.forEach((id) => expect(within(summary).getByText(`Prize of ${id}`)).toBeInTheDocument());
+    await user.click(within(summary).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Prize of ticket-1/ })).toHaveFocus());
+  });
+
+  it('gives every kuji with several tickets its own Reveal All, which opens only that kuji', async () => {
+    const user = userEvent.setup();
+    const toItem = (id: string, orderId: string, kuji: string, isOpen = false) => ({
+      id, createdAt: baseOrder.createdAt, revealedAt: isOpen ? baseOrder.createdAt : null, voidedAt: null, voidReason: null,
+      order: { publicId: orderId, placedAt: baseOrder.placedAt },
+      product: { productId: `${kuji}-id`, name: kuji, slug: kuji, isStorefrontAccessible: true, imageUrl: null, imageAltText: null },
+      prize: isOpen ? { prizeCode: 'C', prizeTier: 'C', name: `Prize of ${id}`, description: null, imageUrl: null } : null,
+    });
+    const initialPage = {
+      items: [
+        toItem('a1', 'PBX-TWO-KUJI', 'One', true), toItem('a2', 'PBX-TWO-KUJI', 'One'), toItem('a3', 'PBX-TWO-KUJI', 'One'),
+        toItem('b1', 'PBX-TWO-KUJI', 'Two'), toItem('b2', 'PBX-TWO-KUJI', 'Two'),
+        toItem('c1', 'PBX-SINGLE', 'Three'),
+      ],
+      nextCursor: null,
+    } as IKujiHistoryPage;
+    renderWithQueryClient(<KujiHistory initialPage={initialPage} />);
+
+    const getRevealAllNames = () => screen.queryAllByRole('button', { name: /^Reveal All/ }).map((button) => button.textContent);
+    expect(getRevealAllNames()).toEqual(['Reveal All tickets for One', 'Reveal All tickets for Two']);
+    vi.mocked(MutationConfigs.revealAllAccountTickets).mockReset().mockRejectedValueOnce(new Error('offline'));
+    await user.click(screen.getByRole('button', { name: 'Reveal All tickets for One' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('These prizes could not be revealed. Please try again.');
+
+    vi.mocked(MutationConfigs.revealAllAccountTickets).mockResolvedValueOnce({
+      data: { data: { results: ['a1', 'a2', 'a3'].map((id) => toItem(id, 'PBX-TWO-KUJI', 'One', true)) } },
+    } as unknown as Awaited<ReturnType<typeof MutationConfigs.revealAllAccountTickets>>);
+    await user.click(screen.getByRole('button', { name: 'Reveal All tickets for One' }));
+    fireEvent.ended(await screen.findByTestId('kuji-reveal-video'));
+    const summary = await screen.findByRole('dialog', { name: 'Your prizes' });
+    expect(within(summary).getByText('Prize of a2')).toBeInTheDocument();
+    expect(within(summary).getByText('Prize of a3')).toBeInTheDocument();
+    expect(within(summary).queryByText('Prize of a1')).not.toBeInTheDocument();
+    await user.click(within(summary).getByRole('button', { name: 'Done' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /Prize of a2/ })).toHaveFocus());
+    expect(MutationConfigs.revealAllAccountTickets).toHaveBeenLastCalledWith({ publicId: 'PBX-TWO-KUJI', productId: 'One-id' });
+    expect(getRevealAllNames()).toEqual(['Reveal All tickets for Two']);
+    expect(screen.getAllByRole('button', { name: /^Reveal ticket/ })).toHaveLength(3);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('preserves the empty state', () => {

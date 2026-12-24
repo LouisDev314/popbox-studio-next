@@ -13,6 +13,8 @@ interface IAccountPrizeTileProps {
 /** One kuji result on the account pages: a ticket to reveal, the revealed prize, or a voided ticket. */
 export function AccountPrizeTile({ isRevealing, onReveal, productName, result }: IAccountPrizeTileProps) {
   const revealedPrize = result.revealedAt ? result.prize : null;
+  // Shared by the ticket and its prize, so focus can return here whether or not the reveal worked.
+  const tileId = `prize-result-${result.id}`;
 
   if (revealedPrize) {
     return (
@@ -31,7 +33,7 @@ export function AccountPrizeTile({ isRevealing, onReveal, productName, result }:
             stockClassName: result.voidedAt
               ? 'border-border/70 bg-background/90 text-muted-foreground'
               : undefined,
-            triggerId: `prize-result-${result.id}`,
+            triggerId: tileId,
           },
         ]}
       />
@@ -48,5 +50,5 @@ export function AccountPrizeTile({ isRevealing, onReveal, productName, result }:
     );
   }
 
-  return <AccountTicket productName={productName} isRevealing={isRevealing} onReveal={onReveal} />;
+  return <AccountTicket id={tileId} productName={productName} isRevealing={isRevealing} onReveal={onReveal} />;
 }

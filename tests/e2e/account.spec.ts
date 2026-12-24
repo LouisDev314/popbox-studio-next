@@ -290,6 +290,8 @@ test('authenticated orders and Kuji history are prize-first and responsive', asy
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Reveal ticket for Archived Kuji Snapshot' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: /you won .*Secret Prize/ })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Done' }).click();
   const revealedSecret = page.getByRole('button', { name: /Secret Prize/ });
   await expect(revealedSecret).toBeVisible();
   await expect(revealedSecret).toBeFocused();
@@ -322,6 +324,8 @@ test('authenticated orders and Kuji history are prize-first and responsive', asy
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Reveal ticket for Active History Kuji' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: /you won/ })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: /Secret Prize/ })).toHaveCount(2);
   await expect(page.getByRole('button', { name: /Reveal ticket/ })).toHaveCount(0);
   await expect(page).toHaveURL('/account/kuji');

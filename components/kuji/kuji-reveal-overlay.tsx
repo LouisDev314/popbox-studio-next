@@ -9,7 +9,7 @@ import { KujiPrizeTiles, type IKujiPrizeTileItem } from '@/components/kuji/kuji-
 import { KujiRevealPlayer } from '@/components/kuji/kuji-reveal-player';
 import { compareKujiPrizeTiers, getPrizeTierLabel } from '@/lib/kuji-prize-codes';
 import { cn, getPrizeBadgeClasses } from '@/lib/utils';
-import type { IOrderTicket } from '@/interfaces/order';
+import type { ICustomerPrize } from '@/interfaces/account';
 
 export type TKujiRevealOverlayPhase =
   | 'playingRevealVideo'
@@ -19,17 +19,25 @@ export type TKujiRevealOverlayPhase =
 
 export type TKujiRevealOverlayMode = 'all' | 'single';
 
+/** Only what the overlay draws, so guest tickets and account results can share it. */
+export interface IKujiRevealTicket {
+  id: string;
+  kujiProduct: { name: string };
+  prize: ICustomerPrize | null;
+}
+
 interface IKujiRevealOverlayProps {
-  currentTicket: IOrderTicket | null;
+  currentTicket: IKujiRevealTicket | null;
   hasNextTicket: boolean;
   isOpen: boolean;
   mode: TKujiRevealOverlayMode | null;
-  onAdvanceToNext: () => void;
+  /** Left out when there is nothing to go on to: the result then has a single Done button. */
+  onAdvanceToNext?: () => void;
   onReturnToTickets: () => void;
   onVideoComplete: () => void;
   phase: TKujiRevealOverlayPhase;
   progressLabel: string | null;
-  summaryTickets: IOrderTicket[];
+  summaryTickets: IKujiRevealTicket[];
 }
 
 function OverlayAtmosphere(props: { children: ReactNode; className?: string }) {
@@ -50,7 +58,7 @@ function OverlayAtmosphere(props: { children: ReactNode; className?: string }) {
   );
 }
 
-function getRevealedPrizeLabel(ticket: IOrderTicket) {
+function getRevealedPrizeLabel(ticket: IKujiRevealTicket) {
   return `${getPrizeTierLabel(ticket.prize?.prizeTier)}: ${ticket.prize?.name ?? 'Prize revealed'}`;
 }
 
@@ -92,7 +100,7 @@ function useFocusOnShow<T extends HTMLElement>(key: string) {
 }
 
 // Best tier first, so the summary reads like a haul rather than a draw log.
-function buildSummaryPrizeTiles(tickets: IOrderTicket[]): IKujiPrizeTileItem[] {
+function buildSummaryPrizeTiles(tickets: IKujiRevealTicket[]): IKujiPrizeTileItem[] {
   const prizedTickets = tickets
     .filter((ticket) => ticket.prize)
     .sort((left, right) => compareKujiPrizeTiers(left.prize?.prizeTier, right.prize?.prizeTier));
@@ -163,10 +171,10 @@ function KujiRevealWaitingView(props: {
 
 function KujiSingleRevealResultView(props: {
   hasNextTicket: boolean;
-  onAdvanceToNext: () => void;
+  onAdvanceToNext?: () => void;
   onReturnToTickets: () => void;
   progressLabel: string | null;
-  ticket: IOrderTicket;
+  ticket: IKujiRevealTicket;
 }) {
   const prizeName = props.ticket.prize?.name ?? 'Prize revealed';
   const prizeTierLabel = getPrizeTierLabel(props.ticket.prize?.prizeTier);
@@ -220,20 +228,22 @@ function KujiSingleRevealResultView(props: {
         <div className="mx-auto flex w-full max-w-md gap-3 px-4">
           <Button
             type="button"
-            variant="outline"
+            variant={props.onAdvanceToNext ? 'outline' : 'default'}
             onClick={props.onReturnToTickets}
             className="h-12 min-w-0 flex-1 rounded-full px-6 text-sm font-semibold sm:text-base"
           >
-            <span className="truncate">Back to tickets</span>
+            <span className="truncate">{props.onAdvanceToNext ? 'Back to tickets' : 'Done'}</span>
           </Button>
 
-          <Button
-            type="button"
-            onClick={props.onAdvanceToNext}
-            className="h-12 min-w-0 flex-1 rounded-full px-6 text-sm font-semibold shadow-[0_20px_55px_-30px_rgba(15,23,42,0.45)] sm:h-13 sm:text-base"
-          >
-            <span className="truncate">{primaryActionLabel}</span>
-          </Button>
+          {props.onAdvanceToNext ? (
+            <Button
+              type="button"
+              onClick={props.onAdvanceToNext}
+              className="h-12 min-w-0 flex-1 rounded-full px-6 text-sm font-semibold shadow-[0_20px_55px_-30px_rgba(15,23,42,0.45)] sm:h-13 sm:text-base"
+            >
+              <span className="truncate">{primaryActionLabel}</span>
+            </Button>
+          ) : null}
         </div>
       </div>
     </OverlayAtmosphere>
@@ -242,7 +252,7 @@ function KujiSingleRevealResultView(props: {
 
 function KujiAllPrizesSummaryView(props: {
   onReturnToTickets: () => void;
-  tickets: IOrderTicket[];
+  tickets: IKujiRevealTicket[];
 }) {
   const prizeTiles = buildSummaryPrizeTiles(props.tickets);
   const headingRef = useFocusOnShow<HTMLHeadingElement>('summary');

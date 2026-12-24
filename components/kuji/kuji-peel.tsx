@@ -21,7 +21,7 @@ export function KujiPeel({ children, underneath, className }: IKujiPeelProps) {
       <div className="kuji-peel-sheet relative z-10 h-full w-full overflow-hidden rounded-[inherit]">
         {children}
       </div>
-      <div className="absolute inset-px rounded-[inherit] -bg-linear-28 from-kuji-raspberry from-12% to-kuji-raspberry-deep to-30% text-kuji-ivory">
+      <div className="absolute inset-0 rounded-[inherit] -bg-linear-28 from-primary from-12% to-ring to-30% text-primary-foreground">
         {underneath}
       </div>
       <svg aria-hidden="true" className="kuji-peel-flap z-20" viewBox="0 0 160 143.8" preserveAspectRatio="none">

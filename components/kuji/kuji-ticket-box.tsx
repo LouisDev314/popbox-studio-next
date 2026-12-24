@@ -29,7 +29,7 @@ export function KujiTicketBox({ className }: { className?: string }) {
         {TICKETS.map((ticket) => (
           <Image
             key={ticket.x}
-            src="/kuji-box-ticket.webp"
+            src="/kuji-box-ticket-print.webp"
             alt=""
             width={320}
             height={624}

@@ -10,6 +10,7 @@
   --color-foreground: hsl(var(--foreground));
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-strong: hsl(var(--primary-strong));
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-destructive: hsl(var(--destructive));
@@ -53,6 +54,8 @@
   --ring: 336 72% 68%;
   --primary: 336 72% 78%;
   --primary-foreground: 338 30% 15%;
+  /* Brand pink for small text on white and soft pink, where --primary is too pale to read. */
+  --primary-strong: 336 62% 53%;
   --secondary: 336 72% 94%;
   --secondary-foreground: 33 19% 7%;
   --accent: 336 72% 96%;

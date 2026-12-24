@@ -1,16 +1,15 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Gift } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { AccountProductIdentity } from '@/components/account/account-product-identity';
 import { OrderStatusBadge } from '@/components/account/order-status-badge';
 import { AccountPrizeResults } from '@/components/kuji/account-prize-results';
-import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+import { AccountRevealOverlay } from '@/components/kuji/account-reveal-overlay';
 import MutationConfigs from '@/configs/api/mutation-config';
-import { useFocusRevealedPrize } from '@/hooks/use-focus-revealed-prize';
+import { useAccountReveal } from '@/hooks/use-account-reveal';
 import type { IAccountKujiResult, ICustomerOrderDetail } from '@/interfaces/account';
 import type { IShipment } from '@/interfaces/order';
 import {
@@ -24,6 +23,8 @@ import { LocalDate } from '@/components/storefront/local-date';
 import { getTrackingUrl } from '@/utils/shipping';
 import { TrackPackageButton } from '@/components/storefront/track-package-button';
 import { formatCanadianPhone } from '@/utils/phone';
+
+type TOrderItem = ICustomerOrderDetail['items'][number];
 
 function readAddressValue(address: Record<string, unknown>, ...keys: string[]) {
   for (const key of keys) {
@@ -53,24 +54,29 @@ function ShipmentSection({ shipment }: { shipment: IShipment }) {
 export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }) {
   const order = useMemo(() => normalizeAccountOrderDetail(rawOrder), [rawOrder]);
   const queryClient = useQueryClient();
-  const focusRevealedPrize = useFocusRevealedPrize();
+  const reveal = useAccountReveal();
+  const [syncedItems, setSyncedItems] = useState(order.items);
   const [results, setResults] = useState<IAccountKujiResult[]>(() => (
     order.items.flatMap((item) => item.kujiResults.filter(isAccountKujiResult))
   ));
-  const [pendingResultId, setPendingResultId] = useState<string | null>(null);
-  const [isRevealingAll, setIsRevealingAll] = useState(false);
-  const [revealError, setRevealError] = useState('');
+  const [revealError, setRevealError] = useState<{ productId: string; message: string } | null>(null);
+
+  // A refreshed order replaces the local results.
+  if (syncedItems !== order.items) {
+    setSyncedItems(order.items);
+    setResults(order.items.flatMap((item) => item.kujiResults.filter(isAccountKujiResult)));
+  }
+
   const address = order.shippingAddress;
   const fullName = readAddressValue(address, 'fullName', 'name') || [order.customer.firstName, order.customer.lastName].filter(Boolean).join(' ');
   const city = readAddressValue(address, 'city');
   const province = readAddressValue(address, 'province', 'state');
   const postalCode = readAddressValue(address, 'postalCode', 'postal_code');
   const resultById = new Map(results.map((result) => [result.id, result]));
-  const unrevealedCount = results.filter((result) => !result.revealedAt && !result.voidedAt).length;
-
-  useEffect(() => {
-    setResults(order.items.flatMap((item) => item.kujiResults.filter(isAccountKujiResult)));
-  }, [order.items]);
+  // In the order they appear on the page, so Reveal Next opens the next ticket down.
+  const nextTicket = order.items
+    .flatMap((item) => item.kujiResults.filter(isAccountKujiResult).map((result) => ({ item, result: resultById.get(result.id) ?? result })))
+    .find(({ result }) => !result.revealedAt && !result.voidedAt);
 
   const refreshAccountLists = () => {
     // Refetch in the background so the Orders badge and Kuji History are right when the customer goes back.
@@ -78,39 +84,42 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
     void queryClient.invalidateQueries({ queryKey: ['account', 'kuji'], refetchType: 'all' });
   };
 
-  const revealOne = async (resultId: string) => {
-    if (pendingResultId !== null || isRevealingAll) return;
-    setRevealError('');
-    setPendingResultId(resultId);
+  const applyRevealed = (revealed: IAccountKujiResult[]) => {
+    const revealedById = new Map(revealed.map((result) => [result.id, result]));
+    setResults((current) => current.map((result) => revealedById.get(result.id) ?? result));
+    refreshAccountLists();
+  };
+
+  const revealOne = async (item: TOrderItem, resultId: string) => {
+    setRevealError(null);
 
     try {
-      const response = await MutationConfigs.revealAccountTicket({ publicId: order.publicId, ticketId: resultId });
-      const revealed = normalizeAccountKujiResult(response.data.data);
-      if (!revealed || revealed.id !== resultId) throw new Error('Invalid reveal response');
-      focusRevealedPrize(resultId);
-      setResults((current) => current.map((result) => result.id === revealed.id ? revealed : result));
-      refreshAccountLists();
+      await reveal.play('single', [resultId], async () => {
+        const response = await MutationConfigs.revealAccountTicket({ publicId: order.publicId, ticketId: resultId });
+        const revealed = normalizeAccountKujiResult(response.data.data);
+        if (!revealed?.prize || revealed.id !== resultId) throw new Error('Invalid reveal response');
+        applyRevealed([revealed]);
+        return [{ id: revealed.id, kujiProduct: { name: item.productName }, prize: revealed.prize }];
+      });
     } catch {
-      setRevealError('This prize could not be revealed. Please try again.');
-    } finally {
-      setPendingResultId(null);
+      setRevealError({ productId: item.productId, message: 'This prize could not be revealed. Please try again.' });
     }
   };
 
-  const revealAll = async () => {
-    const firstUnrevealedId = results.find((result) => !result.revealedAt && !result.voidedAt)?.id ?? null;
-    setRevealError('');
-    setIsRevealingAll(true);
+  const revealAll = async (item: TOrderItem, waitingIds: string[]) => {
+    setRevealError(null);
 
     try {
-      const response = await MutationConfigs.revealAllAccountTickets(order.publicId);
-      focusRevealedPrize(firstUnrevealedId);
-      setResults(normalizeAccountKujiResultCollection(response.data.data).results);
-      refreshAccountLists();
+      await reveal.play('all', waitingIds, async () => {
+        const response = await MutationConfigs.revealAllAccountTickets({ publicId: order.publicId, productId: item.productId });
+        const revealed = normalizeAccountKujiResultCollection(response.data.data).results;
+        const opened = revealed.filter((result) => result.prize && waitingIds.includes(result.id));
+        if (opened.length === 0) throw new Error('Invalid reveal response');
+        applyRevealed(revealed);
+        return opened.map((result) => ({ id: result.id, kujiProduct: { name: item.productName }, prize: result.prize }));
+      });
     } catch {
-      setRevealError('Your prizes could not be revealed. Please try again.');
-    } finally {
-      setIsRevealingAll(false);
+      setRevealError({ productId: item.productId, message: 'These prizes could not be revealed. Please try again.' });
     }
   };
 
@@ -125,6 +134,11 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
 
   return (
     <div>
+      <AccountRevealOverlay
+        reveal={reveal}
+        hasTicketsToReveal={Boolean(nextTicket)}
+        onRevealNext={nextTicket ? () => void revealOne(nextTicket.item, nextTicket.result.id) : undefined}
+      />
       <Link href="/account/orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft className="h-4 w-4" />Back to Orders</Link>
       <header className="mt-6">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -137,25 +151,12 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
       <div className="mt-10 grid gap-10 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-12">
         <div className="space-y-12">
           <section id="kuji-prizes" className="scroll-mt-28">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-lg font-semibold">Items</h2>
-              {unrevealedCount > 1 ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isRevealingAll || pendingResultId !== null}
-                  onClick={() => void revealAll()}
-                >
-                  {isRevealingAll ? <Spinner className="mr-2" /> : <Gift className="mr-2 h-4 w-4" />}
-                  Reveal all prizes
-                </Button>
-              ) : null}
-            </div>
+            <h2 className="text-lg font-semibold">Items</h2>
             <ul className="mt-5 space-y-8">
               {order.items.map((item) => (
                 <li key={`${item.productId}:${item.variantId ?? 'product'}`}>
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
-                    <div className="min-w-0">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex min-w-0">
                       <AccountProductIdentity
                         name={item.productName}
                         productSlug={item.productSlug}
@@ -165,26 +166,28 @@ export function OrderDetail({ order: rawOrder }: { order: ICustomerOrderDetail }
                         variantName={item.variantName}
                         variantSku={item.variantSku}
                       />
-                      <p className="mt-1 pl-[5.25rem] text-sm text-muted-foreground tabular-nums">
-                        Qty {item.quantity} · {formatPrice(item.unitPriceCents, order.currency)} each
-                      </p>
                     </div>
-                    <p className="font-medium tabular-nums">{formatPrice(item.lineTotalCents, order.currency)}</p>
+                    <p className="shrink-0 font-medium tabular-nums">{formatPrice(item.lineTotalCents, order.currency)}</p>
                   </div>
+                  <p className="mt-1 pl-[5.25rem] text-sm text-muted-foreground tabular-nums">
+                    Qty {item.quantity} · {formatPrice(item.unitPriceCents, order.currency)} each
+                  </p>
                   {item.productType === 'kuji' ? (
                     <AccountPrizeResults
                       results={item.kujiResults
                         .filter(isAccountKujiResult)
                         .map((result) => resultById.get(result.id) ?? result)}
                       productName={item.productName}
-                      isRevealing={(resultId) => isRevealingAll || pendingResultId === resultId}
-                      onReveal={(resultId) => void revealOne(resultId)}
+                      isRevealing={(resultId) => Boolean(reveal.run?.ticketIds.includes(resultId))}
+                      onReveal={(resultId) => void revealOne(item, resultId)}
+                      onRevealAll={(resultIds) => void revealAll(item, resultIds)}
+                      isBusy={reveal.run !== null}
+                      error={revealError?.productId === item.productId ? revealError.message : null}
                     />
                   ) : null}
                 </li>
               ))}
             </ul>
-            {revealError ? <p role="alert" className="mt-3 text-sm text-destructive">{revealError}</p> : null}
           </section>
 
           <section aria-label="Delivery details" className="grid gap-8 sm:grid-cols-2">

@@ -124,10 +124,12 @@ const MutationConfigs = {
   }): Promise<AxiosResponse<IBaseApiResponse<IAccountKujiResult>>> => {
     return customerPost(`/api/v1/account/orders/${encodeURIComponent(publicId)}/tickets/${encodeURIComponent(ticketId)}/reveal`);
   },
-  revealAllAccountTickets: (
-    publicId: string,
-  ): Promise<AxiosResponse<IBaseApiResponse<IAccountKujiResultCollection>>> => {
-    return customerPost(`/api/v1/account/orders/${encodeURIComponent(publicId)}/tickets/reveal-all`);
+  /** Opens every waiting ticket of one kuji in an order. */
+  revealAllAccountTickets: ({ publicId, productId }: {
+    publicId: string;
+    productId: string;
+  }): Promise<AxiosResponse<IBaseApiResponse<IAccountKujiResultCollection>>> => {
+    return customerPost(`/api/v1/account/orders/${encodeURIComponent(publicId)}/tickets/reveal-all`, undefined, { params: { productId } });
   },
   patchAdminProductStatus: async ({
     productId,

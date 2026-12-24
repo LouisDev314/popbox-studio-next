@@ -62,7 +62,7 @@ export function TicketPrint(props: { underneath?: ReactNode; priority?: boolean;
       {!hasTicketImageError ? (
         <Image
           ref={ticketImageRef}
-          src="/kuji-ticket-corner.webp"
+          src="/kuji-ticket-print.webp"
           alt=""
           fill
           fetchPriority={props.priority ? 'high' : undefined}
@@ -100,7 +100,7 @@ function TicketFront(props: {
         TICKET_SHAPE_CLASS,
         'block h-full w-full cursor-pointer appearance-none border-0 bg-transparent p-0 text-left',
         props.isRevealing ? '[--peel:34cqw]' : '[--peel:26cqw] group-hover:[--peel:30cqw] focus-visible:[--peel:30cqw]',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kuji-raspberry focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
       )}
       onClick={props.onClick}
       aria-label={props.ariaLabel}
@@ -125,7 +125,7 @@ function TicketBack(props: { tierLabel: string; prizeName: string }) {
   return (
     <div className={cn(TICKET_SHAPE_CLASS, 'h-full w-full bg-kuji-sakura p-2')}>
       <div className="kuji-ticket-panel flex h-full flex-col items-center justify-center px-8 text-center">
-        <p className="text-sm font-semibold text-kuji-raspberry">{props.tierLabel}</p>
+        <p className="text-sm font-semibold text-primary-strong">{props.tierLabel}</p>
         <h3 className="mt-1 line-clamp-3 text-lg font-bold leading-tight text-foreground sm:text-xl xl:text-lg">
           {props.prizeName}
         </h3>
@@ -168,7 +168,7 @@ export function TicketRevealCard(props: ITicketRevealCardProps) {
               )}
             >
               <div className="rounded-full bg-background/88 p-4 shadow-lg">
-                <Sparkles className="h-8 w-8 animate-pulse text-kuji-raspberry" />
+                <Sparkles className="h-8 w-8 animate-pulse text-primary" />
               </div>
             </div>
           ) : null}
