@@ -221,7 +221,6 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
       queryKey: ['search', 'autocomplete', debouncedSearchQuery],
       queryFn: () => QueryConfigs.fetchAutocomplete(debouncedSearchQuery),
       enabled: shouldFetchAutocomplete,
-      gcTime: 5 * 60 * 1000,
       retry: false,
       staleTime: 60 * 1000,
       refetchOnWindowFocus: false,
