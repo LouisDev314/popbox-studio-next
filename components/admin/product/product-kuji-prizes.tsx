@@ -22,6 +22,7 @@ import QueryConfigs from '@/configs/api/query-config';
 import MutationConfigs from '@/configs/api/mutation-config';
 import useCustomizeQuery from '@/hooks/use-customize-query';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { IBaseApiResponse } from '@/interfaces/api-response';
 import { Button } from '@/components/ui/button';
 import { ErrorAlert } from '@/components/ui/error-alert';
@@ -44,7 +45,7 @@ import {
   isKujiPrizeCode,
 } from '@/lib/kuji-prize-codes';
 import { cn } from '@/lib/utils';
-import { getFriendlyErrorMessage } from '@/utils/api-errors';
+import { getApiErrorCode, getFriendlyErrorMessage } from '@/utils/api-errors';
 import { getKujiTicketSummary } from '@/utils/product-stock';
 import { adminPrizeKeys, adminProductKeys } from '@/lib/admin-query-keys';
 
@@ -68,6 +69,7 @@ import {
   validateKujiPrizeFormData,
 } from './kuji-prize-form-utils';
 import { SortableHandle, useAdminSortable } from './sortable-admin-item';
+import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminListSkeleton } from '@/components/admin/admin-skeletons';
 
 type KujiPrizeToast = {
@@ -268,6 +270,28 @@ function createNewPrizeFormData(nextSortOrder: number): KujiPrizeFormData {
   });
 }
 
+function hasStartedPrize(formData: KujiPrizeFormData, imageFile: File | null): boolean {
+  return Boolean(
+    formData.prizeCode || formData.prizeTier || formData.name || formData.description || formData.imageUrl || imageFile,
+  );
+}
+
+function PrizeListPlaceholder({ hasFailed, isFetching, onRetry }: {
+  hasFailed: boolean;
+  isFetching: boolean;
+  onRetry: () => void;
+}) {
+  if (hasFailed) {
+    return <AdminLoadError message="The prizes could not be loaded." isRetrying={isFetching} onRetry={onRetry} />;
+  }
+
+  return (
+    <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center shadow-sm">
+      <p className="text-sm text-muted-foreground">No prizes added to this pull list yet.</p>
+    </div>
+  );
+}
+
 export function ProductKujiPrizes({ product }: { product: IAdminProductEditor }) {
   const queryClient = useQueryClient();
   const toastTimeoutRef = useRef<number | null>(null);
@@ -291,7 +315,7 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
     }),
   );
 
-  const { data: prizesRes, isPending, refetch } = useCustomizeQuery({
+  const { data: prizesRes, isPending, isError, isFetching, refetch } = useCustomizeQuery({
     queryKey: adminPrizeKeys.byProduct(product.id),
     queryFn: () => QueryConfigs.fetchAdminProductKujiPrizes(product.id),
   });
@@ -306,6 +330,9 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
   );
   const ticketSummary = useMemo(() => getKujiTicketSummary(serverPrizes), [serverPrizes]);
   const normalizedNewPrize = normalizeKujiPrizeFormData(newPrize);
+
+  useUnsavedChangesGuard(hasStartedPrize(newPrize, createImageFile));
+
   const textareaClasses = 'flex min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
 
   const { mutation: createPrize, isPending: isCreating } = useCustomizeMutation({
@@ -335,7 +362,7 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
         return;
       }
 
-      if (status === HttpStatusCode.Conflict) {
+      if (getApiErrorCode(error) === 'KUJI_PRIZE_CODE_EXISTS') {
         setCreateErrors((currentErrors) => ({
           ...currentErrors,
           prizeCode: getDuplicatePrizeCodeMessage(),
@@ -629,9 +656,7 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
           {isPending ? (
             <AdminListSkeleton rows={4} label="Loading prizes" />
           ) : sortedPrizes.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center shadow-sm">
-              <p className="text-sm text-muted-foreground">No prizes added to this pull list yet.</p>
-            </div>
+            <PrizeListPlaceholder hasFailed={isError} isFetching={isFetching} onRetry={() => void refetch()} />
           ) : (
             <div className="overflow-hidden rounded-lg border border-border/50">
               <DndContext

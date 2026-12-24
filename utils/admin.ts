@@ -77,6 +77,14 @@ export const parsePriceToCents = (value: string) => {
   return Math.round(parsedValue * 100);
 };
 
+export const PRICE_REQUIRED_MESSAGE = 'Enter a price of at least $0.01.';
+
+/** Null for a blank or $0 price, so a product is never saved as free by accident. */
+export const parseRequiredPriceToCents = (value: string) => {
+  const cents = parsePriceToCents(value);
+  return cents > 0 ? cents : null;
+};
+
 export const parseWholeNumber = (value: string) => {
   if (!value) {
     return 0;

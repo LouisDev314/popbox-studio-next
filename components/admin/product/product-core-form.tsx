@@ -3,15 +3,24 @@
 import { Dispatch, SetStateAction, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Save } from 'lucide-react';
+import { toast } from 'sonner';
 import QueryConfigs from '@/configs/api/query-config';
 import MutationConfigs from '@/configs/api/mutation-config';
 import useCustomizeQuery from '@/hooks/use-customize-query';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { IAdminProductEditor, ICollection, ITag, productStatus } from '@/interfaces/product';
-import { mergeAdminProductIntoEditor, normalizeTagId, parsePriceToCents, toNullableText } from '@/utils/admin';
+import {
+  mergeAdminProductIntoEditor,
+  normalizeTagId,
+  parsePriceToCents,
+  parseRequiredPriceToCents,
+  PRICE_REQUIRED_MESSAGE,
+  toNullableText,
+} from '@/utils/admin';
 import { getFriendlyErrorMessage } from '@/utils/api-errors';
 import { ProductCollectionsField } from './product-collections-field';
 import { adminCollectionKeys, adminProductKeys, adminTagKeys } from '@/lib/admin-query-keys';
@@ -38,6 +47,24 @@ function createInitialFormData(product: IAdminProductEditor): ProductCoreFormDat
   };
 }
 
+function hasSameIds(left: string[], right: string[]): boolean {
+  return left.length === right.length && left.every((id) => right.includes(id));
+}
+
+function hasUnsavedChanges(formData: ProductCoreFormData, product: IAdminProductEditor): boolean {
+  const saved = createInitialFormData(product);
+
+  return formData.name.trim() !== saved.name.trim()
+    || formData.description.trim() !== saved.description.trim()
+    || formData.status !== saved.status
+    || (product.productType === 'kuji' && (
+      parsePriceToCents(formData.priceStr) !== product.priceCents
+      || formData.sku.trim() !== saved.sku.trim()
+    ))
+    || !hasSameIds(formData.collectionIds, saved.collectionIds)
+    || !hasSameIds(formData.tagIds, saved.tagIds);
+}
+
 interface IProductCoreFormProps {
   product: IAdminProductEditor;
   onProductChange: Dispatch<SetStateAction<IAdminProductEditor | null>>;
@@ -47,6 +74,8 @@ export function ProductCoreForm({ product, onProductChange }: IProductCoreFormPr
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState(() => createInitialFormData(product));
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
+
+  useUnsavedChangesGuard(hasUnsavedChanges(formData, product));
 
   const { data: collectionsRes } = useCustomizeQuery<ICollection[]>({
     queryKey: adminCollectionKeys.list(),
@@ -104,6 +133,7 @@ export function ProductCoreForm({ product, onProductChange }: IProductCoreFormPr
 
       void queryClient.invalidateQueries({ queryKey: adminProductKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: adminProductKeys.detail(product.id) });
+      toast.success('Product info saved.');
     },
     onError: (error) => {
       setRequestErrorMessage(getFriendlyErrorMessage(error, 'Unable to save product details. Please try again.'));
@@ -114,7 +144,12 @@ export function ProductCoreForm({ product, onProductChange }: IProductCoreFormPr
     e.preventDefault();
     setRequestErrorMessage(null);
 
-    const priceCents = parsePriceToCents(formData.priceStr);
+    const priceCents = parseRequiredPriceToCents(formData.priceStr);
+
+    if (product.productType === 'kuji' && priceCents === null) {
+      setRequestErrorMessage(PRICE_REQUIRED_MESSAGE);
+      return;
+    }
 
     updateProduct({
       productId: product.id,
@@ -122,7 +157,7 @@ export function ProductCoreForm({ product, onProductChange }: IProductCoreFormPr
         name: formData.name,
         description: toNullableText(formData.description),
         status: formData.status,
-        ...(product.productType === 'kuji'
+        ...(product.productType === 'kuji' && priceCents !== null
           ? {
             priceCents,
             currency: product.currency,
@@ -277,7 +312,7 @@ export function ProductCoreForm({ product, onProductChange }: IProductCoreFormPr
 
         <div className="sm:col-span-2">
           <label className="mb-1.5 block text-sm font-medium text-foreground">Tags</label>
-          <div className="flex max-h-48 flex-wrap gap-2 overflow-y-auto rounded-xl border border-input bg-background p-3">
+          <div className="flex max-h-48 flex-wrap gap-2 overflow-y-auto rounded-xl border border-border bg-background p-3">
             {tags.length === 0 ? (
               <p className="p-2 text-xs text-muted-foreground">No tags available.</p>
             ) : (

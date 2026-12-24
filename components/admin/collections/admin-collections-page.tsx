@@ -34,6 +34,7 @@ import type {
   IAdminCollectionReorderRequest,
   ICollection,
 } from '@/interfaces/product';
+import { ErrorAlert } from '@/components/ui/error-alert';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { SortableHandle, useAdminSortable } from '@/components/admin/product/sortable-admin-item';
@@ -41,6 +42,7 @@ import { moveSortableItems } from '@/components/admin/product/reorder-utils';
 import { adminCollectionKeys } from '@/lib/admin-query-keys';
 import { cn } from '@/lib/utils';
 import { getFriendlyErrorMessage } from '@/utils/api-errors';
+import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
 
 type FormState = {
@@ -226,8 +228,9 @@ export default function AdminCollectionsPageClient() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isReconcilingOrder, setIsReconcilingOrder] = useState(false);
   const [formData, setFormData] = useState<FormState>(DEFAULT_FORM);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const { data: fetchRes, isPending } = useCustomizeQuery<ICollection[]>({
+  const { data: fetchRes, isPending, isError, isFetching, refetch } = useCustomizeQuery<ICollection[]>({
     queryKey: adminCollectionKeys.list(),
     queryFn: QueryConfigs.fetchAdminCollections,
   });
@@ -262,12 +265,17 @@ export default function AdminCollectionsPageClient() {
     mutationFn: MutationConfigs.reorderAdminCollections,
   });
 
+  const handleSaveError = (error: unknown) => {
+    setSaveError(getFriendlyErrorMessage(error, 'The collection could not be saved. Please try again.'));
+  };
+
   const { mutation: createCollection, isPending: isCreating } = useCustomizeMutation({
     mutationFn: MutationConfigs.createAdminCollection,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: adminCollectionKeys.list(), exact: true });
       setIsDialogOpen(false);
     },
+    onError: handleSaveError,
   });
 
   const { mutation: updateCollection, isPending: isUpdating } = useCustomizeMutation({
@@ -276,6 +284,7 @@ export default function AdminCollectionsPageClient() {
       void queryClient.invalidateQueries({ queryKey: adminCollectionKeys.list(), exact: true });
       setIsDialogOpen(false);
     },
+    onError: handleSaveError,
   });
 
   const controlsDisabled = isReordering || isReconcilingOrder || isCreating || isUpdating;
@@ -363,6 +372,7 @@ export default function AdminCollectionsPageClient() {
 
   const openCreateDialog = () => {
     setFormData(DEFAULT_FORM);
+    setSaveError(null);
     setIsDialogOpen(true);
   };
 
@@ -374,14 +384,15 @@ export default function AdminCollectionsPageClient() {
       description: collection.description || '',
       isActive: collection.isActive,
     });
+    setSaveError(null);
     setIsDialogOpen(true);
   }, []);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
+    setSaveError(null);
     const payload = {
       name: formData.name,
-      slug: formData.slug || formData.name.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^\w-]/g, ''),
       description: formData.description || null,
       isActive: formData.isActive,
     };
@@ -417,6 +428,12 @@ export default function AdminCollectionsPageClient() {
       <div className="rounded-xl border border-border/30 bg-card">
         {isPending ? (
           <AdminRowsSkeleton rows={8} label="Loading collections" />
+        ) : isError && !fetchRes ? (
+          <AdminLoadError
+            message="Your collections could not be loaded."
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+          />
         ) : sortedCollections.length === 0 ? (
           <div className="p-12 text-center">
             <p className="text-sm text-muted-foreground">No collections found. Create your first collection to organize products.</p>
@@ -494,24 +511,33 @@ export default function AdminCollectionsPageClient() {
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">Name</label>
-              <Input required value={formData.name} onChange={event => setFormData(previous => ({ ...previous, name: event.target.value }))} />
+              <label htmlFor="admin-collection-name" className="mb-1.5 block text-sm font-medium text-foreground">Name</label>
+              <Input
+                id="admin-collection-name"
+                required
+                aria-describedby="admin-collection-name-help"
+                value={formData.name}
+                onChange={event => setFormData(previous => ({ ...previous, name: event.target.value }))}
+              />
+              <p id="admin-collection-name-help" className="mt-1 text-xs text-muted-foreground">
+                {formData.id
+                  ? `Renaming keeps the web address /collections/${formData.slug}, so existing links still work.`
+                  : 'The store creates the web address from this name.'}
+              </p>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">Slug <span className="font-normal text-muted-foreground">(Optional)</span></label>
-              <Input value={formData.slug} onChange={event => setFormData(previous => ({ ...previous, slug: event.target.value }))} placeholder="Auto-generated if empty" />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">Description</label>
+              <label htmlFor="admin-collection-description" className="mb-1.5 block text-sm font-medium text-foreground">Description (optional)</label>
               <textarea
+                id="admin-collection-description"
                 className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 value={formData.description}
                 onChange={event => setFormData(previous => ({ ...previous, description: event.target.value }))}
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">Status</label>
+              <label htmlFor="admin-collection-status" className="mb-1.5 block text-sm font-medium text-foreground">Status</label>
               <select
+                id="admin-collection-status"
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 value={formData.isActive ? 'true' : 'false'}
                 onChange={event => setFormData(previous => ({ ...previous, isActive: event.target.value === 'true' }))}
@@ -520,6 +546,7 @@ export default function AdminCollectionsPageClient() {
                 <option value="false">Hidden</option>
               </select>
             </div>
+            <ErrorAlert message={saveError} />
             <DialogFooter className="mt-6 flex-col-reverse gap-2 border-t border-border/20 pt-4 sm:flex-row">
               <button
                 type="button"

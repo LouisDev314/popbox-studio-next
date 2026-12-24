@@ -50,6 +50,9 @@ When either side changes one of these, update the other in the same task:
 | Limits: max 50 lines, 20 per item, order note ≤ 200 | `utils/checkout.ts`, checkout panel | `src/constants/checkout.ts`, `src/schemas/checkout.ts` |
 | Search query: 3–100 characters after trimming; autocomplete returns ≤ 5 suggestions and no count | `utils/search.ts`, used by the header search panel, `/search` and `/search/results` | `src/constants/search.ts`, `src/schemas/search.ts` |
 | Error codes (`ADDRESS_*`, `CHECKOUT_QUOTE_*`, `AUTH_*`, `PRODUCT_VARIANT_*`) | `utils/api-errors.ts` | `src/services/**` |
+| Admin prices: at least 1 cent, never blank | `utils/admin.ts` (`parseRequiredPriceToCents`) | `src/schemas/admin.ts` |
+| Admin stock and prize edits send the number the admin started from (`expectedOnHand`, `expectedRemainingQuantity`); a 409 (`PRODUCT_VARIANT_STOCK_CHANGED`, `KUJI_PRIZE_QUANTITY_CHANGED`) returns the current one | `components/admin/product/product-variants-form.tsx`, `kuji-prize-form-utils.ts` | `src/services/admin/product-variants.ts`, `src/services/admin/index.ts` |
+| Tracking links: `http(s)://` only | `utils/admin-order.ts` | `src/schemas/admin.ts` |
 
 ## Checkout flow (most common cross-repo work)
 

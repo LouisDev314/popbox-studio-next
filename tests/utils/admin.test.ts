@@ -6,7 +6,7 @@ vi.mock('@/configs/public-env', () => ({
   }),
 }));
 
-import { resolveAdminImageSrc } from '@/utils/admin';
+import { parseRequiredPriceToCents, resolveAdminImageSrc } from '@/utils/admin';
 
 describe('admin image helpers', () => {
   it('prefers a direct image url over storage-based fallback', () => {
@@ -19,5 +19,11 @@ describe('admin image helpers', () => {
     expect(resolveAdminImageSrc(null, 'products/first.jpg')).toBe(
       'https://supabase.example.co/storage/v1/object/public/products/first.jpg',
     );
+  });
+});
+
+describe('parseRequiredPriceToCents', () => {
+  it.each([['24.99', 2499], ['0.01', 1], ['', null], ['0', null], ['0.00', null]])('reads "%s" as %s', (value, cents) => {
+    expect(parseRequiredPriceToCents(value)).toBe(cents);
   });
 });

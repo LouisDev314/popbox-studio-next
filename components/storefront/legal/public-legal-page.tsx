@@ -56,25 +56,25 @@ function ShippingRatesSection({ settings }: { settings: IShippingSettings | null
         We currently ship within Canada. Standard shipping is {flatShipping} for orders below the applicable free-shipping threshold.
       </p>
       <div className="mt-5 overflow-x-auto">
-        <table className="w-full min-w-[34rem] border-collapse text-left text-sm">
+        <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-border/70 text-muted-foreground">
-              <th className="py-3 pr-4 font-medium">Destination</th>
-              <th className="px-4 py-3 font-medium">Free shipping</th>
-              <th className="py-3 pl-4 text-right font-medium">Below threshold</th>
+              <th className="py-3 font-medium sm:pr-4">Destination</th>
+              <th className="px-3 py-3 font-medium sm:px-4">Free shipping</th>
+              <th className="py-3 text-right font-medium">Below threshold</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
             {regions.map((region) => (
               <tr key={region.area}>
-                <td className="py-4 pr-4">
+                <td className="py-4 sm:pr-4">
                   <span className="block font-medium text-foreground">{region.area}</span>
                   <span className="mt-1 block text-xs leading-5 text-muted-foreground">{region.detail}</span>
                 </td>
-                <td className="px-4 py-4 font-semibold text-foreground text-nowrap">
+                <td className="px-3 py-4 font-semibold text-foreground sm:px-4 min-[360px]:text-nowrap">
                   {formatPrice(region.thresholdCents, shippingSettings.currency)} {shippingSettings.currency}+
                 </td>
-                <td className="py-4 pl-4 text-right font-semibold text-foreground text-nowrap">
+                <td className="py-4 text-right font-semibold text-foreground sm:pl-4 min-[360px]:text-nowrap">
                   {flatShipping}
                 </td>
               </tr>

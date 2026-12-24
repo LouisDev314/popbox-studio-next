@@ -7,6 +7,7 @@ import {
   getFriendlyErrorMessage,
   getAccountApiErrorCode,
   getApiErrorCode,
+  getApiErrorNumber,
 } from '@/utils/api-errors';
 
 function createAxiosError(
@@ -54,6 +55,13 @@ describe('getFriendlyErrorMessage', () => {
     });
 
     expect(getFriendlyErrorMessage(error, 'Please try again later.')).toBe('Please try again later.');
+  });
+
+  it('replaces the bare server failure message with the fallback', () => {
+    const error = createAxiosError({ code: 500, success: false, message: 'Internal server error' });
+
+    expect(getFriendlyErrorMessage(error, 'The tag could not be saved. Please try again.'))
+      .toBe('The tag could not be saved. Please try again.');
   });
 
   it('does not crash on null or scalar validation entries from the backend', () => {
@@ -253,5 +261,20 @@ describe('getCheckoutAddressError field errors', () => {
     }, 400);
 
     expect(getCheckoutAddressError(error)?.field).toBeUndefined();
+  });
+});
+
+describe('getApiErrorNumber', () => {
+  it('reads only numbers from the backend error', () => {
+    const error = createAxiosError({
+      code: 409,
+      errors: { code: 'PRODUCT_VARIANT_STOCK_CHANGED', onHand: 0, reserved: '2' },
+      message: 'Stock changed.',
+      success: false,
+    }, 409);
+
+    expect(getApiErrorNumber(error, 'onHand')).toBe(0);
+    expect(getApiErrorNumber(error, 'reserved')).toBeNull();
+    expect(getApiErrorNumber(new Error('offline'), 'onHand')).toBeNull();
   });
 });

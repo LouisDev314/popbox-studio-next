@@ -130,13 +130,13 @@ export const FileUpload = ({
         type="file"
         accept={accept}
         multiple={multiple}
-        className="hidden"
+        className="peer sr-only"
         onChange={handleInputChange}
       />
 
       <label
         htmlFor={inputId}
-        className="flex cursor-pointer flex-col items-center justify-center gap-3 text-center"
+        className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-md text-center peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-4"
       >
         <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-[#D5C1C9]/40">
           <Upload className="h-5 w-5 text-primary" />

@@ -76,6 +76,7 @@ export interface IOrderDetail {
   includesLastOnePrize?: boolean;
   currency: string;
   subtotalCents: number;
+  discountCents: number;
   taxCents: number;
   shippingCents: number;
   totalCents: number;

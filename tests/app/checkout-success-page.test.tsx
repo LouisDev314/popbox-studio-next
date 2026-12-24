@@ -57,6 +57,7 @@ function createOrder(overrides: Partial<IOrderDetail> = {}): IOrderDetail {
     shippingCents: 0,
     status: 'paid',
     subtotalCents: 4999,
+    discountCents: 0,
     taxCents: 0,
     tickets: [],
     totalCents: 4999,

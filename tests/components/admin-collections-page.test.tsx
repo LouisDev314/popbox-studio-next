@@ -8,6 +8,7 @@ import MutationConfigs from '@/configs/api/mutation-config';
 import type { IBaseApiResponse } from '@/interfaces/api-response';
 import type { ICollection } from '@/interfaces/product';
 import { adminCollectionKeys } from '@/lib/admin-query-keys';
+import { createApiError } from '../api-error';
 import { renderWithProviders } from '../test-utils';
 
 type DragEndHandler = (event: {
@@ -310,5 +311,35 @@ describe('AdminCollectionsPageClient', () => {
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     expect(create.mock.calls[0]?.[0]).not.toHaveProperty('sortOrder');
     await waitFor(() => expect(renderedIds('admin-collections-desktop-table').at(-1)).toBe('collection-4'));
+  });
+
+  it('says the collections could not be loaded instead of showing an empty list', async () => {
+    const fetchCollections = vi.spyOn(QueryConfigs, 'fetchAdminCollections')
+      .mockRejectedValue(createApiError(429, null, 'Too many requests.'));
+    renderWithProviders(<AdminCollectionsPageClient />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your collections could not be loaded.');
+    expect(screen.queryByText(/no collections/i)).not.toBeInTheDocument();
+
+    fetchCollections.mockResolvedValue(response([first]));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findAllByText('First Collection')).not.toHaveLength(0);
+  });
+
+  it('keeps the dialog open with the reason when a save fails', async () => {
+    mockCollectionsQuery([first]);
+    vi.spyOn(MutationConfigs, 'createAdminCollection').mockRejectedValue(
+      createApiError(409, null, 'A collection with this name already exists.'),
+    );
+    renderWithProviders(<AdminCollectionsPageClient />);
+
+    await screen.findAllByText('First Collection');
+    await userEvent.click(screen.getByRole('button', { name: 'New Collection' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Name'), 'First Collection');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save Collection' }));
+
+    expect(await dialog.findByText('A collection with this name already exists.')).toBeInTheDocument();
+    expect(dialog.getByLabelText('Name')).toHaveValue('First Collection');
   });
 });

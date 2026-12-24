@@ -92,7 +92,8 @@ export type ProductVariantErrorCode =
   | 'PRODUCT_VARIANT_MISMATCH'
   | 'PRODUCT_VARIANT_NOT_FOUND'
   | 'PRODUCT_VARIANT_OUT_OF_STOCK'
-  | 'PRODUCT_VARIANT_REQUIRED';
+  | 'PRODUCT_VARIANT_REQUIRED'
+  | 'PRODUCT_VARIANT_STOCK_CHANGED';
 
 const PRODUCT_VARIANT_ERROR_MESSAGES: Record<ProductVariantErrorCode, string> = {
   PRODUCT_VARIANT_DEFAULT_REQUIRED: 'A standard product must keep one active default variant. Select another default first.',
@@ -105,6 +106,7 @@ const PRODUCT_VARIANT_ERROR_MESSAGES: Record<ProductVariantErrorCode, string> = 
   PRODUCT_VARIANT_NOT_FOUND: 'This variant no longer exists. Refresh and choose another variant.',
   PRODUCT_VARIANT_OUT_OF_STOCK: 'This variant does not have enough inventory available.',
   PRODUCT_VARIANT_REQUIRED: 'Choose a concrete product variant before continuing.',
+  PRODUCT_VARIANT_STOCK_CHANGED: 'Stock changed while you were editing, so nothing was saved. Check the updated number, then save again.',
 };
 
 export function getApiErrorCode(error: unknown): string | null {
@@ -118,6 +120,17 @@ export function getApiErrorCode(error: unknown): string | null {
   }
 
   return getStringField(responseData.errors, 'code') || null;
+}
+
+/** A number the backend returned next to an error code, e.g. the current stock. */
+export function getApiErrorNumber(error: unknown, field: string): number | null {
+  if (!axios.isAxiosError(error)) return null;
+
+  const responseData = error.response?.data;
+  if (!isBaseApiResponse(responseData) || !isObject(responseData.errors)) return null;
+
+  const value = responseData.errors[field];
+  return typeof value === 'number' ? value : null;
 }
 
 export function getAccountApiErrorCode(error: unknown): AccountApiErrorCode | null {
@@ -342,8 +355,9 @@ export function getApiErrorDetails(
   };
 }
 
-function isRawAxiosStatusMessage(message: string): boolean {
-  return /^request failed with status code \d+$/i.test(message.trim());
+/** Technical text that says nothing useful to a person, so the caller's own message is shown instead. */
+function isTechnicalMessage(message: string): boolean {
+  return /^(request failed with status code \d+|internal server error)$/i.test(message.trim());
 }
 
 function getResponseStringField(data: unknown, field: string): string | null {
@@ -359,7 +373,7 @@ function getResponseStringField(data: unknown, field: string): string | null {
 
   const trimmedValue = value.trim();
 
-  return trimmedValue && !isRawAxiosStatusMessage(trimmedValue)
+  return trimmedValue && !isTechnicalMessage(trimmedValue)
     ? trimmedValue
     : null;
 }
@@ -378,7 +392,7 @@ export function getFriendlyErrorMessage(
       || getResponseStringField(responseData, 'error')
       || validationMessages[0];
 
-    if (responseMessage && !isRawAxiosStatusMessage(responseMessage)) {
+    if (responseMessage && !isTechnicalMessage(responseMessage)) {
       return responseMessage;
     }
 
@@ -392,7 +406,7 @@ export function getFriendlyErrorMessage(
 
     const fallbackApiMessage = getFallbackApiErrorMessage(error);
 
-    return isRawAxiosStatusMessage(fallbackApiMessage)
+    return isTechnicalMessage(fallbackApiMessage)
       ? fallbackMessage
       : fallbackApiMessage;
   }

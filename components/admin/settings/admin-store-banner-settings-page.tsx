@@ -471,7 +471,7 @@ function BannerItemEditor(props: {
             onChange={(event) => props.onUpdate({ message: event.target.value })}
             aria-invalid={!!props.errors.message}
             className={cn(
-              'mt-2 rounded-xl border-[#dfd5c5] bg-white text-[#111827]',
+              'mt-2 rounded-xl bg-white text-[#111827]',
               props.errors.message && 'border-red-300 focus-visible:ring-red-200',
             )}
             placeholder="Free shipping from $77 in Calgary, $88 in Alberta, or $149 across Canada"
@@ -489,7 +489,7 @@ function BannerItemEditor(props: {
             onChange={(event) => props.onUpdate({ linkHref: event.target.value })}
             aria-invalid={!!props.errors.linkHref}
             className={cn(
-              'mt-2 h-11 rounded-xl border-[#dfd5c5] bg-white text-[#111827]',
+              'mt-2 h-11 rounded-xl bg-white text-[#111827]',
               props.errors.linkHref && 'border-red-300 focus-visible:ring-red-200',
             )}
             placeholder="/products"

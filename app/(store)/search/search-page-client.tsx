@@ -47,7 +47,7 @@ export default function SearchPageClient() {
             <Input
               autoFocus
               ref={inputRef}
-              className="h-12 rounded-xl border-border/80 pl-10 pr-12 text-lg"
+              className="h-12 rounded-xl pl-10 pr-12 text-lg"
               placeholder="Search figures, kuji, series..."
               aria-label="Search products"
               aria-describedby={isQueryTooShort ? SEARCH_HINT_ID : undefined}

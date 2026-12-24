@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildShipmentUpdatePayload, normalizeTrackingUrl } from '@/utils/admin-order';
+import { buildShipmentUpdatePayload, isInvalidTrackingUrl, normalizeTrackingUrl } from '@/utils/admin-order';
 
 describe('buildShipmentUpdatePayload', () => {
   it('returns an empty payload when there are no shipment changes', () => {
@@ -33,5 +33,12 @@ describe('buildShipmentUpdatePayload', () => {
       trackingNumber: '',
       trackingUrl: 'ftp://track.example.com/TRACK-123',
     }, null)).toEqual({});
+  });
+
+  it('spots a tracking link that would be dropped, but accepts a blank one', () => {
+    expect(isInvalidTrackingUrl('canadapost.ca/track')).toBe(true);
+    expect(isInvalidTrackingUrl('ftp://track.example.com/1')).toBe(true);
+    expect(isInvalidTrackingUrl('https://track.example.com/1')).toBe(false);
+    expect(isInvalidTrackingUrl('  ')).toBe(false);
   });
 });

@@ -236,7 +236,7 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
                 <div className="relative lg:flex lg:w-full lg:justify-center">
                   <Link
                     href={`/products/${product.slug}`}
-                    className="group/slide relative block w-full"
+                    className="group/slide relative block w-full focus-visible:outline-none"
                     onClick={() => autoplay.current.stop()}
                   >
                     <div className="relative aspect-[1.85/1] w-full overflow-hidden sm:aspect-[2/1]">
@@ -278,7 +278,11 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
                           </p>
                         </div>
                       </div>
-
+                      {/* Drawn inside the slide: the carousel would crop an outline around it. */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 group-focus-visible/slide:shadow-[inset_0_0_0_4px_hsl(var(--ring)),inset_0_0_0_6px_#fff]"
+                      />
                     </div>
                   </Link>
                 </div>

@@ -309,7 +309,10 @@ export type IAdminProductVariantUpdate = Partial<
 
 export type IAdminProductVariantInventoryUpdate = Partial<
   Pick<IProductInventory, 'onHand' | 'lowStockThreshold'>
->;
+> & {
+  /** The stock the change is based on; the backend refuses to overwrite a newer number. */
+  expectedOnHand?: number;
+};
 
 export interface IAdminProductVariantInventoryResponse {
   productVariantId: string;
@@ -320,7 +323,6 @@ export interface IAdminProductVariantInventoryResponse {
 
 export interface IAdminCollectionCreateRequest {
   name: string;
-  slug: string;
   description: string | null;
   sortOrder?: number;
   isActive: boolean;
@@ -350,6 +352,9 @@ export interface IAdminKujiPrizeCreateRequest {
   sortOrder: number;
 }
 
-export type IAdminKujiPrizeUpdateRequest = Partial<IAdminKujiPrizeCreateRequest>;
+export type IAdminKujiPrizeUpdateRequest = Partial<IAdminKujiPrizeCreateRequest> & {
+  /** The remaining quantity the change is based on; the backend refuses to overwrite a newer number. */
+  expectedRemainingQuantity?: number;
+};
 
 export type IAdminProductImageUploadResponse = IAdminProductImagePatch | IAdminProductImagePatch[];

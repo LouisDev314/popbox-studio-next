@@ -53,6 +53,7 @@ function createCheckoutOrderWithProductIds(productIds: string[]): IOrderDetail {
     shippingCents: 0,
     status: 'paid',
     subtotalCents: 0,
+    discountCents: 0,
     taxCents: 0,
     tickets: [],
     totalCents: 0,

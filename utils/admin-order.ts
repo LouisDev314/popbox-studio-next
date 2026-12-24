@@ -43,6 +43,11 @@ export function normalizeTrackingUrl(value: string | null | undefined): string |
   }
 }
 
+/** True when something was typed that is not a usable web link. */
+export function isInvalidTrackingUrl(value: string): boolean {
+  return toNullableText(value) !== null && normalizeTrackingUrl(value) === null;
+}
+
 export function buildShipmentUpdatePayload(
   shipmentForm: IShipmentFormValues,
   shipment: IShipment | null,

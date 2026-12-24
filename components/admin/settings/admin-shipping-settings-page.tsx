@@ -317,7 +317,7 @@ function MoneyField({
           aria-invalid={!!error}
           aria-describedby={error ? `${inputId}-error` : undefined}
           className={cn(
-            'h-11 rounded-xl border-[#dfd5c5] bg-white pl-7 text-[#111827]',
+            'h-11 rounded-xl bg-white pl-7 text-[#111827]',
             error && 'border-red-300 focus-visible:ring-red-200',
           )}
           placeholder="0.00"

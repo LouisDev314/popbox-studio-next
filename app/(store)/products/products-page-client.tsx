@@ -1,6 +1,6 @@
 'use client';
 
-import { type MouseEvent, useEffect, useState, useTransition } from 'react';
+import { type MouseEvent, useEffect, useRef, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { IProductListPage, ITag, productType } from '@/interfaces/product';
@@ -266,6 +266,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+  const filtersButtonRef = useRef<HTMLButtonElement | null>(null);
   const [isDesktopFilterDrawer, setIsDesktopFilterDrawer] = useState(false);
   const [isRoutePending, startRouteTransition] = useTransition();
   const [desktopOptimisticFilters, setDesktopOptimisticFilters] = useState<IDesktopOptimisticFilters | null>(null);
@@ -492,6 +493,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
             variant="outline"
             className={`lg:hidden ${toolbarControlClassName}`}
             aria-haspopup="dialog"
+            ref={filtersButtonRef}
             aria-expanded={isFiltersOpen}
             onClick={handleOpenFilters}
           >
@@ -575,6 +577,10 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
         <DrawerContent
           // The title says it all; without this the dialog library asks for a description.
           aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            filtersButtonRef.current?.focus();
+          }}
           className={cn(
             'flex flex-col overflow-hidden overscroll-none bg-background p-0',
             isDesktopFilterDrawer

@@ -4,7 +4,9 @@ import { useRef, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, History, Pencil, Plus } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { ErrorAlert } from '@/components/ui/error-alert';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import QueryConfigs from '@/configs/api/query-config';
@@ -24,7 +26,10 @@ import type {
   LegalDocumentType,
 } from '@/interfaces/legal';
 import { cn } from '@/lib/utils';
+import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminDetailSkeleton } from '@/components/admin/admin-skeletons';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import { getFriendlyErrorMessage } from '@/utils/api-errors';
 
 const CANONICAL_LABELS: Record<AdminLegalType, string> = {
   faq: 'FAQ',
@@ -45,6 +50,28 @@ function createDefaultFaqFormState() {
   return {
     ...DEFAULT_FAQ_FORM,
   };
+}
+
+function getFaqFormState(item: IAdminFaqItem) {
+  return {
+    question: item.question,
+    answer: item.answer,
+    category: item.category,
+    sortOrder: String(item.sortOrder),
+    isPublished: item.isPublished,
+  };
+}
+
+function hasFaqChanges(formState: typeof DEFAULT_FAQ_FORM, item: IAdminFaqItem | undefined): boolean {
+  if (!item) return Boolean(formState.question.trim() || formState.answer.trim());
+
+  const saved = getFaqFormState(item);
+
+  return formState.question.trim() !== saved.question.trim()
+    || formState.answer.trim() !== saved.answer.trim()
+    || formState.category.trim() !== saved.category.trim()
+    || formState.sortOrder !== saved.sortOrder
+    || formState.isPublished !== saved.isPublished;
 }
 
 function formatRelativeDate(dateString: string): string {
@@ -79,8 +106,15 @@ function AdminLegalDocumentEditor({ type }: { type: LegalDocumentType }) {
   const router = useRouter();
   const label = CANONICAL_LABELS[type];
   const queryClient = useQueryClient();
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const { data: listData, isPending: isListPending } = useCustomizeQuery<IAdminLegalListResponse>({
+  const {
+    data: listData,
+    isPending: isListPending,
+    isError: isListError,
+    isFetching: isListFetching,
+    refetch: refetchList,
+  } = useCustomizeQuery<IAdminLegalListResponse>({
     queryKey: ['admin', 'legal'],
     queryFn: () => QueryConfigs.fetchAdminLegalDocs(),
     staleTime: 30_000,
@@ -92,6 +126,10 @@ function AdminLegalDocumentEditor({ type }: { type: LegalDocumentType }) {
   const activeDoc = typeDocs.find((i) => i.isActive) ?? typeDocs[0];
   const exists = !!activeDoc;
 
+  const handleSaveError = (error: unknown) => {
+    setSaveError(getFriendlyErrorMessage(error, 'This version could not be published. Please try again.'));
+  };
+
   const { mutation: createDoc, isPending: isCreating } = useCustomizeMutation<
     IAdminLegalDocument,
     IAdminLegalCreate
@@ -99,8 +137,10 @@ function AdminLegalDocumentEditor({ type }: { type: LegalDocumentType }) {
     mutationFn: MutationConfigs.createAdminLegalDoc,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'legal'] });
+      toast.success(`${label} published.`);
       router.push('/admin/legal');
     },
+    onError: handleSaveError,
   });
 
   const { mutation: updateDoc, isPending: isUpdating } = useCustomizeMutation<
@@ -110,13 +150,16 @@ function AdminLegalDocumentEditor({ type }: { type: LegalDocumentType }) {
     mutationFn: MutationConfigs.updateAdminLegalDoc,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'legal'] });
+      toast.success(`${label} published.`);
       router.push('/admin/legal');
     },
+    onError: handleSaveError,
   });
 
   const isSubmitting = isCreating || isUpdating;
 
   const handleSubmit = (submittedContent: string, currentDoc?: IAdminLegalDocument) => {
+    setSaveError(null);
     if (exists && currentDoc) {
       updateDoc({
         id: currentDoc.id,
@@ -138,6 +181,17 @@ function AdminLegalDocumentEditor({ type }: { type: LegalDocumentType }) {
     );
   }
 
+  // Without this, a failed request would offer to publish a blank first version over the live page.
+  if (isListError && !listData) {
+    return (
+      <AdminLoadError
+        message={`${label} could not be loaded.`}
+        isRetrying={isListFetching}
+        onRetry={() => void refetchList()}
+      />
+    );
+  }
+
   return (
     <div className="mx-auto max-w-4xl pb-16">
       {/* Header */}
@@ -146,6 +200,7 @@ function AdminLegalDocumentEditor({ type }: { type: LegalDocumentType }) {
           type="button"
           variant="ghost"
           size="icon"
+          aria-label="Go back"
           onClick={() => router.back()}
           className="h-8 w-8 shrink-0 text-muted-foreground"
         >
@@ -168,6 +223,7 @@ function AdminLegalDocumentEditor({ type }: { type: LegalDocumentType }) {
         exists={exists}
         activeDoc={activeDoc}
         isSubmitting={isSubmitting}
+        saveError={saveError}
         onCancel={() => router.back()}
         onSubmit={(content) => {
           handleSubmit(content, activeDoc);
@@ -224,6 +280,7 @@ function AdminFaqEditor() {
   const queryClient = useQueryClient();
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [formState, setFormState] = useState(createDefaultFaqFormState);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const formSectionRef = useRef<HTMLDivElement | null>(null);
   const questionInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -251,10 +308,12 @@ function AdminFaqEditor() {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'legal'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'legal', 'faq'] });
       startCreatingNewItem();
+      toast.success('FAQ item created.');
     },
+    onError: handleSaveError,
   });
 
-  const { mutation: updateFaqItem, isPending: isUpdating } = useCustomizeMutation<
+  const { mutationAsync: updateFaqItem, isPending: isUpdating } = useCustomizeMutation<
     IAdminFaqItem,
     { id: string; data: IAdminFaqUpdate }
   >({
@@ -262,12 +321,19 @@ function AdminFaqEditor() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'legal'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'legal', 'faq'] });
+      toast.success('FAQ item saved.');
     },
   });
 
   const isSubmitting = isCreating || isUpdating;
   const isCreatingNewItem = editingItemId === null;
   const selectedItem = faqItems.find((item) => item.id === editingItemId);
+
+  useUnsavedChangesGuard(hasFaqChanges(formState, selectedItem));
+
+  function handleSaveError(error: unknown) {
+    setSaveError(getFriendlyErrorMessage(error, 'This FAQ item could not be saved. Please try again.'));
+  }
 
   function focusFaqForm() {
     window.requestAnimationFrame(() => {
@@ -281,24 +347,21 @@ function AdminFaqEditor() {
 
   function startCreatingNewItem() {
     setEditingItemId(null);
+    setSaveError(null);
     setFormState(createDefaultFaqFormState());
     focusFaqForm();
   }
 
   function startEditingItem(item: IAdminFaqItem) {
     setEditingItemId(item.id);
-    setFormState({
-      question: item.question,
-      answer: item.answer,
-      category: item.category,
-      sortOrder: String(item.sortOrder),
-      isPublished: item.isPublished,
-    });
+    setSaveError(null);
+    setFormState(getFaqFormState(item));
     focusFaqForm();
   }
 
   function handleSubmit() {
     const sortOrder = Number.parseInt(formState.sortOrder, 10);
+    setSaveError(null);
 
     if (!Number.isInteger(sortOrder) || sortOrder < 0) {
       return;
@@ -316,7 +379,7 @@ function AdminFaqEditor() {
       updateFaqItem({
         id: editingItemId,
         data: payload,
-      });
+      }).catch(handleSaveError);
 
       return;
     }
@@ -334,6 +397,15 @@ function AdminFaqEditor() {
         sortOrder: item.sortOrder,
         isPublished: !item.isPublished,
       },
+    }).then(() => {
+      if (item.id === editingItemId) {
+        setFormState((current) => ({ ...current, isPublished: !item.isPublished }));
+      }
+    }).catch((error: unknown) => {
+      toast.error(getFriendlyErrorMessage(
+        error,
+        `“${item.question}” could not be ${item.isPublished ? 'unpublished' : 'published'}. Please try again.`,
+      ));
     });
   }
 
@@ -350,6 +422,7 @@ function AdminFaqEditor() {
           type="button"
           variant="ghost"
           size="icon"
+          aria-label="Go back"
           onClick={() => router.back()}
           className="h-8 w-8 shrink-0 text-muted-foreground"
         >
@@ -560,6 +633,8 @@ function AdminFaqEditor() {
               </label>
             </div>
 
+            <ErrorAlert message={saveError} />
+
             <div className="flex items-center justify-end gap-4 border-t border-border/20 pt-6">
               <Button type="button" variant="outline" onClick={() => router.back()} disabled={isSubmitting}>
                 Cancel
@@ -598,16 +673,20 @@ function LegalDocumentForm({
   exists,
   activeDoc,
   isSubmitting,
+  saveError,
   onCancel,
   onSubmit,
 }: {
   exists: boolean;
   activeDoc?: IAdminLegalDocument;
   isSubmitting: boolean;
+  saveError: string | null;
   onCancel: () => void;
   onSubmit: (content: string, activeDoc?: IAdminLegalDocument) => void;
 }) {
   const [content, setContent] = useState(activeDoc?.content ?? '');
+
+  useUnsavedChangesGuard(content.trim() !== (activeDoc?.content ?? '').trim());
 
   return (
     <form
@@ -634,6 +713,8 @@ function LegalDocumentForm({
           />
         </div>
       </div>
+
+      <ErrorAlert message={saveError} />
 
       <div className="flex items-center justify-end gap-4 border-t border-border/20 pt-6">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>

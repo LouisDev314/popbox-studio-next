@@ -8,6 +8,7 @@ import {
   sentryEnabled,
   sentryTracesSampleRate,
 } from '@/lib/sentry';
+import { installBackButtonGuard } from '@/lib/unsaved-changes';
 
 Sentry.init({
   dsn: getClientSentryDsn(),
@@ -19,5 +20,8 @@ Sentry.init({
   beforeBreadcrumb: sanitizeBreadcrumb,
   beforeSendSpan: sanitizeGoogleSpan,
 });
+
+// Must run before the Next.js router starts listening for the Back button.
+installBackButtonGuard();
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

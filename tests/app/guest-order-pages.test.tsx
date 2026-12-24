@@ -247,9 +247,10 @@ describe('guest order pages', () => {
       shippingCents: 0,
       status: 'paid',
       subtotalCents: 4999,
+      discountCents: 500,
       taxCents: 650,
       tickets: [],
-      totalCents: 5649,
+      totalCents: 5149,
     });
 
     render(await GuestOrderPage({
@@ -264,6 +265,7 @@ describe('guest order pages', () => {
     })).toHaveAttribute('src', expect.stringContaining('item.jpg'));
     expect(screen.getByText('Taxes')).toBeInTheDocument();
     expect(screen.getByText('$6.50')).toBeInTheDocument();
+    expect(screen.getByText('Discount').parentElement).toHaveTextContent('-$5.00');
     expect(screen.getByText(/^Your order will be processed/)).not.toHaveTextContent('**');
     expect(screen.queryByText('Backend attention text must stay admin-only.')).not.toBeInTheDocument();
     expect(screen.queryByText('Do not show this to customers.')).not.toBeInTheDocument();
@@ -296,6 +298,7 @@ describe('guest order pages', () => {
       shippingCents: 0,
       status: 'delivered',
       subtotalCents: 0,
+      discountCents: 0,
       taxCents: 0,
       tickets: [],
       totalCents: 0,
@@ -337,6 +340,7 @@ describe('guest order pages', () => {
       shippingCents: 0,
       status: 'shipped',
       subtotalCents: 0,
+      discountCents: 0,
       taxCents: 0,
       tickets: [],
       totalCents: 0,
@@ -376,6 +380,7 @@ describe('guest order pages', () => {
       shippingCents: 0,
       status,
       subtotalCents: 0,
+      discountCents: 0,
       taxCents: 0,
       tickets: [],
       totalCents: 0,
@@ -441,6 +446,7 @@ describe('guest order pages', () => {
       shippingCents: 0,
       status: 'paid',
       subtotalCents: 14994,
+      discountCents: 0,
       taxCents: 0,
       tickets: [],
       totalCents: 14994,

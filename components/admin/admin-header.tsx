@@ -93,8 +93,8 @@ export function AdminHeader() {
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={searchConfig.placeholder}
                 className={cn(
-                  'h-12 w-full rounded-2xl border border-[#dfd5c5] bg-[#fbfaf7] pl-11 pr-4 text-sm text-[#111827] outline-none transition',
-                  'placeholder:text-[#9ca3af] focus:border-primary/60 focus:ring-2 focus:ring-primary/20',
+                  'h-12 w-full rounded-2xl border border-input bg-[#fbfaf7] pl-11 pr-4 text-sm text-[#111827] outline-none transition',
+                  'placeholder:text-[#9ca3af] focus:border-ring focus:ring-2 focus:ring-ring',
                 )}
               />
             </div>

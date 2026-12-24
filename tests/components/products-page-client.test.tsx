@@ -1,4 +1,5 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProductsPageClient from '@/app/(store)/products/products-page-client';
 import type { IProductListPage } from '@/interfaces/product';
@@ -171,5 +172,14 @@ describe('ProductsPageClient filters', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+  });
+
+  it('moves keyboard focus into the Filters drawer', async () => {
+    const user = userEvent.setup();
+    renderListing(createListPage());
+
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
+    const drawer = await screen.findByRole('dialog', { name: 'Filters' });
+    await waitFor(() => expect(drawer).toContainElement(document.activeElement as HTMLElement));
   });
 });

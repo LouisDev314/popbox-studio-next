@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { ListOrdered, Plus } from 'lucide-react';
+import { toast } from 'sonner';
 import QueryConfigs from '@/configs/api/query-config';
 import MutationConfigs from '@/configs/api/mutation-config';
 import { AdminProductsFilterBar } from '@/components/admin/admin-products-filter-bar';
@@ -30,6 +31,7 @@ import {
   type AdminProductListKeyParams,
 } from '@/lib/admin-query-keys';
 import { cn } from '@/lib/utils';
+import { getFriendlyErrorMessage } from '@/utils/api-errors';
 import { AdminSearchForm } from '@/components/admin/admin-search-form';
 import { AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
 import type {
@@ -139,6 +141,9 @@ export default function AdminProductsPage() {
     mutationFn: MutationConfigs.patchAdminProductStatus,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: adminProductKeys.lists() });
+    },
+    onError: (error) => {
+      toast.error(getFriendlyErrorMessage(error, 'The product status could not be changed. Please try again.'));
     },
   });
 

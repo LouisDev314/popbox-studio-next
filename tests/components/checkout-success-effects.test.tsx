@@ -99,6 +99,7 @@ function createOrder(
     shippingCents: 0,
     status,
     subtotalCents: 4999,
+    discountCents: 0,
     taxCents: 0,
     tickets: [],
     totalCents: 4999,

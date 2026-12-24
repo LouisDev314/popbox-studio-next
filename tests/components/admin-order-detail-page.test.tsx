@@ -7,6 +7,7 @@ import QueryConfigs from '@/configs/api/query-config';
 import MutationConfigs from '@/configs/api/mutation-config';
 import type { IBaseApiResponse } from '@/interfaces/api-response';
 import type { IAdminOrderDetail, IAdminPaymentRecoveryResponse } from '@/interfaces/order';
+import { createApiError } from '../api-error';
 import { renderWithProviders } from '../test-utils';
 
 function createResponse<T>(data: T): AxiosResponse<IBaseApiResponse<T>> {
@@ -34,6 +35,7 @@ function createOrder(overrides: Partial<IAdminOrderDetail> = {}): IAdminOrderDet
     customerNote: null,
     currency: 'CAD',
     subtotalCents: 4999,
+    discountCents: 0,
     taxCents: 0,
     shippingCents: 0,
     totalCents: 4999,
@@ -155,6 +157,7 @@ describe('AdminOrderDetailPageClient', () => {
   it.each([
     { status: 'packed', name: 'Ship Order' },
     { status: 'shipped', name: 'Edit Shipment' },
+    { status: 'delivered', name: 'Edit Shipment' },
   ] as const)('names the $name dialog and labels its tracking inputs', async ({ status, name }) => {
     const user = userEvent.setup();
     vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createOrder({ status })));
@@ -380,4 +383,74 @@ describe('AdminOrderDetailPageClient', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('This order has a pending Stripe refund.');
   });
 
+  it('asks before cancelling an unpaid order', async () => {
+    const user = userEvent.setup();
+    const unpaid = createOrder({ status: 'pending_payment', paidAt: null });
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(unpaid));
+    const updateStatus = vi.spyOn(MutationConfigs, 'updateAdminOrderStatus').mockRejectedValue(
+      createApiError(409, 'ORDER_PAYMENT_COMPLETED', 'The customer has just paid for this order.'),
+    );
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel order' }));
+    let dialog = within(await screen.findByRole('dialog', { name: 'Cancel this order?' }));
+    await user.click(dialog.getByRole('button', { name: 'Keep order' }));
+    expect(updateStatus).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Cancel order' }));
+    dialog = within(await screen.findByRole('dialog', { name: 'Cancel this order?' }));
+    await user.click(dialog.getByRole('button', { name: 'Cancel order' }));
+
+    await waitFor(() => expect(updateStatus.mock.calls[0]?.[0]).toEqual({ adminOrderId: 'order-1', data: { status: 'cancelled' } }));
+    expect(await screen.findByText('The customer has just paid for this order.')).toBeInTheDocument();
+    // The order may have changed, so the page loads it again.
+    await waitFor(() => expect(QueryConfigs.fetchAdminOrder).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps the shipment form open and explains an unusable tracking link', async () => {
+    const user = userEvent.setup();
+    const shipment = {
+      carrierName: 'Canada Post', trackingNumber: '123', trackingUrl: null, shippedAt: '2026-04-02T10:00:00.000Z', deliveredAt: null,
+    };
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createOrder({ status: 'shipped', shipment })));
+    const updateShipment = vi.spyOn(MutationConfigs, 'updateAdminOrderShipment').mockResolvedValue(
+      createResponse(createOrder({ status: 'shipped' })),
+    );
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Shipment' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Shipment' }));
+    const link = dialog.getByRole('textbox', { name: 'Tracking URL (Optional)' });
+    await user.type(link, 'canadapost.ca/track');
+    await user.keyboard('{Enter}');
+
+    expect(link).toBeInvalid();
+    expect(link).toHaveAccessibleDescription(/Enter the full tracking link, starting with https/);
+    expect(updateShipment).not.toHaveBeenCalled();
+
+    await user.clear(link);
+    await user.type(link, 'https://www.canadapost.ca/track?id=123{Enter}');
+    await waitFor(() => expect(updateShipment).toHaveBeenCalledOnce());
+  });
+
+  it('shows the discount so the totals add up', async () => {
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(
+      createResponse(createOrder({ discountCents: 1000, totalCents: 3999 })),
+    );
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    expect((await screen.findByText('Discount')).parentElement).toHaveTextContent('-$10.00');
+  });
+
+  it('only offers the confirmation email for paid orders', async () => {
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(
+      createResponse(createOrder({ status: 'cancelled', paidAt: null })),
+    );
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    await screen.findByRole('heading', { name: 'Order #PBX-1001' });
+    expect(screen.queryByRole('button', { name: 'Resend confirmation email' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Discount')).not.toBeInTheDocument();
+  });
 });

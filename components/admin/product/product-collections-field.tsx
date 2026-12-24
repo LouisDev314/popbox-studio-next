@@ -47,7 +47,7 @@ export function ProductCollectionsField({
         </div>
       </div>
 
-      <div className="flex max-h-56 flex-col gap-1 overflow-y-auto rounded-xl border border-input bg-background p-2">
+      <div className="flex max-h-56 flex-col gap-1 overflow-y-auto rounded-xl border border-border bg-background p-2">
         {collections.length === 0 ? (
           <p className="p-2 text-xs text-muted-foreground">No collections available.</p>
         ) : (
@@ -67,7 +67,7 @@ export function ProductCollectionsField({
                 <Checkbox
                   checked={isSelected}
                   onCheckedChange={() => toggleCollection(collection.id)}
-                  className="mt-0.5 border-border/80 data-[checked]:border-primary data-[checked]:bg-primary data-[checked]:text-primary-foreground"
+                  className="mt-0.5 data-[checked]:border-primary data-[checked]:bg-primary data-[checked]:text-primary-foreground"
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{collection.name}</span>

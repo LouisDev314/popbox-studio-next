@@ -16,7 +16,7 @@ import { useHasHydrated } from '@/hooks/use-has-hydrated';
 
 export const ACCOUNT_HEADER_ACTION_ID = 'store-account-trigger';
 
-const triggerClassName = 'hidden h-10 w-10 shrink-0 items-center justify-center rounded-full border border-transparent bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 xl:inline-flex';
+const triggerClassName = 'hidden h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 xl:inline-flex';
 
 interface IAccountHeaderActionProps {
   isMenuOpen: boolean;

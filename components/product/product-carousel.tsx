@@ -47,7 +47,7 @@ export function ProductCarousel<TItem>(props: IProductCarouselProps<TItem>) {
     <div
       data-slot="product-carousel"
       className={cn(
-        'surface-scrollbar overflow-x-auto overscroll-x-contain pb-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        'surface-scrollbar -mx-1 scroll-px-1 overflow-x-auto overscroll-x-contain pb-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         className,
       )}
       tabIndex={0}
@@ -56,7 +56,8 @@ export function ProductCarousel<TItem>(props: IProductCarouselProps<TItem>) {
     >
       <ul
         data-slot="product-carousel-track"
-        className={cn('flex snap-x snap-mandatory gap-3 px-0.5', trackClassName)}
+        // The padding leaves room for a tile's focus ring, which the scroll area would crop.
+        className={cn('flex snap-x snap-mandatory gap-3 px-1 pt-1', trackClassName)}
       >
         {items.map((item, index) => (
           <li
@@ -79,14 +80,14 @@ export function ProductCarouselSkeleton(props: IProductCarouselSkeletonProps) {
     <div
       data-slot="product-carousel-skeleton"
       className={cn(
-        'surface-scrollbar overflow-x-auto overscroll-x-contain pb-4',
+        'surface-scrollbar -mx-1 overflow-x-auto overscroll-x-contain pb-4',
         className,
       )}
       aria-hidden="true"
     >
       <div
         data-slot="product-carousel-track"
-        className={cn('flex snap-x snap-mandatory gap-3 px-0.5', trackClassName)}
+        className={cn('flex snap-x snap-mandatory gap-3 px-1 pt-1', trackClassName)}
       >
         {Array.from({ length: count }).map((_, index) => (
           <div

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { AxiosError, HttpStatusCode } from 'axios';
 import MutationConfigs from '@/configs/api/mutation-config';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
@@ -27,7 +28,8 @@ import {
   isKujiPrizeCode,
 } from '@/lib/kuji-prize-codes';
 import { cn } from '@/lib/utils';
-import { getFriendlyErrorMessage } from '@/utils/api-errors';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import { getApiErrorCode, getApiErrorNumber, getFriendlyErrorMessage } from '@/utils/api-errors';
 import { adminPrizeKeys, adminProductKeys } from '@/lib/admin-query-keys';
 import {
   EditableKujiPrizeField,
@@ -149,16 +151,21 @@ function ReplacePrizeImageField({
 export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSuccess, onNotify }: IEditKujiPrizeFormProps) {
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState<KujiPrizeFormData>(() => createKujiPrizeFormData(prize));
+  // What the edits are compared with. Tickets drawn in the meantime update it (see onError below).
+  const [savedPrize, setSavedPrize] = useState(prize);
   const [errors, setErrors] = useState<KujiPrizeFieldErrors>({});
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [imageInputKey, setImageInputKey] = useState(0);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const normalizedFormData = normalizeKujiPrizeFormData(formData);
-  const basePayload = buildKujiPrizeUpdatePayload(prize, normalizedFormData);
+  const basePayload = buildKujiPrizeUpdatePayload(savedPrize, normalizedFormData);
   const soldCount = normalizedFormData.initialQuantity !== null && normalizedFormData.remainingQuantity !== null
     ? normalizedFormData.initialQuantity - normalizedFormData.remainingQuantity
     : null;
   const isDirty = selectedImageFile !== null || Object.keys(basePayload).length > 0;
+
+  useUnsavedChangesGuard(isDirty);
+
   const textareaClasses = cn(
     'flex min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
   );
@@ -184,11 +191,31 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
         return;
       }
 
-      if (status === HttpStatusCode.Conflict) {
+      const errorCode = getApiErrorCode(error);
+
+      if (errorCode === 'KUJI_PRIZE_CODE_EXISTS') {
         setErrors((currentErrors) => ({
           ...currentErrors,
           prizeCode: getDuplicatePrizeCodeMessage(),
         }));
+        return;
+      }
+
+      const currentRemaining = getApiErrorNumber(error, 'remainingQuantity');
+
+      if (errorCode === 'KUJI_PRIZE_QUANTITY_CHANGED' && currentRemaining !== null) {
+        setSavedPrize((currentPrize) => ({ ...currentPrize, remainingQuantity: currentRemaining }));
+        setFormData((currentFormData) => ({ ...currentFormData, remainingQuantity: String(currentRemaining) }));
+        setErrors({
+          remainingQuantity: `Remaining changed from ${savedPrize.remainingQuantity} to ${currentRemaining} while you were editing, so your ${formData.remainingQuantity} was not saved. Enter the right number, then save again.`,
+        });
+        toast.warning(`Remaining changed from ${savedPrize.remainingQuantity} to ${currentRemaining}`, {
+          description: `Your ${formData.remainingQuantity} was not saved. Check Remaining Quantity, then save again.`,
+          duration: 10_000,
+          // On phones it covers the dialog's close button, so it must catch taps itself.
+          className: 'pointer-events-auto',
+        });
+        void queryClient.invalidateQueries({ queryKey: adminPrizeKeys.byProduct(productId) });
         return;
       }
 
@@ -319,7 +346,7 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
       }
     }
 
-    const payload = buildKujiPrizeUpdatePayload(prize, {
+    const payload = buildKujiPrizeUpdatePayload(savedPrize, {
       ...normalizedFormData,
       imageUrl,
     });

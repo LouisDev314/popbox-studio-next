@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminProductsPage from '@/components/admin/admin-products-page';
+import MutationConfigs from '@/configs/api/mutation-config';
 import QueryConfigs from '@/configs/api/query-config';
 import type { IBaseApiResponse } from '@/interfaces/api-response';
 import type {
@@ -12,11 +13,16 @@ import type {
   ICollection,
   ITag,
 } from '@/interfaces/product';
+import { createApiError } from '../api-error';
 import { renderWithProviders } from '../test-utils';
 import {
   installMockIntersectionObserver,
   mockIntersectionObservers,
 } from '../mock-intersection-observer';
+
+const toastError = vi.hoisted(() => vi.fn());
+
+vi.mock('sonner', () => ({ toast: { error: toastError, success: vi.fn() } }));
 
 const replace = vi.fn();
 const push = vi.fn();
@@ -576,5 +582,21 @@ describe('AdminProductsPage', () => {
 
     expect(await screen.findAllByText('Hero Figure')).not.toHaveLength(0);
     expect(screen.getAllByText('Villain Plush')).not.toHaveLength(0);
+  });
+
+  it('says why a product could not be archived', async () => {
+    vi.spyOn(QueryConfigs, 'fetchAdminProducts').mockResolvedValue(
+      createResponse(createProductListResponse([createProduct()])),
+    );
+    vi.spyOn(MutationConfigs, 'patchAdminProductStatus').mockRejectedValue(
+      createApiError(409, null, 'This product cannot be archived right now.'),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<AdminProductsPage />);
+
+    await user.click((await screen.findAllByRole('button', { name: 'Product actions' }))[0]!);
+    await user.click(await screen.findByRole('menuitem', { name: 'Archive' }));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('This product cannot be archived right now.'));
   });
 });

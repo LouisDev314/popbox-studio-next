@@ -9,35 +9,53 @@ import QueryConfigs from '@/configs/api/query-config';
 import MutationConfigs from '@/configs/api/mutation-config';
 import useCustomizeQuery from '@/hooks/use-customize-query';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { NumericInput } from '@/components/ui/numeric-input';
 import { ProductCollectionsField } from '@/components/admin/product/product-collections-field';
 import { ICollection, ITag, productStatus, productType, IAdminProduct } from '@/interfaces/product';
-import { normalizeTagId, parsePriceToCents, parseWholeNumber, toNullableText } from '@/utils/admin';
+import {
+  normalizeTagId,
+  parseRequiredPriceToCents,
+  parseWholeNumber,
+  PRICE_REQUIRED_MESSAGE,
+  toNullableText,
+} from '@/utils/admin';
 import { getFriendlyErrorMessage } from '@/utils/api-errors';
 import { adminCollectionKeys, adminProductKeys, adminTagKeys } from '@/lib/admin-query-keys';
 
 const DEFAULT_CURRENCY = 'CAD';
 
+const EMPTY_FORM = {
+  name: '',
+  description: '',
+  productType: 'standard' as productType,
+  status: 'draft' as productStatus,
+  priceStr: '',
+  sku: '',
+  collectionIds: [] as string[],
+  tagIds: [] as string[],
+  onHand: '',
+  lowStockThreshold: '',
+};
+
+function hasTypedAnything(formData: typeof EMPTY_FORM): boolean {
+  return Boolean(
+    formData.name || formData.description || formData.priceStr || formData.sku || formData.onHand
+    || formData.collectionIds.length || formData.tagIds.length,
+  );
+}
+
 export default function NewProductPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    productType: 'standard' as productType,
-    status: 'draft' as productStatus,
-    priceStr: '',
-    sku: '',
-    collectionIds: [] as string[],
-    tagIds: [] as string[],
-    onHand: '',
-    lowStockThreshold: '',
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
+
+  useUnsavedChangesGuard(hasTypedAnything(formData));
 
   const { data: collectionsRes } = useCustomizeQuery<ICollection[]>({
     queryKey: adminCollectionKeys.list(),
@@ -76,7 +94,13 @@ export default function NewProductPage() {
     e.preventDefault();
     setRequestErrorMessage(null);
 
-    const priceCents = parsePriceToCents(formData.priceStr);
+    const priceCents = parseRequiredPriceToCents(formData.priceStr);
+
+    if (priceCents === null) {
+      setRequestErrorMessage(PRICE_REQUIRED_MESSAGE);
+      return;
+    }
+
     const onHand = formData.productType === 'standard' ? parseWholeNumber(formData.onHand) : 0;
     const lowStockThreshold = formData.productType === 'standard' ? parseWholeNumber(formData.lowStockThreshold) : 0;
 
@@ -338,7 +362,7 @@ export default function NewProductPage() {
 
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-foreground">Tags (Optional)</label>
-                <div className="flex max-h-56 flex-wrap gap-2 overflow-y-auto rounded-xl border border-input bg-background p-3">
+                <div className="flex max-h-56 flex-wrap gap-2 overflow-y-auto rounded-xl border border-border bg-background p-3">
                   {tags.length === 0 ? (
                     <p className="p-2 text-xs text-muted-foreground">No tags available.</p>
                   ) : (

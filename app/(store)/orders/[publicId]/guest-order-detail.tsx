@@ -267,6 +267,15 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
               </span>
             </div>
 
+            {order.discountCents > 0 ? (
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+                <span className="text-muted-foreground">Discount</span>
+                <span className="font-medium text-foreground">
+                  -{formatPrice(order.discountCents, order.currency)}
+                </span>
+              </div>
+            ) : null}
+
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
               <span className="text-muted-foreground">Shipping</span>
               <span className="font-medium text-foreground">

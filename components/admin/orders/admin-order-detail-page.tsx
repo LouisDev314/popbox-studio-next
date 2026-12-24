@@ -14,6 +14,7 @@ import { IBaseApiResponse } from '@/interfaces/api-response';
 import { formatPrice } from '@/lib/utils';
 import { getAdminPrizeTierLabel } from '@/lib/kuji-prize-codes';
 import { Button } from '@/components/ui/button';
+import { ErrorAlert } from '@/components/ui/error-alert';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import {
@@ -28,10 +29,12 @@ import LastOnePrizeBadge from '@/components/admin/orders/last-one-prize-badge';
 import {
   buildShipmentUpdatePayload,
   getAdminOrderId,
+  isInvalidTrackingUrl,
   normalizeTrackingUrl,
   type IShipmentFormValues,
 } from '@/utils/admin-order';
 import { adminOrderKeys } from '@/lib/admin-query-keys';
+import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminDetailSkeleton } from '@/components/admin/admin-skeletons';
 
 const REVIEW_REASONS: Record<ShippingAddressReviewReason, string> = {
@@ -54,6 +57,9 @@ const STATUS_CONFIG: Record<IOrderStatus, { label: string; bg: string; text: str
 type ShipmentActionMode = 'ship' | 'edit';
 
 const DELIVERABLE_ORDER_STATUSES = new Set<IOrderStatus>(['paid', 'packed', 'shipped']);
+const SHIPMENT_EDITABLE_STATUSES = new Set<IOrderStatus>(['shipped', 'delivered']);
+// Same list as the backend: other orders have no payment to confirm.
+const CONFIRMATION_EMAIL_STATUSES = new Set<IOrderStatus>(['paid', 'packed', 'shipped', 'delivered', 'refunded']);
 
 function formatDeliveredDate(value: string) {
   return new Date(value).toLocaleDateString('en-CA', { dateStyle: 'medium' });
@@ -171,7 +177,8 @@ interface IOrderActionButtonsProps {
   isResendingConfirmation: boolean;
   isRecoveringPayment: boolean;
   isMarkingDelivered: boolean;
-  onUpdateStatus: (newStatus: IOrderStatus) => void;
+  onMarkPacked: () => void;
+  onOpenCancel: () => void;
   onOpenShipment: () => void;
   onOpenMarkDelivered: () => void;
   onResendConfirmation: () => void;
@@ -186,7 +193,8 @@ function OrderActionButtons({
   isResendingConfirmation,
   isRecoveringPayment,
   isMarkingDelivered,
-  onUpdateStatus,
+  onMarkPacked,
+  onOpenCancel,
   onOpenShipment,
   onOpenMarkDelivered,
   onResendConfirmation,
@@ -195,7 +203,7 @@ function OrderActionButtons({
   if (order.event) return null;
   const shipmentActionMode: ShipmentActionMode | null = order.status === 'packed'
     ? 'ship'
-    : order.status === 'shipped'
+    : SHIPMENT_EDITABLE_STATUSES.has(order.status)
       ? 'edit'
       : null;
 
@@ -204,14 +212,14 @@ function OrderActionButtons({
       {order.status === 'pending_payment' && (
         <Button
           type="button"
-          onClick={() => onUpdateStatus('cancelled')}
+          onClick={onOpenCancel}
           disabled={isStatusUpdating}
           variant="outline"
           size="sm"
           className="w-full justify-center gap-1.5 rounded-lg border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground sm:w-auto"
         >
           <XCircle className="h-4 w-4" />
-          Cancel
+          Cancel order
         </Button>
       )}
 
@@ -231,7 +239,7 @@ function OrderActionButtons({
       {order.status === 'paid' && !addressReviewRequired && (
         <Button
           type="button"
-          onClick={() => onUpdateStatus('packed')}
+          onClick={onMarkPacked}
           disabled={isStatusUpdating}
           variant="outline"
           size="sm"
@@ -242,17 +250,19 @@ function OrderActionButtons({
         </Button>
       )}
 
-      <Button
-        type="button"
-        onClick={onResendConfirmation}
-        disabled={isResendingConfirmation}
-        variant="outline"
-        size="sm"
-        className="w-full justify-center gap-1.5 rounded-lg border-border bg-card text-foreground hover:bg-muted sm:w-auto"
-      >
-        <Mail className="h-4 w-4" />
-        {isResendingConfirmation ? 'Resending...' : 'Resend confirmation email'}
-      </Button>
+      {CONFIRMATION_EMAIL_STATUSES.has(order.status) ? (
+        <Button
+          type="button"
+          onClick={onResendConfirmation}
+          disabled={isResendingConfirmation}
+          variant="outline"
+          size="sm"
+          className="w-full justify-center gap-1.5 rounded-lg border-border bg-card text-foreground hover:bg-muted sm:w-auto"
+        >
+          <Mail className="h-4 w-4" />
+          {isResendingConfirmation ? 'Resending...' : 'Resend confirmation email'}
+        </Button>
+      ) : null}
 
       {shipmentActionMode && !addressReviewRequired ? (
         <Button
@@ -312,6 +322,40 @@ function PaymentRecoveryDialog({ isOpen, isPending, onOpenChange, onConfirm }: I
           </Button>
           <Button type="button" disabled={isPending} onClick={onConfirm}>
             {isPending ? 'Reconciling...' : 'Confirm reconciliation'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface ICancelOrderDialogProps {
+  orderNumber: string;
+  isOpen: boolean;
+  isPending: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+}
+
+function CancelOrderDialog({ orderNumber, isOpen, isPending, onOpenChange, onConfirm }: ICancelOrderDialogProps) {
+  const title = 'Cancel this order?';
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent title={title} className="rounded-2xl border-border/50 bg-card p-4 sm:max-w-md sm:p-6">
+        <DialogHeader>
+          <div className="text-xl font-semibold text-foreground">{title}</div>
+        </DialogHeader>
+        <DialogDescription className="text-sm leading-6 text-muted-foreground">
+          Order <span className="break-all font-medium text-foreground">#{orderNumber}</span> has not been paid.
+          {' '}Cancelling closes the customer&apos;s payment page and puts the reserved stock back on sale. It can&apos;t be undone.
+        </DialogDescription>
+        <DialogFooter className="mt-6 flex-col-reverse gap-2 border-t border-border/20 pt-4 sm:flex-row">
+          <Button type="button" variant="secondary" disabled={isPending} onClick={() => onOpenChange(false)}>
+            Keep order
+          </Button>
+          <Button type="button" variant="destructive" disabled={isPending} onClick={onConfirm}>
+            {isPending ? 'Cancelling...' : 'Cancel order'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -449,6 +493,12 @@ function OrderItemsSection({ order }: { order: IAdminOrderDetail }) {
             <p>Subtotal</p>
             <p>{formatPrice(order.subtotalCents, order.currency)}</p>
           </div>
+          {order.discountCents > 0 ? (
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <p>Discount</p>
+              <p>-{formatPrice(order.discountCents, order.currency)}</p>
+            </div>
+          ) : null}
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <p>Shipping</p>
             <p>{formatPrice(order.shippingCents, order.currency)}</p>
@@ -534,8 +584,14 @@ function OrderAttentionSection({ order }: { order: IAdminOrderDetail }) {
   );
 }
 
+function getMissingShipmentText(shipment: IShipment | null): string {
+  if (shipment?.deliveredAt) return 'Hand delivered';
+  return shipment?.shippedAt ? 'Shipped without tracking.' : 'Not shipped yet.';
+}
+
 function ShipmentDetailsCard({ shipment }: { shipment: IShipment | null }) {
   const normalizedTrackingUrl = normalizeTrackingUrl(shipment?.trackingUrl);
+  const trackingLabel = shipment?.trackingNumber || (normalizedTrackingUrl ? 'Open tracking page' : null);
 
   return (
     <div className="rounded-xl border border-border/30 bg-card p-4 shadow-sm sm:p-6">
@@ -546,25 +602,27 @@ function ShipmentDetailsCard({ shipment }: { shipment: IShipment | null }) {
           <span className="font-medium text-foreground">{formatDeliveredDate(shipment.deliveredAt)}</span>
         </div>
       ) : null}
-      {shipment?.carrierName && shipment?.trackingNumber ? (
+      {shipment?.carrierName || trackingLabel ? (
         <div className="space-y-2 text-sm">
-          <div>
-            <span className="block text-xs text-muted-foreground">Carrier</span>
-            <span className="font-medium text-foreground">{shipment.carrierName}</span>
-          </div>
-          <div>
-            <span className="block text-xs text-muted-foreground">Tracking Number</span>
-            {normalizedTrackingUrl ? (
-              <a href={normalizedTrackingUrl} target="_blank" rel="noopener noreferrer" className="break-all font-medium text-primary-strong hover:underline">{shipment.trackingNumber}</a>
-            ) : (
-              <span className="break-all font-medium text-foreground">{shipment.trackingNumber}</span>
-            )}
-          </div>
+          {shipment?.carrierName ? (
+            <div>
+              <span className="block text-xs text-muted-foreground">Carrier</span>
+              <span className="font-medium text-foreground">{shipment.carrierName}</span>
+            </div>
+          ) : null}
+          {trackingLabel ? (
+            <div>
+              <span className="block text-xs text-muted-foreground">Tracking Number</span>
+              {normalizedTrackingUrl ? (
+                <a href={normalizedTrackingUrl} target="_blank" rel="noopener noreferrer" className="break-all font-medium text-primary-strong hover:underline">{trackingLabel}</a>
+              ) : (
+                <span className="break-all font-medium text-foreground">{trackingLabel}</span>
+              )}
+            </div>
+          ) : null}
         </div>
-      ) : shipment?.deliveredAt ? (
-        <p className="text-sm text-muted-foreground">Hand delivered</p>
       ) : (
-        <p className="text-sm italic text-muted-foreground">Not shipped yet.</p>
+        <p className="text-sm text-muted-foreground">{getMissingShipmentText(shipment)}</p>
       )}
     </div>
   );
@@ -623,10 +681,23 @@ function OrderSidebar({
   );
 }
 
+interface IShipmentFormErrors {
+  trackingUrl?: string;
+  form?: string;
+}
+
+function getShipmentEmailNote(status: IOrderStatus): string {
+  if (status === 'packed') return 'The customer is emailed these details when you ship the order.';
+  if (status === 'shipped') return 'The customer is emailed the updated details when you save.';
+  return 'This order is already delivered, so the customer is not emailed about this change.';
+}
+
 interface IShipmentDialogProps {
   isOpen: boolean;
   mode: ShipmentActionMode;
+  orderStatus: IOrderStatus;
   shipmentForm: IShipmentFormValues;
+  errors: IShipmentFormErrors;
   isPending: boolean;
   onOpenChange: (open: boolean) => void;
   onShipmentFormChange: (form: IShipmentFormValues) => void;
@@ -636,7 +707,9 @@ interface IShipmentDialogProps {
 function ShipmentDialog({
   isOpen,
   mode,
+  orderStatus,
   shipmentForm,
+  errors,
   isPending,
   onOpenChange,
   onShipmentFormChange,
@@ -649,13 +722,14 @@ function ShipmentDialog({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent
         title={title}
-        aria-describedby={undefined}
         className="max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border-border/50 bg-card p-4 sm:max-w-md sm:p-6"
       >
         <DialogHeader className="mb-4">
           <div className="text-xl font-semibold text-foreground">{title}</div>
+          <DialogDescription className="text-sm text-muted-foreground">{getShipmentEmailNote(orderStatus)}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={onSubmit} className="space-y-4">
+        <form onSubmit={onSubmit} className="space-y-4" noValidate>
+          <ErrorAlert title="Shipment not saved" message={errors.form} />
           <div>
             <label htmlFor="shipment-carrier" className="mb-1.5 block text-sm font-medium text-foreground">Carrier</label>
             <Input
@@ -678,10 +752,16 @@ function ShipmentDialog({
             <label htmlFor="shipment-tracking-url" className="mb-1.5 block text-sm font-medium text-foreground">Tracking URL (Optional)</label>
             <Input
               id="shipment-tracking-url"
+              type="url"
               placeholder="https://..."
+              aria-invalid={Boolean(errors.trackingUrl)}
+              aria-describedby={errors.trackingUrl ? 'shipment-tracking-url-error' : undefined}
               value={shipmentForm.trackingUrl}
               onChange={(e) => onShipmentFormChange({ ...shipmentForm, trackingUrl: e.target.value })}
             />
+            {errors.trackingUrl ? (
+              <p id="shipment-tracking-url-error" role="alert" className="mt-1.5 text-sm text-destructive">{errors.trackingUrl}</p>
+            ) : null}
           </div>
           <DialogFooter className="mt-6 flex-col-reverse gap-2 border-t border-border/20 pt-4 sm:flex-row">
             <Button
@@ -698,7 +778,7 @@ function ShipmentDialog({
               disabled={isPending}
               className="w-full rounded-lg sm:w-auto"
             >
-              {submitLabel}
+              {isPending ? 'Saving...' : submitLabel}
             </Button>
           </DialogFooter>
         </form>
@@ -712,11 +792,13 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
   const [isShipmentDialogOpen, setIsShipmentDialogOpen] = useState(false);
   const [isPaymentRecoveryDialogOpen, setIsPaymentRecoveryDialogOpen] = useState(false);
   const [isMarkDeliveredDialogOpen, setIsMarkDeliveredDialogOpen] = useState(false);
+  const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false);
   const [shipmentForm, setShipmentForm] = useState<IShipmentFormValues>(createShipmentForm(null));
+  const [shipmentErrors, setShipmentErrors] = useState<IShipmentFormErrors>({});
   const [reviewReason, setReviewReason] = useState<ShippingAddressReviewReason | ''>('');
   const [actionFeedback, setActionFeedback] = useState<OrderActionFeedback | null>(null);
 
-  const { data: fetchRes, isPending } = useCustomizeQuery<IAdminOrderDetail>({
+  const { data: fetchRes, isPending, isFetching, refetch } = useCustomizeQuery<IAdminOrderDetail>({
     queryKey: adminOrderKeys.detail(adminOrderId),
     queryFn: () => QueryConfigs.fetchAdminOrder(adminOrderId),
   });
@@ -757,16 +839,20 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
     mutationFn: MutationConfigs.updateAdminOrderStatus,
     onSuccess: async (response) => {
       await refreshOrderQueries();
+      setIsCancelDialogOpen(false);
       setActionFeedback({
         type: 'success',
         message: getAdminOrderActionSuccessMessage(response.data, 'Order status updated.'),
       });
     },
     onError: (error) => {
+      setIsCancelDialogOpen(false);
       setActionFeedback({
         type: 'error',
         message: getAdminOrderActionErrorMessage(error, 'Failed to update order status.'),
       });
+      // The order may have moved on, e.g. the customer paid while the dialog was open.
+      void refreshOrderQueries();
     },
   });
 
@@ -800,10 +886,7 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
       });
     },
     onError: (error) => {
-      setActionFeedback({
-        type: 'error',
-        message: getAdminOrderActionErrorMessage(error, 'Failed to update shipment.'),
-      });
+      setShipmentErrors({ form: getAdminOrderActionErrorMessage(error, 'Failed to update shipment.') });
     },
   });
 
@@ -848,7 +931,15 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
   });
 
   if (isPending) return <AdminDetailSkeleton label="Loading order details" />;
-  if (!order) return <div className="p-12 text-center text-red-500">Failed to load order.</div>;
+  if (!order) {
+    return (
+      <AdminLoadError
+        message="This order could not be loaded."
+        isRetrying={isFetching}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
 
   const handleUpdateStatus = (newStatus: IOrderStatus) => {
     setActionFeedback(null);
@@ -863,12 +954,20 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
 
   const handleOpenShipment = () => {
     setShipmentForm(createShipmentForm(order.shipment));
+    setShipmentErrors({});
     setIsShipmentDialogOpen(true);
   };
 
   const handleShipmentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setActionFeedback(null);
+    setShipmentErrors({});
+
+    if (isInvalidTrackingUrl(shipmentForm.trackingUrl)) {
+      setShipmentErrors({ trackingUrl: 'Enter the full tracking link, starting with https://. Or leave it blank.' });
+      return;
+    }
+
     const nextAdminOrderId = resolveAdminOrderId();
 
     if (!nextAdminOrderId) {
@@ -878,9 +977,10 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
     const shipmentPayload = buildShipmentUpdatePayload(shipmentForm, order.shipment);
 
     if (Object.keys(shipmentPayload).length === 0) {
-      setActionFeedback({
-        type: 'info',
-        message: 'No shipment changes to save.',
+      setShipmentErrors({
+        form: shipmentActionMode === 'ship'
+          ? 'Enter a carrier or tracking details to ship this order.'
+          : 'Nothing has changed yet.',
       });
       return;
     }
@@ -918,7 +1018,7 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
     <div className="mx-auto max-w-5xl space-y-8">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-center gap-4">
-          <Link href="/admin/orders" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/50 bg-card text-muted-foreground transition-colors hover:bg-muted">
+          <Link href="/admin/orders" aria-label="Back to orders" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/50 bg-card text-muted-foreground transition-colors hover:bg-muted">
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
@@ -939,7 +1039,8 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
             isResendingConfirmation={isResendingConfirmation}
             isRecoveringPayment={isRecoveringPayment}
             isMarkingDelivered={isMarkingDelivered}
-            onUpdateStatus={handleUpdateStatus}
+            onMarkPacked={() => handleUpdateStatus('packed')}
+            onOpenCancel={() => setIsCancelDialogOpen(true)}
             onOpenShipment={handleOpenShipment}
             onOpenMarkDelivered={() => setIsMarkDeliveredDialogOpen(true)}
             onResendConfirmation={handleResendConfirmation}
@@ -1008,11 +1109,21 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
       <ShipmentDialog
         isOpen={isShipmentDialogOpen}
         mode={shipmentActionMode}
+        orderStatus={order.status}
         shipmentForm={shipmentForm}
+        errors={shipmentErrors}
         isPending={isShipmentUpdating}
         onOpenChange={setIsShipmentDialogOpen}
         onShipmentFormChange={setShipmentForm}
         onSubmit={handleShipmentSubmit}
+      />
+
+      <CancelOrderDialog
+        orderNumber={order.publicId}
+        isOpen={isCancelDialogOpen}
+        isPending={isStatusUpdating}
+        onOpenChange={setIsCancelDialogOpen}
+        onConfirm={() => handleUpdateStatus('cancelled')}
       />
 
       <MarkDeliveredDialog

@@ -14,10 +14,11 @@ import { ProductCoreForm } from './product-core-form';
 import { ProductVariantsForm } from './product-variants-form';
 import { ProductMediaForm } from './product-media-form';
 import { ProductKujiPrizes } from './product-kuji-prizes';
+import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminDetailSkeleton } from '@/components/admin/admin-skeletons';
 
 export default function AdminProductDetailPageClient({ productId }: { productId: string }) {
-  const { data: productRes, isPending, isError } = useCustomizeQuery<IAdminProductDetail>({
+  const { data: productRes, isPending, isError, isFetching, refetch } = useCustomizeQuery<IAdminProductDetail>({
     queryKey: adminProductKeys.detail(productId),
     queryFn: () => QueryConfigs.fetchAdminProduct(productId),
     staleTime: 30_000,
@@ -55,7 +56,16 @@ export default function AdminProductDetailPageClient({ productId }: { productId:
     : hydratedProduct;
 
   if (isPending) return <AdminDetailSkeleton label="Loading product details" />;
-  if (isError) return <div className="p-12 text-center text-red-500">Failed to load product.</div>;
+  // Only when nothing has loaded: a failed background refresh must not throw away unsaved edits.
+  if (isError && !productRes) {
+    return (
+      <AdminLoadError
+        message="This product could not be loaded."
+        isRetrying={isFetching}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
   if (!product) return <div className="p-12 text-center text-muted-foreground">Product not found.</div>;
 
   return (

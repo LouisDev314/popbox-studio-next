@@ -70,7 +70,7 @@ export function getPrizeBadgeClasses(prizeTier: string): string {
   }
 
   if (code === 'A') {
-    return 'border-primary/25 bg-primary/10 text-primary';
+    return 'border-primary/25 bg-accent text-primary-strong';
   }
 
   if (code === 'B') {

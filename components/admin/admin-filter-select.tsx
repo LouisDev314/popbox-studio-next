@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
-export const ADMIN_FILTER_FIELD_CLASSES = 'h-11 w-full rounded-[16px] border border-[#ded5c7] bg-white px-3.5 text-sm text-[#111827] outline-none transition focus:border-primary/60 focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-[#f8f4eb] disabled:text-[#8f8577] disabled:opacity-80';
+export const ADMIN_FILTER_FIELD_CLASSES = 'h-11 w-full rounded-[16px] border border-input bg-white px-3.5 text-sm text-[#111827] outline-none transition focus:border-ring focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:bg-[#f8f4eb] disabled:text-[#8f8577] disabled:opacity-80';
 
 interface IAdminFilterSelectOption {
   label: string;

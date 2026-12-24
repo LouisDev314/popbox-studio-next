@@ -22,6 +22,7 @@ function createOrder(overrides: Partial<IOrderDetail> = {}): IOrderDetail {
     attention: null,
     currency: 'CAD',
     subtotalCents: 10000,
+    discountCents: 0,
     taxCents: 500,
     shippingCents: 1200,
     totalCents: 11700,

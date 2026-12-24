@@ -21,10 +21,12 @@ import { LoaderCircle, Trash } from 'lucide-react';
 import MutationConfigs from '@/configs/api/mutation-config';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
 import { IAdminProductEditor, IAdminProductImage } from '@/interfaces/product';
+import { ErrorAlert } from '@/components/ui/error-alert';
 import { FileUpload } from '@/components/ui/file-upload';
 import { Button } from '@/components/ui/button';
 import { mergeAdminImages, resolveAdminImageSrc } from '@/utils/admin';
 import { cn } from '@/lib/utils';
+import { getFriendlyErrorMessage } from '@/utils/api-errors';
 import { adminProductKeys } from '@/lib/admin-query-keys';
 
 import { buildSortOrderUpdates, moveSortableItems } from './reorder-utils';
@@ -39,7 +41,7 @@ interface ISortableProductImageCardProps {
   image: IAdminProductImage;
   isDeleting: boolean;
   isReordering: boolean;
-  onDelete: (imageId: string) => void;
+  onDelete: () => void;
   previewSrc: string | null;
   label: string;
 }
@@ -109,8 +111,9 @@ function SortableProductImageCard({
           variant="ghost"
           size="icon"
           title="Delete"
+          aria-label={`Delete ${label}`}
           disabled={isDeleting || isReordering}
-          onClick={() => onDelete(image.id)}
+          onClick={onDelete}
           className="h-8 w-8 text-red-500 hover:bg-red-50 hover:text-red-600"
         >
           <Trash className="h-4 w-4" />
@@ -123,6 +126,7 @@ function SortableProductImageCard({
 export function ProductMediaForm({ product, onProductChange }: IProductMediaFormProps) {
   const queryClient = useQueryClient();
   const [uploadingCount, setUploadingCount] = useState(0);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const reorderRollbackRef = useRef<IAdminProductImage[] | null>(null);
 
   const images = [...product.images].sort((a, b) => a.sortOrder - b.sortOrder);
@@ -162,12 +166,15 @@ export function ProductMediaForm({ product, onProductChange }: IProductMediaForm
       void queryClient.invalidateQueries({ queryKey: adminProductKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: adminProductKeys.detail(product.id) });
     },
+    onError: (error) => {
+      setSaveError(getFriendlyErrorMessage(error, 'An image could not be uploaded. Please try again.'));
+    },
     onSettled: () => {
       setUploadingCount((currentCount) => Math.max(currentCount - 1, 0));
     },
   });
 
-  const { mutation: deleteImage, isPending: isDeleting } = useCustomizeMutation({
+  const { mutationAsync: deleteImage, isPending: isDeleting } = useCustomizeMutation({
     mutationFn: MutationConfigs.deleteAdminProductImage,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: adminProductKeys.lists() });
@@ -192,7 +199,8 @@ export function ProductMediaForm({ product, onProductChange }: IProductMediaForm
       void queryClient.invalidateQueries({ queryKey: adminProductKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: adminProductKeys.detail(product.id) });
     },
-    onError: () => {
+    onError: (error) => {
+      setSaveError(getFriendlyErrorMessage(error, 'The image order could not be saved. Please try again.'));
       const previousImages = reorderRollbackRef.current;
 
       if (previousImages) {
@@ -217,6 +225,7 @@ export function ProductMediaForm({ product, onProductChange }: IProductMediaForm
 
   const handleFileChange = (files: File[]) => {
     if (!files.length) return;
+    setSaveError(null);
     setUploadingCount((currentCount) => currentCount + files.length);
 
     files.forEach((file) => {
@@ -239,6 +248,7 @@ export function ProductMediaForm({ product, onProductChange }: IProductMediaForm
       return;
     }
 
+    setSaveError(null);
     reorderRollbackRef.current = images;
 
     onProductChange((currentProduct) => {
@@ -265,19 +275,19 @@ export function ProductMediaForm({ product, onProductChange }: IProductMediaForm
     });
   };
 
-  const handleDelete = (imageId: string) => {
-    onProductChange((currentProduct) => {
-      if (!currentProduct) {
-        return currentProduct;
-      }
+  const handleDelete = async (imageId: string, label: string) => {
+    if (!window.confirm(`Delete image “${label}”? This cannot be undone.`)) return;
 
-      return {
-        ...currentProduct,
-        images: currentProduct.images.filter((image) => image.id !== imageId),
-      };
-    });
+    setSaveError(null);
 
-    deleteImage({ productId: product.id, imageId });
+    try {
+      await deleteImage({ productId: product.id, imageId });
+      onProductChange((currentProduct) => (currentProduct
+        ? { ...currentProduct, images: currentProduct.images.filter((image) => image.id !== imageId) }
+        : currentProduct));
+    } catch (error) {
+      setSaveError(getFriendlyErrorMessage(error, 'The image could not be deleted. Please try again.'));
+    }
   };
 
   const getImageLabel = (storageKey: string | null, url: string | null, index: number) => {
@@ -305,6 +315,7 @@ export function ProductMediaForm({ product, onProductChange }: IProductMediaForm
           )}
           <FileUpload onChange={handleFileChange} multiple accept="image/*" maxSizeBytes={5 * 1024 * 1024} />
         </div>
+        <ErrorAlert message={saveError} />
       </div>
 
       {images.length === 0 ? (
@@ -323,17 +334,21 @@ export function ProductMediaForm({ product, onProductChange }: IProductMediaForm
             strategy={verticalListSortingStrategy}
           >
             <div className="grid gap-3">
-              {images.map((image, index) => (
-                <SortableProductImageCard
-                  key={image.id}
-                  image={image}
-                  isDeleting={isDeleting}
-                  isReordering={isReordering}
-                  onDelete={handleDelete}
-                  previewSrc={resolveAdminImageSrc(image.url, image.storageKey)}
-                  label={getImageLabel(image.storageKey, image.url, index)}
-                />
-              ))}
+              {images.map((image, index) => {
+                const label = getImageLabel(image.storageKey, image.url, index);
+
+                return (
+                  <SortableProductImageCard
+                    key={image.id}
+                    image={image}
+                    isDeleting={isDeleting}
+                    isReordering={isReordering}
+                    onDelete={() => void handleDelete(image.id, label)}
+                    previewSrc={resolveAdminImageSrc(image.url, image.storageKey)}
+                    label={label}
+                  />
+                );
+              })}
             </div>
           </SortableContext>
         </DndContext>

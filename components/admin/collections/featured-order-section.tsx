@@ -29,6 +29,7 @@ import { toast } from 'sonner';
 import MutationConfigs from '@/configs/api/mutation-config';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
 import { useFeaturedOrderEditor } from '@/hooks/use-featured-order-editor';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { getApiErrorCode, getFriendlyErrorMessage } from '@/utils/api-errors';
 import type { IBaseApiResponse } from '@/interfaces/api-response';
 import type {
@@ -296,17 +297,7 @@ export function FeaturedOrderSection({
     localMembershipSignature,
   ]);
 
-  useEffect(() => {
-    if (!isDirty) return undefined;
-
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = true;
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [isDirty]);
+  useUnsavedChangesGuard(isDirty);
 
   const { mutation: saveOrder, isPending: isSaving } = useCustomizeMutation<
     IAdminFeaturedOrderResponse,

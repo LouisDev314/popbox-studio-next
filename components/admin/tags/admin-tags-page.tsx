@@ -9,11 +9,14 @@ import useCustomizeQuery from '@/hooks/use-customize-query';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
 import { ITag } from '@/interfaces/product';
 import { Button } from '@/components/ui/button';
+import { ErrorAlert } from '@/components/ui/error-alert';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { getTagTypeLabel, isTagType, TAG_TYPE_OPTIONS, TagType } from '@/lib/tag-types';
 import { adminTagKeys } from '@/lib/admin-query-keys';
+import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
+import { getFriendlyErrorMessage } from '@/utils/api-errors';
 
 type FormState = {
   id?: string;
@@ -27,9 +30,10 @@ export default function AdminTagsPageClient() {
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formData, setFormData] = useState<FormState>(DEFAULT_FORM);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const dialogTitle = formData.id ? 'Edit Tag' : 'Create Tag';
 
-  const { data: fetchRes, isPending } = useCustomizeQuery<ITag[]>({
+  const { data: fetchRes, isPending, isError, isFetching, refetch } = useCustomizeQuery<ITag[]>({
     queryKey: adminTagKeys.list(),
     queryFn: QueryConfigs.fetchAdminTags,
   });
@@ -37,12 +41,17 @@ export default function AdminTagsPageClient() {
   const tags = fetchRes?.data?.data || [];
   const sortedTags = [...tags].sort((a, b) => a.tagType.localeCompare(b.tagType) || a.name.localeCompare(b.name));
 
+  const handleSaveError = (error: unknown) => {
+    setSaveError(getFriendlyErrorMessage(error, 'The tag could not be saved. Please try again.'));
+  };
+
   const { mutation: createTag, isPending: isCreating } = useCustomizeMutation({
     mutationFn: MutationConfigs.createAdminTag,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: adminTagKeys.list() });
       setIsDialogOpen(false);
     },
+    onError: handleSaveError,
   });
 
   const { mutation: updateTag, isPending: isUpdating } = useCustomizeMutation({
@@ -51,10 +60,12 @@ export default function AdminTagsPageClient() {
       void queryClient.invalidateQueries({ queryKey: adminTagKeys.list() });
       setIsDialogOpen(false);
     },
+    onError: handleSaveError,
   });
 
   const openCreateDialog = () => {
     setFormData(DEFAULT_FORM);
+    setSaveError(null);
     setIsDialogOpen(true);
   };
 
@@ -64,11 +75,13 @@ export default function AdminTagsPageClient() {
       name: tag.name,
       tagType: isTagType(tag.tagType) ? tag.tagType : '',
     });
+    setSaveError(null);
     setIsDialogOpen(true);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setSaveError(null);
 
     if (!isTagType(formData.tagType)) {
       return;
@@ -103,6 +116,12 @@ export default function AdminTagsPageClient() {
       <div className="rounded-xl border border-border/30 bg-card">
         {isPending ? (
           <AdminRowsSkeleton rows={8} label="Loading tags" />
+        ) : isError && !fetchRes ? (
+          <AdminLoadError
+            message="Your tags could not be loaded."
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+          />
         ) : sortedTags.length === 0 ? (
           <div className="p-12 text-center">
             <p className="text-sm text-muted-foreground">No tags found. Create tags to organize products.</p>
@@ -174,7 +193,11 @@ export default function AdminTagsPageClient() {
         <DialogContent title={dialogTitle} className="max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border-border/50 bg-card p-4 sm:max-w-md sm:p-6">
           <DialogHeader className="mb-4">
             <div className="text-xl font-semibold text-foreground">{dialogTitle}</div>
-            <DialogDescription>The store generates the tag slug from its name.</DialogDescription>
+            <DialogDescription>
+              {formData.id
+                ? 'Renaming a tag keeps its slug, so existing links still work.'
+                : 'The store generates the tag slug from its name.'}
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -205,6 +228,7 @@ export default function AdminTagsPageClient() {
                 placeholder="e.g. Holographic"
               />
             </div>
+            <ErrorAlert message={saveError} />
             <DialogFooter className="mt-6 flex-col-reverse gap-2 border-t border-border/20 pt-4 sm:flex-row">
               <Button
                 type="button"

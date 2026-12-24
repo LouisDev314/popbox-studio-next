@@ -57,7 +57,7 @@ const HEADER_CONTROL_CLASS_NAME =
   'relative inline-flex size-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 const HEADER_ACTION_CLASS_NAME = cn(
   HEADER_CONTROL_CLASS_NAME,
-  'text-muted-foreground xl:size-auto xl:border xl:border-transparent xl:p-2',
+  'text-muted-foreground xl:size-auto xl:border xl:border-border xl:p-2',
 );
 
 interface IStoreHeaderActionsProps {

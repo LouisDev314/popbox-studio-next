@@ -31,6 +31,8 @@ const Toaster = ({
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
+          // Sonner's own amber is only 3:1 on its pale background.
+          "--warning-text": "hsl(28 85% 30%)",
           "--radius": "16px", // or var(--radius)
         } as React.CSSProperties
       }

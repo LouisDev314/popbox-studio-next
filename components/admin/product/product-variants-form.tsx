@@ -3,8 +3,10 @@
 import { useId, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Plus, Save, Star, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import MutationConfigs from '@/configs/api/mutation-config';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import type {
   IAdminProductEditor,
   IAdminProductVariant,
@@ -15,10 +17,16 @@ import { Input } from '@/components/ui/input';
 import { NumericInput } from '@/components/ui/numeric-input';
 import {
   parsePriceToCents,
+  parseRequiredPriceToCents,
   parseWholeNumber,
+  PRICE_REQUIRED_MESSAGE,
   toNullableText,
 } from '@/utils/admin';
-import { getProductVariantErrorMessage } from '@/utils/api-errors';
+import {
+  getApiErrorNumber,
+  getProductVariantErrorCode,
+  getProductVariantErrorMessage,
+} from '@/utils/api-errors';
 import { adminProductKeys } from '@/lib/admin-query-keys';
 
 type VariantDraft = {
@@ -41,6 +49,33 @@ function createDraft(variant?: IAdminProductVariant): VariantDraft {
   };
 }
 
+/** Takes fresh server values for every field the admin has not touched. */
+function mergeSavedVariant(draft: VariantDraft, previous: VariantDraft, next: VariantDraft): VariantDraft {
+  return {
+    name: draft.name === previous.name ? next.name : draft.name,
+    sku: draft.sku === previous.sku ? next.sku : draft.sku,
+    price: draft.price === previous.price ? next.price : draft.price,
+    onHand: draft.onHand === previous.onHand ? next.onHand : draft.onHand,
+    lowStockThreshold: draft.lowStockThreshold === previous.lowStockThreshold
+      ? next.lowStockThreshold
+      : draft.lowStockThreshold,
+    isActive: draft.isActive === previous.isActive ? next.isActive : draft.isActive,
+  };
+}
+
+/** `baseOnHand` is the stock number the admin started from, which may be older than the variant's. */
+function getVariantChanges(draft: VariantDraft, variant: IAdminProductVariant, baseOnHand: number) {
+  const details = draft.name.trim() !== variant.name
+    || toNullableText(draft.sku) !== variant.sku
+    || parsePriceToCents(draft.price) !== variant.priceCents
+    || draft.isActive !== variant.isActive;
+  const stock = draft.onHand === '' || parseWholeNumber(draft.onHand) !== baseOnHand;
+  const threshold = draft.lowStockThreshold === ''
+    || parseWholeNumber(draft.lowStockThreshold) !== variant.inventory.lowStockThreshold;
+
+  return { stock, threshold, inventory: stock || threshold, any: details || stock || threshold };
+}
+
 function normalizedText(value: string): string {
   return value.trim().toLocaleLowerCase();
 }
@@ -55,6 +90,29 @@ async function invalidateVariantQueries(
   ]);
 }
 
+/** The edits to one variant, kept in step with the saved variant without losing what was typed. */
+function useVariantDraft(variant: IAdminProductVariant) {
+  const [draft, setDraft] = useState(() => createDraft(variant));
+  const [syncedVariant, setSyncedVariant] = useState(variant);
+  // The stock number the admin is looking at. Saving sends it along, so a sale
+  // made in the meantime is reported instead of being overwritten.
+  const [baseOnHand, setBaseOnHand] = useState(variant.inventory.onHand);
+
+  if (syncedVariant !== variant) {
+    const previousDraft = { ...createDraft(syncedVariant), onHand: String(baseOnHand) };
+    setSyncedVariant(variant);
+    setDraft(mergeSavedVariant(draft, previousDraft, createDraft(variant)));
+    if (draft.onHand === previousDraft.onHand) setBaseOnHand(variant.inventory.onHand);
+  }
+
+  const showSavedStock = (onHand: number) => {
+    setBaseOnHand(onHand);
+    setDraft((current) => ({ ...current, onHand: String(onHand) }));
+  };
+
+  return { baseOnHand, changes: getVariantChanges(draft, variant, baseOnHand), draft, setDraft, showSavedStock };
+}
+
 function VariantEditor(props: {
   index: number;
   productId: string;
@@ -64,11 +122,13 @@ function VariantEditor(props: {
   onMove: (index: number, direction: -1 | 1) => void;
 }) {
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState(() => createDraft(props.variant));
+  const { baseOnHand, changes, draft, setDraft, showSavedStock } = useVariantDraft(props.variant);
   const [detailsFeedback, setDetailsFeedback] = useState<string | null>(null);
   const [inventoryFeedback, setInventoryFeedback] = useState<string | null>(null);
   const detailsFeedbackId = useId();
   const inventoryFeedbackId = useId();
+
+  useUnsavedChangesGuard(changes.any);
 
   const detailsMutation = useCustomizeMutation<
     IAdminProductVariant,
@@ -78,6 +138,7 @@ function VariantEditor(props: {
     onSuccess: () => {
       setDetailsFeedback(null);
       void invalidateVariantQueries(queryClient, props.productId);
+      toast.success('Variant details saved.');
     },
     onError: (error) => {
       setDetailsFeedback(getProductVariantErrorMessage(
@@ -89,11 +150,28 @@ function VariantEditor(props: {
 
   const inventoryMutation = useCustomizeMutation({
     mutationFn: MutationConfigs.updateAdminProductVariantInventory,
-    onSuccess: () => {
+    onSuccess: (response) => {
       setInventoryFeedback(null);
+      showSavedStock(response.data.data.onHand);
       void invalidateVariantQueries(queryClient, props.productId);
+      toast.success('Inventory saved.');
     },
     onError: (error) => {
+      const currentOnHand = getApiErrorNumber(error, 'onHand');
+
+      if (getProductVariantErrorCode(error) === 'PRODUCT_VARIANT_STOCK_CHANGED' && currentOnHand !== null) {
+        setInventoryFeedback(
+          `Stock changed from ${baseOnHand} to ${currentOnHand} while you were editing, so your ${draft.onHand} was not saved. On hand now shows ${currentOnHand}. Enter the right number, then save again.`,
+        );
+        toast.warning(`Stock changed from ${baseOnHand} to ${currentOnHand}`, {
+          description: `Your ${draft.onHand} was not saved. Check On hand, then save again.`,
+          duration: 10_000,
+        });
+        showSavedStock(currentOnHand);
+        void invalidateVariantQueries(queryClient, props.productId);
+        return;
+      }
+
       setInventoryFeedback(getProductVariantErrorMessage(
         error,
         'Unable to update variant inventory. Please try again.',
@@ -159,13 +237,20 @@ function VariantEditor(props: {
       return;
     }
 
+    const priceCents = parseRequiredPriceToCents(draft.price);
+
+    if (priceCents === null) {
+      setDetailsFeedback(PRICE_REQUIRED_MESSAGE);
+      return;
+    }
+
     detailsMutation.mutation({
       productId: props.productId,
       variantId: props.variant.id,
       data: {
         name: draft.name.trim(),
         sku: toNullableText(draft.sku),
-        priceCents: parsePriceToCents(draft.price),
+        priceCents,
         isActive: draft.isActive,
       },
     });
@@ -173,12 +258,18 @@ function VariantEditor(props: {
 
   const saveInventory = () => {
     setInventoryFeedback(null);
+
+    if (draft.onHand === '' || draft.lowStockThreshold === '') {
+      setInventoryFeedback('Enter a number for On hand and Low-stock threshold. Use 0 if there is none.');
+      return;
+    }
+
     inventoryMutation.mutation({
       productId: props.productId,
       variantId: props.variant.id,
       data: {
-        onHand: parseWholeNumber(draft.onHand),
-        lowStockThreshold: parseWholeNumber(draft.lowStockThreshold),
+        ...(changes.stock ? { onHand: parseWholeNumber(draft.onHand), expectedOnHand: baseOnHand } : {}),
+        ...(changes.threshold ? { lowStockThreshold: parseWholeNumber(draft.lowStockThreshold) } : {}),
       },
     });
   };
@@ -269,6 +360,7 @@ function VariantEditor(props: {
           <Input
             value={draft.price}
             inputMode="decimal"
+            aria-invalid={detailsFeedback === PRICE_REQUIRED_MESSAGE}
             aria-describedby={detailsFeedback ? detailsFeedbackId : undefined}
             onChange={(event) => {
               if (/^\d*\.?\d*$/.test(event.target.value)) {
@@ -343,19 +435,20 @@ function VariantEditor(props: {
           </label>
           <div className="space-y-1.5 text-sm">
             <span className="font-medium">Reserved</span>
-            <div className="flex h-10 items-center rounded-md border border-input bg-muted px-3">
+            <div className="flex h-10 items-center rounded-md border border-border bg-muted px-3">
               {props.variant.inventory.reserved}
             </div>
           </div>
           <div className="space-y-1.5 text-sm">
             <span className="font-medium">Available</span>
-            <div className="flex h-10 items-center rounded-md border border-input bg-muted px-3">
+            <div className="flex h-10 items-center rounded-md border border-border bg-muted px-3">
               {props.variant.inventory.available}
             </div>
           </div>
         </div>
         <ErrorAlert
           id={inventoryFeedbackId}
+          title="Inventory not saved"
           className="mt-4"
           message={inventoryFeedback}
         />
@@ -364,7 +457,7 @@ function VariantEditor(props: {
           size="sm"
           variant="outline"
           className="mt-4"
-          disabled={inventoryMutation.isPending}
+          disabled={inventoryMutation.isPending || !changes.inventory}
           onClick={saveInventory}
         >
           <Save className="mr-1.5 size-4" />
@@ -389,6 +482,8 @@ export function ProductVariantsForm({ product }: { product: IAdminProductEditor 
   const [isReordering, setIsReordering] = useState(false);
   const feedbackId = useId();
   const addVariantFormId = useId();
+
+  useUnsavedChangesGuard(showAddForm && Boolean(newDraft.name || newDraft.sku || newDraft.price));
 
   const createMutation = useCustomizeMutation({
     mutationFn: MutationConfigs.createAdminProductVariant,
@@ -433,12 +528,19 @@ export function ProductVariantsForm({ product }: { product: IAdminProductEditor 
       return;
     }
 
+    const priceCents = parseRequiredPriceToCents(newDraft.price);
+
+    if (priceCents === null) {
+      setFeedback(PRICE_REQUIRED_MESSAGE);
+      return;
+    }
+
     createMutation.mutation({
       productId: product.id,
       data: {
         name,
         sku,
-        priceCents: parsePriceToCents(newDraft.price),
+        priceCents,
         isActive: newDraft.isActive,
         sortOrder: variants.length,
         inventory: {
@@ -580,6 +682,7 @@ export function ProductVariantsForm({ product }: { product: IAdminProductEditor 
                 <Input
                   id={`${addVariantFormId}-price`}
                   aria-describedby={`${addVariantFormId}-price-help${feedback ? ` ${feedbackId}` : ''}`}
+                  aria-invalid={feedback === PRICE_REQUIRED_MESSAGE}
                   className="pl-7"
                   inputMode="decimal"
                   placeholder="0.00"

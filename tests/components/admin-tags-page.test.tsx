@@ -7,6 +7,7 @@ import MutationConfigs from '@/configs/api/mutation-config';
 import QueryConfigs from '@/configs/api/query-config';
 import type { IBaseApiResponse } from '@/interfaces/api-response';
 import type { ITag } from '@/interfaces/product';
+import { createApiError } from '../api-error';
 import { renderWithProviders } from '../test-utils';
 
 const tag: ITag = { id: 'tag-audit', name: 'Audit Series', slug: 'audit-series', tagType: 'series' };
@@ -57,5 +58,34 @@ describe('AdminTagsPageClient', () => {
     expect(update.mock.calls[0]?.[0]).toEqual({
       id: tag.id, data: { name: 'Audit Category', tagType: 'category' },
     });
+  });
+
+  it('says the tags could not be loaded instead of showing an empty list', async () => {
+    vi.mocked(QueryConfigs.fetchAdminTags).mockRejectedValue(createApiError(429, null, 'Too many requests.'));
+    renderWithProviders(<AdminTagsPageClient />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your tags could not be loaded.');
+    expect(screen.queryByText(/no tags/i)).not.toBeInTheDocument();
+
+    vi.mocked(QueryConfigs.fetchAdminTags).mockResolvedValue(response([tag]));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('row', { name: /Audit Series/ })).toBeInTheDocument();
+  });
+
+  it('keeps the dialog and the typed name when a save fails', async () => {
+    vi.spyOn(MutationConfigs, 'createAdminTag').mockRejectedValue(
+      createApiError(409, null, 'A tag with this name already exists.'),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<AdminTagsPageClient />);
+
+    await user.click(screen.getByRole('button', { name: 'New Tag' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Create Tag' }));
+    await user.selectOptions(dialog.getByRole('combobox', { name: 'Tag Type' }), 'series');
+    await user.type(dialog.getByRole('textbox', { name: 'Name' }), 'Audit Series');
+    await user.click(dialog.getByRole('button', { name: 'Save Tag' }));
+
+    expect(await dialog.findByText('A tag with this name already exists.')).toBeInTheDocument();
+    expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Audit Series');
   });
 });

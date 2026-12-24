@@ -40,7 +40,7 @@ function FilterOptionButton(props: IFilterOptionButtonProps) {
       aria-pressed={props.isSelected}
       onClick={props.onClick}
       className={cn(
-        'cursor-pointer inline-flex min-h-11 max-w-full shrink-0 items-center justify-center rounded-full border px-4 py-2.5 text-sm font-medium leading-none whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70',
+        'cursor-pointer inline-flex min-h-11 max-w-full shrink-0 items-center justify-center rounded-full border px-4 py-2.5 text-sm font-medium leading-none whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         props.isSelected
           ? 'border-primary/35 bg-primary/10 text-primary-strong shadow-[0_18px_30px_-24px_hsl(var(--primary)/0.32)]'
           : 'border-border/70 bg-background text-foreground hover:border-primary/20 hover:bg-primary/5',
@@ -80,8 +80,8 @@ function TagCheckboxRow(props: ITagCheckboxRowProps) {
         onCheckedChange={props.onChange}
         className={cn(
           props.variant === 'drawer'
-            ? 'size-5 shrink-0 rounded-[6px] border-border/80 data-[checked]:border-primary data-[checked]:bg-primary data-[checked]:text-primary-foreground [&_[data-slot=checkbox-indicator]>svg]:size-3.5'
-            : 'shrink-0 border-border/80 data-[checked]:border-primary data-[checked]:bg-primary data-[checked]:text-primary-foreground',
+            ? 'size-5 shrink-0 rounded-[6px] data-[checked]:border-primary data-[checked]:bg-primary data-[checked]:text-primary-foreground [&_[data-slot=checkbox-indicator]>svg]:size-3.5'
+            : 'shrink-0 data-[checked]:border-primary data-[checked]:bg-primary data-[checked]:text-primary-foreground',
         )}
       />
       <span className="min-w-0 flex-1 leading-snug">{props.label}</span>
@@ -109,7 +109,7 @@ function SelectedFilterChips(props: ISelectedFilterChipsProps) {
             type="button"
             onClick={() => props.onTagToggle(tag.slug)}
             className={cn(
-              'inline-flex items-center gap-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 cursor-pointer',
+              'inline-flex items-center gap-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer',
               props.isDrawer
                 ? 'rounded-full bg-muted px-3 py-1.5 text-foreground hover:bg-muted/80'
                 : 'rounded-full border border-border/70 bg-background px-3.5 py-2 text-foreground hover:bg-accent',

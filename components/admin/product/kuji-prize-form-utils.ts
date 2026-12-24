@@ -252,6 +252,7 @@ export function buildKujiPrizeUpdatePayload(
 
   if (formData.remainingQuantity !== null && formData.remainingQuantity !== originalPrize.remainingQuantity) {
     payload.remainingQuantity = formData.remainingQuantity;
+    payload.expectedRemainingQuantity = originalPrize.remainingQuantity;
   }
 
   if (formData.sortOrder !== null && formData.sortOrder !== originalPrize.sortOrder) {

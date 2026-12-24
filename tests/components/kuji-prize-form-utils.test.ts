@@ -74,4 +74,15 @@ describe('kuji-prize-form-utils', () => {
       'A prize with this code already exists for this product. Use a unique prize code.',
     );
   });
+
+  it('sends the quantity it started from only when the remaining quantity changes', () => {
+    const prize = createPrize();
+    const build = (changes: { remainingQuantity?: string; name?: string }) => buildKujiPrizeUpdatePayload(
+      prize,
+      normalizeKujiPrizeFormData({ ...createKujiPrizeFormData(prize), ...changes }),
+    );
+
+    expect(build({ remainingQuantity: '6' })).toEqual({ remainingQuantity: 6, expectedRemainingQuantity: 8 });
+    expect(build({ name: 'Kuromi Mug' })).toEqual({ name: 'Kuromi Mug' });
+  });
 });

@@ -67,7 +67,7 @@ import {
 } from '@/utils/phone';
 
 const invalidControlClassName =
-  '!border-destructive/80 focus-visible:!border-destructive focus-visible:!ring-destructive/20';
+  '!border-destructive/80 focus-visible:!border-destructive focus-visible:!ring-destructive';
 
 const checkoutFormSchema = z.object({
   customerNote: z.string().trim().max(200, 'Order note must be 200 characters or fewer.').optional(),
@@ -1319,8 +1319,8 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                           aria-invalid={fieldState.invalid}
                           aria-describedby={fieldState.invalid ? 'checkout-province-error' : undefined}
                           className={cn(
-                            'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50',
-                            fieldState.invalid && 'border-destructive/80 focus:border-destructive focus:ring-destructive/20',
+                            'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+                            fieldState.invalid && invalidControlClassName,
                           )}
                           onBlur={field.onBlur}
                           onChange={(event) => {
