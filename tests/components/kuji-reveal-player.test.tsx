@@ -76,7 +76,7 @@ describe('KujiRevealPlayer', () => {
     const onComplete = vi.fn();
     render(<KujiRevealPlayer onComplete={onComplete} />);
     fireEvent.playing(screen.getByTestId('kuji-reveal-video'));
-    act(() => vi.advanceTimersByTime(11999));
+    act(() => vi.advanceTimersByTime(13999));
     expect(onComplete).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
     expect(onComplete).toHaveBeenCalledTimes(1);

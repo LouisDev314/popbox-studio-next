@@ -2,20 +2,18 @@
 Kuji Reveal — post-processing for the rendered frames (runs inside Blender's Python: numpy + OpenImageIO).
 
     blender -b --factory-startup -P blender/post.py -- --in out/frames/desktop --out out/post/desktop \
-        --meta out/meta-desktop.json [--frames 1-360]
+        --meta out/meta-desktop.json [--frames 1-363]
 
 Per frame: soft bloom, light rays streaming from the opened ticket, a warm lift of the room as the light
 grows, a vignette that dissolves toward the end, and a cross-fade into the exact result-screen gradient.
-From T_WHITE on, the frame IS the gradient (#faf8f3 → #f6f3ec → #f3efe6), so the site can cut to its UI
+From the end of the push onward, the frame IS the gradient (#faf8f3 → #f6f3ec → #f3efe6), so the site can cut to its UI
 without any visible change. Deterministic: no random state.
 """
-import sys, os, json, math
+import sys, os, json
 import numpy as np
 import OpenImageIO as oiio
 from OpenImageIO import ImageBuf, ImageSpec, ImageBufAlgo as IBA
 
-FPS = 60
-T_PEEL, T_DETACH, T_PUSH, T_WHITE = 3.72, 4.90, 4.78, 5.45
 RESULT = [(0.0, (0xfa, 0xf8, 0xf3)), (0.48, (0xf6, 0xf3, 0xec)), (1.0, (0xf3, 0xef, 0xe6))]
 
 def args():
@@ -72,42 +70,62 @@ def rays(mask, cx, cy, steps=28, spread=0.045):
     out = IBA.convolve(out, IBA.make_kernel('gaussian', 5, 5))
     return IBA.resize(out, roi=oiio.ROI(0, w, 0, h, 0, 1, 0, 3)).get_pixels(oiio.FLOAT)
 
-def process(img, t, meta, plate):
+def process(img, t, meta, plate, timing):
     h, w = img.shape[:2]
-    leak = smooth(seg(t, T_PEEL + 0.08, T_DETACH))
-    climax = ease_in(seg(t, T_PUSH, T_WHITE), 1.5)
-    fade = smoother(seg(t, T_WHITE - 0.36, T_WHITE))
+    peel, detach, push, white = (timing[k] for k in ('peel','detach','push','white'))
+    leak = smooth(seg(t, peel + 0.14, detach))
+    climax = ease_in(seg(t, push, white), 1.5)
+    fade = smoother(seg(t, white - 0.48, white))
     lin = to_lin(img)
+    yy, xx = np.ogrid[0:h, 0:w]
+    yy, xx = yy.astype(np.float32), xx.astype(np.float32)
+    # Short, warm light leaks at the two physical openings. Positions come from the scene camera.
+    rise = timing['rise']
+    launch = smooth(seg(t, rise - 0.19, rise + 0.035)) * (1 - smooth(seg(t, rise + 0.035, rise + 0.41)))
+    lift = smooth(seg(t, peel + 0.09, peel + 0.36)) * (1 - smooth(seg(t, detach - 0.61, detach)))
+    if launch or lift:
+        u, v = meta['slit'] if launch else meta['fold']
+        dx, dy = (xx - u*w) / min(h,w), (yy - v*h) / min(h,w)
+        distance = dx*dx + dy*dy
+        core = np.exp(-distance / 0.00072)
+        haze = np.exp(-distance / 0.028)
+        line = np.exp(-dx*dx / 0.032 - dy*dy / 0.000075)
+        flare = (0.46*launch + 0.7*lift) * (0.9*core + 0.42*haze + 0.28*line)
+        lin += flare[:, :, None] * np.array([1, 0.69, 0.42], np.float32)
     # bloom
     lum = lin.mean(axis=2, keepdims=True)
-    bright = np.clip(lin - 0.80, 0, None) * (lum > 0.80)
+    bright = np.clip(lin - 0.74, 0, None) * (lum > 0.68)
     if bright.max() > 0:
         b1 = blur_small(bright, 8); b2 = blur_small(bright, 24, 3)
-        lin = lin + (0.25 + 0.5 * leak + 1.2 * climax) * (0.6 * b1 + 0.8 * b2)
+        lin = lin + (0.38 + 0.72 * leak + 0.85 * climax) * (0.6 * b1 + 0.8 * b2)
     # light rays from the opened ticket (only once it is open)
-    if leak > 0 and meta and meta['z'] > 0:
-        cx, cy = meta['x'] * w, meta['y'] * h
+    if leak > 0:
+        cx, cy = meta['center'][0] * w, meta['center'][1] * h
         src = np.clip(lin - 0.72, 0, None) * np.array([1.0, 0.92, 0.80], np.float32)
         r = rays(src, cx, cy)
         lin = lin + (0.55 * leak + 1.6 * climax) * r
     # room warms and lifts toward the result cream as the light takes over
-    warm = smooth(seg(t, 4.2, T_WHITE))
+    warm = smooth(seg(t, peel + 0.42, white))
     cream = to_lin(plate)
     lin = lin * (1 - 0.5 * warm * climax) + cream * (0.5 * warm * climax) + cream * 0.25 * climax
     # vignette that dissolves into the even result plate
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     rr = ((xx / w - 0.5) ** 2 + (yy / h - 0.5) ** 2) * 2.0
-    lin = lin * (1 - 0.22 * rr[:, :, None] * (1 - warm))
-    out = to_srgb(lin / (1 + np.maximum(lin - 1, 0)))     # soft shoulder above 1
+    lin = lin * (1 - 0.32 * rr[:, :, None] * (1 - warm))
+    # Compress highlights smoothly and tint their peak toward the result colour.
+    # Hard clipping here would turn the whole screen pure white before fading back to cream.
+    ceiling = 1.0 + (cream - 1.0) * smooth(seg(t, push, white - 0.12))
+    span = ceiling - 0.78
+    excess = np.maximum(lin - 0.78, 0)
+    out = to_srgb(np.minimum(lin, 0.78) + span * (1 - np.exp(-excess / span)))
     out = out * (1 - fade) + plate * fade
     return out
 
 def main():
     a = args()
     files = sorted(f for f in os.listdir(a['in']) if f.endswith('.png'))
-    meta = {}
-    if a['meta'] and os.path.exists(a['meta']):
-        meta = {m['f']: m for m in json.load(open(a['meta']))}
+    with open(a['meta']) as fh: data = json.load(fh)
+    timing = data['timeline']
+    meta = {m['f']: m for m in data['frames']}
     want = None
     if a['frames']:
         want = set()
@@ -120,12 +138,12 @@ def main():
     for fn in files:
         f = int(fn[:4])
         if want and f not in want: continue
-        t = (f - 1) / FPS
+        t = (f - 1) / data['fps']
         buf = ImageBuf(os.path.join(a['in'], fn))
         img = buf.get_pixels(oiio.FLOAT)[:, :, :3]
         h, w = img.shape[:2]
         if plate is None: plate = result_plate(w, h)
-        out = plate if t >= T_WHITE else process(img, t, meta.get(f), plate)
+        out = plate if t >= timing['white'] else process(img, t, meta[f], plate, timing)
         # 8-bit with ordered dither so the cream gradient never bands
         q = np.clip(out * 255.0 + (((np.indices((h, w)).sum(axis=0) % 2) - 0.5) * 0.5)[:, :, None], 0, 255)
         q = np.round(q).astype(np.uint8)

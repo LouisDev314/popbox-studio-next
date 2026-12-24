@@ -12,7 +12,7 @@
 <script type="module">
 const FONT = '"Zen Maru Gothic", sans-serif';
 const C = {
-  ivory: '#fbf6ee', ivory2: '#f4ece0', pink: '#ec8fb2', pinkDeep: '#c4577f', pinkLight: '#f8cddd',
+  ivory: '#fff5ee', pink: '#e55882', pinkDeep: '#ae274e', pinkLight: '#ffb1c3',
   plum: '#7e3b60', ink: '#3a2a30', white: '#fffaf3',
 };
 
@@ -78,6 +78,44 @@ function petals(ctx, w, h, seed, color, n, rmin, rmax) {
   for (let i = 0; i < n; i++) { sakura(ctx, r() * w, r() * h, rmin + r() * (rmax - rmin), r() * 6.28); ctx.fill(); }
 }
 
+// The ticket's die-cut panel, in ticket pixels. scene.py cuts the same outline into the paper (tex/panel.json).
+const TICKET = { W: 2400, H: 1600 };
+const PANEL = { x0: 440, x1: 2225, y0: 205, y1: 1395, cy: 800, corner: 74, reach: 300, tip: 238, nibs: [] };
+/** Outline of the panel, clockwise from the top left. Each side is a row of shallow scallops that meet at a paper bridge. */
+function panelOutline(inset = 0) {
+  const { cy, corner, reach, tip } = PANEL, pts = [], nibs = [];
+  const x0 = PANEL.x0 + inset, x1 = PANEL.x1 - inset, y0 = PANEL.y0 + inset, y1 = PANEL.y1 - inset;
+  const side = (ax, ay, bx, by, n) => {
+    const nx = (by - ay) / Math.hypot(bx - ax, by - ay), ny = -(bx - ax) / Math.hypot(bx - ax, by - ay);
+    for (let i = 0; i < n; i++) for (let j = 0; j < 12; j++) {
+      const k = (i + j / 12) / n, u = j / 12, bulge = inset ? 0 : 20 * (4 * u * (1 - u)) ** 0.55;
+      pts.push([ax + (bx - ax) * k + nx * bulge, ay + (by - ay) * k + ny * bulge]);
+      if (j === 0) nibs.push(pts.at(-1));
+    }
+  };
+  side(x0 + corner, y0, x1 - corner, y0, 6);
+  side(x1 - corner, y0, x1, y0 + corner, 1);
+  side(x1, y0 + corner, x1, y1 - corner, 4);
+  side(x1, y1 - corner, x1 - corner, y1, 1);
+  side(x1 - corner, y1, x0 + corner, y1, 6);
+  side(x0 + corner, y1, x0, y1 - corner, 1);
+  side(x0, y1 - corner, x0, cy + reach, 1);
+  const lip = tip + inset * 1.5, q = 2 * lip - x0;                    // quadratic through the tip of the pull tab
+  for (let j = 0; j < 32; j++) {
+    const u = j / 32, v = 1 - u;
+    pts.push([v * v * x0 + 2 * u * v * q + u * u * x0, v * v * (cy + reach) + 2 * u * v * cy + u * u * (cy - reach)]);
+  }
+  side(x0, cy - reach, x0, y0 + corner, 1);
+  side(x0, y0 + corner, x0 + corner, y0, 1);
+  if (!inset) PANEL.nibs = nibs;
+  return pts;
+}
+function panelPath(inset) {
+  const p = new Path2D(); panelOutline(inset).forEach(([a, b], i) => i ? p.lineTo(a, b) : p.moveTo(a, b)); p.closePath();
+  return p;
+}
+panelOutline();
+
 function vtext(ctx, str, x, y, size, gap = 1.08) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   [...str].forEach((ch, i) => ctx.fillText(ch, x, y + i * size * gap));
@@ -86,56 +124,51 @@ function vtext(ctx, str, x, y, size, gap = 1.08) {
 const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
 async function build() {
-  await document.fonts.load(`700 40px ${FONT}`, '一番くじ券めくる');
+  await document.fonts.load(`700 40px ${FONT}`, '一番くじ券ここからめくる');
   const logo = await load('../assets/store-logo.png');
   const out = {};
 
-  // ---------- Ticket front (outer cover print), 3:2 landscape ----------
+  // ---------- Ticket front, 3:2 landscape: a printed frame around a die-cut panel, like a real kuji ticket ----------
   {
-    const W = 2400, H = 1600, [c, x] = mk(W, H);
-    paper(x, W, H, 11, C.ivory, 0.045);
-    const tabW = W * 0.13;            // pull tab on the right short edge
-    const bodyW = W - tabW;
-    // pink header wash on body
-    const g = x.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, 'rgba(248,205,221,0.55)'); g.addColorStop(0.35, 'rgba(248,205,221,0.0)');
-    x.fillStyle = g; x.fillRect(0, 0, bodyW, H);
-    petals(x, bodyW, H, 21, 'rgba(236,143,178,0.09)', 46, 30, 70);
-    const m = H * 0.07;
-    x.strokeStyle = C.pink; x.lineWidth = H * 0.014;
-    notched(x, m, m, bodyW - m * 1.4, H - 2 * m, H * 0.07); x.stroke();
-    x.lineWidth = H * 0.005;
-    notched(x, m + H * 0.032, m + H * 0.032, bodyW - m * 1.4 - H * 0.064, H - 2 * m - H * 0.064, H * 0.05); x.stroke();
-    halftone(x, m + H * 0.08, m + H * 0.08, 1, 1, H * 0.25, H * 0.022, 'rgba(236,143,178,0.45)');
-    halftone(x, bodyW - m * 0.4 - H * 0.08, H - m - H * 0.08, -1, -1, H * 0.25, H * 0.022, 'rgba(236,143,178,0.45)');
-    // logo
-    const lw = bodyW * 0.62, lh = lw * logo.height / logo.width;
-    x.drawImage(logo, bodyW * 0.08, H * 0.5 - lh / 2 - H * 0.04, lw, lh);
-    // vertical 一番くじ券
-    x.fillStyle = C.pinkDeep; x.font = `700 ${H * 0.13}px ${FONT}`;
-    vtext(x, '一番くじ券', bodyW * 0.80, H * 0.22, H * 0.13, 1.06);
-    // bottom small print
-    x.font = `700 ${H * 0.042}px ${FONT}`; x.textAlign = 'left'; x.fillStyle = C.plum;
-    x.fillText('POPBOX STUDIO', bodyW * 0.09, H - m - H * 0.075);
-    x.textAlign = 'right'; x.fillText('★ 一番くじ ★', bodyW * 0.70, H - m - H * 0.075);
-    // tab: pink field, perforation, arrow + めくる
-    x.fillStyle = C.pink; x.fillRect(bodyW, 0, tabW, H);
-    paperTint(x, bodyW, 0, tabW, H);
-    x.strokeStyle = 'rgba(255,250,243,0.95)'; x.lineWidth = H * 0.008; x.setLineDash([H * 0.018, H * 0.014]);
-    x.beginPath(); x.moveTo(bodyW + H * 0.006, H * 0.03); x.lineTo(bodyW + H * 0.006, H * 0.97); x.stroke(); x.setLineDash([]);
-    x.fillStyle = C.white; x.font = `700 ${H * 0.075}px ${FONT}`;
-    vtext(x, 'めくる', bodyW + tabW / 2, H * 0.36, H * 0.075, 1.12);
-    // arrow pointing left (peel direction)
-    const ay = H * 0.72, ax = bodyW + tabW / 2;
-    x.beginPath(); x.moveTo(ax - tabW * 0.3, ay); x.lineTo(ax + tabW * 0.05, ay - H * 0.06); x.lineTo(ax + tabW * 0.05, ay + H * 0.06); x.closePath(); x.fill();
-    x.fillRect(ax, ay - H * 0.022, tabW * 0.28, H * 0.044);
+    const W = TICKET.W, H = TICKET.H, [c, x] = mk(W, H);
+    paper(x, W, H, 11, C.pinkLight, 0.045);
+    petals(x, W, H, 17, 'rgba(255,245,238,0.42)', 90, 26, 58);
+    const { x0, x1, y0, y1, cy, reach } = PANEL;
+    // Pill on the left edge: "peel from here".
+    x.fillStyle = C.ivory; x.beginPath(); x.roundRect(62, cy - 520, 134, 1040, 67); x.fill();
+    x.fillStyle = C.pinkDeep; x.font = `700 104px ${FONT}`;
+    vtext(x, 'ここからめくる', 129, cy - 396, 104, 1.27);
+    // The panel, held by small paper bridges along the cut.
+    const cut = panelPath();
+    x.save(); x.clip(cut);
+    x.fillStyle = C.ivory; x.fillRect(0, 0, W, H);
+    petals(x, W, H, 21, 'rgba(236,143,178,0.10)', 60, 30, 70);
+    halftone(x, x0, y0, 1, 1, H * 0.36, H * 0.018, '#ffb6c8');
+    halftone(x, x1, y1, -1, -1, H * 0.36, H * 0.018, '#ffb6c8');
+    // Pull tab: an eye-shaped lip with a curled arrow.
+    x.fillStyle = C.pinkDeep; x.beginPath(); x.moveTo(0, cy - reach); x.lineTo(x0, cy - reach);
+    x.quadraticCurveTo(x0 + 205, cy, x0, cy + reach); x.lineTo(0, cy + reach); x.closePath(); x.fill();
+    x.strokeStyle = C.ivory; x.lineWidth = 34; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(x0 - 62, cy + 92); x.bezierCurveTo(x0 - 96, cy - 34, x0 - 44, cy - 62, x0 + 22, cy - 58); x.stroke();
+    x.fillStyle = C.ivory; x.beginPath(); x.moveTo(x0 + 82, cy - 56); x.lineTo(x0 + 2, cy - 124); x.lineTo(x0 + 6, cy + 14); x.closePath(); x.fill();
+    const mid = (x0 + 120 + x1) / 2, lw = (x1 - x0) * 0.80, lh = lw * logo.height / logo.width;
+    x.drawImage(logo, mid - lw / 2, H * 0.445 - lh / 2, lw, lh);
+    x.fillStyle = C.pinkDeep; x.font = `700 ${H * 0.078}px ${FONT}`;
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('一 番 く じ 券', mid, H * 0.775);
+    for (const side of [-1, 1]) { sakura(x, mid + side * 480, H * 0.775, 46); x.fill(); }
+    x.restore();
+    // The cut itself: a fine groove, interrupted where the bridges hold.
+    x.lineJoin = 'round'; x.strokeStyle = 'rgba(126,40,72,0.62)'; x.lineWidth = 7; x.stroke(cut);
+    for (const [nx, ny] of PANEL.nibs) { x.fillStyle = '#ffd9de'; x.beginPath(); x.arc(nx, ny, 10, 0, Math.PI * 2); x.fill(); }
     out.ticket_front = c;
   }
 
   // ---------- Inside of the cover (back of the peeled layer) ----------
   {
     const W = 1200, H = 800, [c, x] = mk(W, H);
-    paper(x, W, H, 31, '#f6efe4', 0.05);
+    paper(x, W, H, 31, '#fac3c9', 0.05);
+    petals(x, W, H, 43, 'rgba(255,250,243,0.48)', 56, 16, 44);
     // glue band around the perimeter (slightly darker, matte)
     x.strokeStyle = 'rgba(190,170,150,0.22)'; x.lineWidth = H * 0.06;
     x.strokeRect(H * 0.03, H * 0.03, W - H * 0.06, H - H * 0.06);
@@ -144,102 +177,131 @@ async function build() {
 
   // ---------- Inner card face (revealed; glows). Blank by design: no letter, no rank. ----------
   {
-    const W = 2400, H = 1600, [c, x] = mk(W, H);
+    const W = TICKET.W, H = TICKET.H, [c, x] = mk(W, H);
     paper(x, W, H, 41, C.white, 0.03, 1200);
-    const m = H * 0.06;
-    x.strokeStyle = 'rgba(236,143,178,0.8)'; x.lineWidth = H * 0.008;
-    notched(x, m, m, W - 2 * m, H - 2 * m, H * 0.06); x.stroke();
-    x.lineWidth = H * 0.003;
-    notched(x, m + H * 0.025, m + H * 0.025, W - 2 * m - H * 0.05, H - 2 * m - H * 0.05, H * 0.045); x.stroke();
+    x.strokeStyle = 'rgba(236,143,178,0.8)'; x.lineWidth = 11; x.stroke(panelPath(58));
+    x.lineWidth = 5; x.stroke(panelPath(92));
     out.inner_face = c;
   }
 
   // ---------- Back of the ticket (inner card's back) ----------
+  // Raspberry stock, so fronts and backs separate clearly when a boxful of tickets is in the air.
   {
     const W = 2400, H = 1600, [c, x] = mk(W, H);
-    paper(x, W, H, 51, C.ivory, 0.045);
-    // fine security pattern of tiny sakura
-    x.fillStyle = 'rgba(236,143,178,0.16)';
-    for (let j = 0; j < 22; j++) for (let i = 0; i < 34; i++) {
-      sakura(x, (i + (j % 2) * 0.5) * W / 33, j * H / 21, H * 0.012, (i + j) * 0.7); x.fill();
+    paper(x, W, H, 51, C.pink, 0.05);
+    x.fillStyle = 'rgba(174,39,78,0.62)'; x.fillRect(0, 0, W, H);
+    x.fillStyle = 'rgba(255,177,195,0.30)';
+    for (let j = 0; j < 15; j++) for (let i = 0; i < 23; i++) {
+      sakura(x, (i + (j % 2) * 0.5) * W / 22, j * H / 14, H * 0.021, (i + j) * 0.7); x.fill();
     }
     const m = H * 0.07;
-    x.strokeStyle = C.pink; x.lineWidth = H * 0.01;
+    x.strokeStyle = C.ivory; x.lineWidth = H * 0.012;
     notched(x, m, m, W - 2 * m, H - 2 * m, H * 0.07); x.stroke();
-    // centre seal
-    x.fillStyle = C.pink; x.beginPath(); x.arc(W / 2, H * 0.46, H * 0.15, 0, Math.PI * 2); x.fill();
-    x.strokeStyle = C.white; x.lineWidth = H * 0.008; x.beginPath(); x.arc(W / 2, H * 0.46, H * 0.125, 0, Math.PI * 2); x.stroke();
-    sakura(x, W / 2, H * 0.46, H * 0.09); x.fillStyle = C.white; x.fill();
-    x.fillStyle = C.plum; x.font = `700 ${H * 0.05}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('POPBOX STUDIO · 一番くじ券', W / 2, H * 0.75);
+    x.lineWidth = H * 0.004;
+    notched(x, m + 36, m + 36, W - 2 * m - 72, H - 2 * m - 72, H * 0.06); x.stroke();
+    x.fillStyle = C.ivory; x.beginPath(); x.arc(W / 2, H * 0.45, H * 0.21, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = C.pinkDeep; x.lineWidth = H * 0.008; x.beginPath(); x.arc(W / 2, H * 0.45, H * 0.185, 0, Math.PI * 2); x.stroke();
+    sakura(x, W / 2, H * 0.45, H * 0.145); x.fillStyle = C.pinkDeep; x.fill();
+    x.fillStyle = C.ivory; x.font = `700 ${H * 0.07}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('POPBOX STUDIO · 一番くじ券', W / 2, H * 0.79);
     out.ticket_back = c;
   }
 
-  // ---------- Box: front face (W 2000 x H 1700 => 2.0 x 1.7 units) ----------
+  // ---------- Draw box: open top, sloped rim, header card ----------
   function boxBase(W, H, seed) {
     const [c, x] = mk(W, H);
-    paper(x, W, H, seed, C.ivory, 0.04, 2600);
+    paper(x, W, H, seed, C.pinkLight, 0.04, 2600);
+    // Overlapping seigaiha waves on the wrapping paper.
+    x.lineWidth = 6; x.strokeStyle = '#ffe1df';
+    for (let row = 0; row < 18; row++) for (let i = -1; i <= 10; i++) {
+      const cx = (i * 2 + row % 2) * 128, cy = row * 106;
+      x.fillStyle = C.pinkLight;
+      for (let radius = 128; radius > 0; radius -= 27) {
+        x.beginPath(); x.arc(cx, cy, radius, Math.PI, 2 * Math.PI);
+        if (radius === 128) x.fill();
+        x.stroke();
+      }
+    }
     petals(x, W, H, seed + 3, 'rgba(236,143,178,0.10)', 70, 26, 64);
     return [c, x];
   }
+  // Front wall: 2.0 x 1.2 units.
   {
-    const W = 2000, H = 1700, [c, x] = boxBase(W, H, 61);
-    // lower band
-    const bandH = H * 0.26;
+    const W = 2000, H = 1200, [c, x] = boxBase(W, H, 61);
+    const bandH = H * 0.25;
     x.fillStyle = C.pinkDeep; x.fillRect(0, H - bandH, W, bandH);
     paperTint(x, 0, H - bandH, W, bandH);
-    x.fillStyle = C.pink; x.fillRect(0, H - bandH - H * 0.022, W, H * 0.012);
-    x.fillStyle = C.pink; x.fillRect(0, H * 0.045, W, H * 0.012);
-    // logo panel
-    const pw = W * 0.74, ph = H * 0.56, px = (W - pw) / 2, py = H * 0.1;
-    x.fillStyle = 'rgba(255,250,243,0.92)'; notched(x, px, py, pw, ph, H * 0.045); x.fill();
-    x.strokeStyle = C.pink; x.lineWidth = H * 0.008; notched(x, px + H * 0.02, py + H * 0.02, pw - H * 0.04, ph - H * 0.04, H * 0.035); x.stroke();
-    halftone(x, px + H * 0.05, py + H * 0.05, 1, 1, H * 0.16, H * 0.016, 'rgba(236,143,178,0.5)');
-    halftone(x, px + pw - H * 0.05, py + ph - H * 0.05, -1, -1, H * 0.16, H * 0.016, 'rgba(236,143,178,0.5)');
-    const lw = pw * 0.8, lh = lw * logo.height / logo.width;
+    x.fillStyle = C.pinkDeep; x.fillRect(0, H - bandH - 34, W, 14);
+    const pw = W * 0.90, ph = H * 0.61, px = (W - pw) / 2, py = H * 0.055;
+    x.fillStyle = C.ivory; notched(x, px, py, pw, ph, 74); x.fill();
+    x.strokeStyle = C.pink; x.lineWidth = 11; notched(x, px + 28, py + 28, pw - 56, ph - 56, 60); x.stroke();
+    halftone(x, px + 60, py + 60, 1, 1, 330, 24, 'rgba(229,88,130,0.42)');
+    halftone(x, px + pw - 60, py + ph - 60, -1, -1, 330, 24, 'rgba(229,88,130,0.42)');
+    const lh = ph * 0.86, lw = lh * logo.width / logo.height;
     x.drawImage(logo, (W - lw) / 2, py + (ph - lh) / 2, lw, lh);
+    for (const side of [-1, 1]) {
+      x.fillStyle = C.pinkDeep; sakura(x, W * (0.5 + side * 0.36), py + ph / 2, 92); x.fill();
+      x.fillStyle = C.ivory; x.beginPath(); x.arc(W * (0.5 + side * 0.36), py + ph / 2, 15, 0, Math.PI * 2); x.fill();
+    }
     x.fillStyle = C.white; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.font = `700 ${H * 0.11}px ${FONT}`; x.fillText('一番くじ', W / 2, H - bandH / 2 - H * 0.015);
-    x.font = `700 ${H * 0.032}px ${FONT}`; x.fillText('POPBOX STUDIO', W / 2, H - bandH * 0.16);
+    x.font = `700 168px ${FONT}`; x.fillText('一 番 く じ', W / 2, H - bandH * 0.51);
+    for (const side of [-1, 1]) { sakura(x, W * (0.5 + side * 0.31), H - bandH * 0.52, 58); x.fill(); }
     out.box_front = c;
   }
-  // side (1600 x 1700)
+  // Side wall: 1.6 x 2.05 units. The sloped top cuts the upper front corner away.
   {
-    const W = 1600, H = 1700, [c, x] = boxBase(W, H, 71);
-    const bandH = H * 0.26;
+    const W = 1600, H = 2050, [c, x] = boxBase(W, H, 71);
+    const bandH = 300;                 // continues the front band around the corner
     x.fillStyle = C.pinkDeep; x.fillRect(0, H - bandH, W, bandH); paperTint(x, 0, H - bandH, W, bandH);
-    x.fillStyle = C.pink; x.fillRect(0, H - bandH - H * 0.022, W, H * 0.012);
-    x.fillStyle = C.pink; x.fillRect(0, H * 0.045, W, H * 0.012);
-    x.fillStyle = C.pinkDeep; x.beginPath(); x.arc(W / 2, H * 0.38, H * 0.17, 0, Math.PI * 2); x.fill();
-    sakura(x, W / 2, H * 0.38, H * 0.12); x.fillStyle = C.white; x.fill();
-    x.beginPath(); x.arc(W / 2, H * 0.38, H * 0.02, 0, Math.PI * 2); x.fillStyle = C.pinkDeep; x.fill();
+    x.fillStyle = C.pinkDeep; x.fillRect(0, H - bandH - 34, W, 14);
+    const cy = H * 0.565, r = 330;
+    x.fillStyle = C.ivory; x.beginPath(); x.arc(W / 2, cy, r, 0, Math.PI * 2); x.fill();
+    x.fillStyle = C.pinkDeep; x.beginPath(); x.arc(W / 2, cy, r - 30, 0, Math.PI * 2); x.fill();
+    sakura(x, W / 2, cy, 220); x.fillStyle = C.ivory; x.fill();
+    x.beginPath(); x.arc(W / 2, cy, 34, 0, Math.PI * 2); x.fillStyle = C.pinkDeep; x.fill();
     x.fillStyle = C.white; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.font = `700 ${H * 0.07}px ${FONT}`; x.fillText('POPBOX STUDIO', W / 2, H - bandH / 2);
-    x.fillStyle = C.pinkDeep; x.font = `700 ${H * 0.065}px ${FONT}`; x.fillText('一番くじ', W / 2, H * 0.62);
+    x.font = `700 122px ${FONT}`; x.fillText('POPBOX STUDIO', W / 2, H - bandH / 2);
     out.box_side = c;
   }
-  // top (2000 x 1600), hole centred, radius 0.38 units = 380 px
+  // Sloped rim around the opening: 2.0 wide, 1.6 deep in plan. Only the border survives the die cut.
   {
-    const W = 2000, H = 1600, [c, x] = boxBase(W, H, 81);
-    x.strokeStyle = C.pink; x.lineWidth = 12; x.strokeRect(40, 40, W - 80, H - 80);
-    x.fillStyle = C.pinkDeep; x.beginPath(); x.arc(W / 2, H / 2, 520, 0, Math.PI * 2); x.fill();
-    paperTint(x, W / 2 - 520, H / 2 - 520, 1040, 1040);
-    x.fillStyle = C.white; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `700 46px ${FONT}`;
-    const label = '★ POPBOX STUDIO ★ 一番くじ ';
-    const chars = [...(label + label)];
-    chars.forEach((ch, i) => {
-      const a = -Math.PI / 2 + i * (Math.PI * 2 / chars.length);
-      x.save(); x.translate(W / 2 + Math.cos(a) * 452, H / 2 + Math.sin(a) * 452); x.rotate(a + Math.PI / 2); x.fillText(ch, 0, 0); x.restore();
-    });
-    x.strokeStyle = C.white; x.lineWidth = 6; x.beginPath(); x.arc(W / 2, H / 2, 400, 0, Math.PI * 2); x.stroke();
-    out.box_top = c;
+    const W = 2000, H = 1600, [c, x] = mk(W, H);
+    paper(x, W, H, 81, C.pinkDeep, 0.05, 2600);
+    x.strokeStyle = C.pinkLight; x.lineWidth = 7; x.strokeRect(16, 16, W - 32, H - 32);
+    const strip = [...'一番くじ✿POPBOX✿一番くじ'];
+    for (const side of [0, 1]) {
+      const cx = side ? W - 78 : 78;
+      strip.forEach((ch, i) => {
+        const y = 118 + i * 86;
+        x.fillStyle = C.ivory;
+        if (ch === '✿') { sakura(x, cx, y, 34); x.fill(); return; }
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.font = `700 ${/[A-Z]/.test(ch) ? 66 : 82}px ${FONT}`; x.fillText(ch, cx, y);
+      });
+    }
+    out.box_rim = c;
   }
-  // membrane flap paper (pink stock with tiny sakura)
+  // Header card: 1.7 x 1.1 units, cut to shape in the scene.
   {
-    const W = 1024, H = 1024, [c, x] = mk(W, H);
-    paper(x, W, H, 91, '#f0a2c0', 0.06, 1200);
-    petals(x, W, H, 92, 'rgba(255,250,243,0.35)', 40, 14, 30);
-    out.membrane = c;
+    const W = 1700, H = 1100, [c, x] = mk(W, H);
+    paper(x, W, H, 91, C.pinkLight, 0.04, 2000);
+    const cx = W / 2, cy = H * 0.49;
+    // Large pale blossoms and halftone. (No radiating rays: behind Fuji they read as the Rising Sun flag.)
+    petals(x, W, H, 95, 'rgba(255,245,238,0.42)', 34, 60, 130);
+    halftone(x, 0, 0, 1, 1, 760, 30, 'rgba(229,88,130,0.36)');
+    halftone(x, W, 0, -1, 1, 760, 30, 'rgba(229,88,130,0.36)');
+    const glow = x.createRadialGradient(cx, cy - 60, 200, cx, cy - 60, 690);
+    glow.addColorStop(0, 'rgba(255,245,238,1)'); glow.addColorStop(0.62, 'rgba(255,245,238,0.92)'); glow.addColorStop(1, 'rgba(255,245,238,0)');
+    x.fillStyle = glow; x.fillRect(0, 0, W, H);
+    const lw = W * 0.70, lh = lw * logo.height / logo.width;
+    x.drawImage(logo, cx - lw / 2, cy - lh / 2 - 60, lw, lh);
+    // Ribbon across the shoulders.
+    x.fillStyle = C.pinkDeep; x.fillRect(0, H * 0.755, W, H * 0.245); paperTint(x, 0, H * 0.755, W, H * 0.245);
+    x.fillStyle = C.pink; x.fillRect(0, H * 0.735, W, 10);
+    x.fillStyle = C.ivory; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = `700 142px ${FONT}`; x.fillText('一 番 く じ', cx, H * 0.852);
+    for (const side of [-1, 1]) { sakura(x, cx + side * 520, H * 0.852, 52); x.fill(); }
+    out.box_header = c;
   }
   return out;
 }
@@ -250,6 +312,7 @@ function paperTint(x, X, Y, W, H) {
   for (let i = 0; i < (W * H) / 900; i++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(60,20,30,0.05)'; x.fillRect(X + r() * W, Y + r() * H, 2, 2); }
 }
 
+window.PANEL_OUTLINE = panelOutline().map(([a, b]) => [a / TICKET.W, 1 - b / TICKET.H]);
 window.TEX = build().then(o => Object.fromEntries(Object.entries(o).map(([k, c]) => [k, c.toDataURL('image/png')])));
 </script>
 </body>

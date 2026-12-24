@@ -119,10 +119,9 @@ function buildSummaryPrizeTiles(tickets: IOrderTicket[]): IKujiPrizeTileItem[] {
 function KujiRevealVideoView(props: {
   onVideoComplete: () => void;
 }) {
-  // The film opens in a warm greige studio and ends on this overlay's cream gradient, so the
-  // background matches the first frame while the video loads and the result view continues the last.
+  // Match the rose paper set while the poster loads. The film ends on the result gradient.
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#b49d90]">
+    <div className="relative h-dvh w-full overflow-hidden bg-[#d38b99]">
       <KujiRevealPlayer onComplete={props.onVideoComplete} />
     </div>
   );

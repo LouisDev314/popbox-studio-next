@@ -116,7 +116,7 @@ export function StorefrontImage(props: IStorefrontImageProps) {
             onImageLoad?.(event.currentTarget);
           }}
           priority={props.priority ?? false}
-          unoptimized={props.unoptimized || isUnoptimizedRetry}
+          unoptimized={isUnoptimizedRetry || props.unoptimized}
         />
       </div>
     );

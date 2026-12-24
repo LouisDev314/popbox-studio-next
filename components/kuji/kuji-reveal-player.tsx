@@ -20,10 +20,11 @@ export const KUJI_REVEAL_SOURCES: Record<TRevealVariant, IKujiRevealSource> = {
 
 export type TKujiRevealEndReason = 'ended' | 'skipped' | 'error' | 'blocked' | 'timeout' | 'reduced-motion';
 
-// The film is 6 s. If it has not started within START_TIMEOUT_MS, or is still running at
-// MAX_DURATION_MS (stalled buffering), the customer goes straight to their result.
+// The film is 6.05 s. If playback has not started within START_TIMEOUT_MS, or is still running at
+// MAX_DURATION_MS (stalled buffering), the customer goes straight to their result. The cap leaves
+// room for a film that starts just inside the start timeout to play to its end.
 const START_TIMEOUT_MS = 5000;
-const MAX_DURATION_MS = 12000;
+const MAX_DURATION_MS = 14000;
 const PLAY_FAILURE_SKIP_MS = 150;
 
 interface IKujiRevealPlayerProps {
@@ -169,14 +170,17 @@ export function KujiRevealPlayer({
       />
 
       <div
-        className="absolute inset-x-0 bottom-0 z-20 flex justify-center px-5"
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)' }}
+        className="absolute inset-x-0 bottom-0 z-20 flex justify-center px-5 landscape:justify-end"
+        style={{
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)',
+          paddingRight: 'calc(env(safe-area-inset-right, 0px) + 1.25rem)',
+        }}
       >
         <Button
           type="button"
           variant="outline"
           onClick={handleSkip}
-          className="h-11 min-w-28 rounded-full border-white/30 bg-black/25 px-6 text-sm font-semibold text-white shadow-sm backdrop-blur-md hover:bg-black/35 hover:text-white"
+          className="h-11 min-w-28 rounded-full border-white/30 bg-black/60 px-6 text-sm font-semibold text-white shadow-sm backdrop-blur-md hover:bg-black/70 hover:text-white"
         >
           Skip
         </Button>
