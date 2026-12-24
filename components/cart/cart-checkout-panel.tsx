@@ -1102,7 +1102,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
               <h2 className="text-2xl font-semibold tracking-tight text-foreground">Checkout details</h2>
               {auth.status === 'signedOut' ? (
                 <p className="text-sm text-muted-foreground">
-                  <Link href="/account/sign-in?next=%2Fcart" className="font-medium text-foreground underline underline-offset-4 hover:text-primary">
+                  <Link href="/account/sign-in?next=%2Fcart" className="font-medium text-foreground underline underline-offset-4 hover:text-primary-strong">
                     Sign in for order history
                   </Link>
                 </p>

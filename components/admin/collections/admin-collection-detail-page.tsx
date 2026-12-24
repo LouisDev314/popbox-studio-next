@@ -405,7 +405,7 @@ function CollectionMetadataCard({
             <span
               className={cn(
                 'inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                collection.isActive ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+                collection.isActive ? 'bg-primary/10 text-primary-strong' : 'bg-muted text-muted-foreground',
               )}
             >
               {collection.isActive ? 'Active' : 'Hidden'}

@@ -55,7 +55,7 @@ export function CartPageItem(props: ICartPageItemProps) {
               <div className="flex items-center justify-between gap-3">
                 <Link
                   href={`/products/${props.item.product.slug}`}
-                  className="line-clamp-2 text-base font-semibold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="line-clamp-2 text-base font-semibold text-foreground transition-colors hover:text-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   {props.item.product.name}
                 </Link>

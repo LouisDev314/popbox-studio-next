@@ -50,7 +50,7 @@ export function OrdersList({ initialPage }: { initialPage: IAccountOrderListPage
               )}
             >
               <span className="col-start-1 row-start-1 min-w-0 md:col-auto md:row-auto">
-                <span className="block truncate font-semibold transition-colors group-hover/order:text-primary">{order.publicId}</span>
+                <span className="block truncate font-semibold transition-colors group-hover/order:text-primary-strong">{order.publicId}</span>
                 {order.unrevealedTicketCount > 0 ? (
                   <Badge className="mt-1.5">
                     <Ticket aria-hidden="true" />

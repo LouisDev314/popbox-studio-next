@@ -290,7 +290,7 @@ export function ProductCoreForm({ product, onProductChange }: IProductCoreFormPr
                     key={tag.id}
                     className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors md:cursor-pointer ${
                       isSelected
-                        ? 'border-primary/30 bg-primary/10 text-primary shadow-sm'
+                        ? 'border-primary/30 bg-primary/10 text-primary-strong shadow-sm'
                         : 'border-border/50 bg-card text-muted-foreground hover:border-border hover:bg-[#F7F4F6]'
                     }`}
                   >
@@ -301,7 +301,7 @@ export function ProductCoreForm({ product, onProductChange }: IProductCoreFormPr
                       className="hidden"
                     />
                     <span>{tag.name}</span>
-                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] uppercase tracking-wider ${isSelected ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground/70'}`}>
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] uppercase tracking-wider ${isSelected ? 'bg-primary/10 text-primary-strong' : 'bg-muted text-muted-foreground/70'}`}>
                       {tag.tagType}
                     </span>
                   </label>

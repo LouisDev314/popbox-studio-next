@@ -31,8 +31,6 @@
   /* Print colours of the PopBox kuji ticket and box. */
   --color-kuji-ivory: #fff6f0;
   --color-kuji-sakura: #ffb3c6;
-  --color-kuji-raspberry: #ae274e;
-  --color-kuji-raspberry-deep: #8e1c3e;
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);

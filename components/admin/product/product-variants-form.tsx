@@ -204,7 +204,7 @@ function VariantEditor(props: {
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold text-foreground">{props.variant.name}</h3>
           {props.variant.isDefault ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold text-primary-strong">
               <Star className="size-3" aria-hidden="true" />
               Default
             </span>

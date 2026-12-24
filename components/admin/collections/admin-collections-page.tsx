@@ -121,7 +121,7 @@ function MobileCollectionCard({ collection, disabled, onEdit }: ICollectionRowPr
             <div className="min-w-0">
               <Link
                 href={`/admin/collections/${collection.id}`}
-                className="text-sm font-semibold text-foreground transition-colors hover:text-primary"
+                className="text-sm font-semibold text-foreground transition-colors hover:text-primary-strong"
               >
                 {collection.name}
               </Link>
@@ -149,7 +149,7 @@ function MobileCollectionCard({ collection, disabled, onEdit }: ICollectionRowPr
             <div>
               <dt className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/80">Status</dt>
               <dd className="mt-1">
-                <span className={`inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-medium ${collection.isActive ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
+                <span className={`inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-medium ${collection.isActive ? 'bg-primary/10 text-primary-strong' : 'bg-muted text-muted-foreground'}`}>
                   {collection.isActive ? 'Active' : 'Hidden'}
                 </span>
               </dd>
@@ -188,14 +188,14 @@ function DesktopCollectionRow({ collection, disabled, onEdit }: ICollectionRowPr
       <td className="px-4 py-3 font-medium text-foreground">
         <Link
           href={`/admin/collections/${collection.id}`}
-          className="transition-colors hover:text-primary"
+          className="transition-colors hover:text-primary-strong"
         >
           {collection.name}
         </Link>
       </td>
       <td className="px-4 py-3 text-muted-foreground"><code className="rounded bg-muted px-1.5 py-0.5 text-xs">{collection.slug}</code></td>
       <td className="px-4 py-3">
-        <span className={`inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-medium ${collection.isActive ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
+        <span className={`inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-medium ${collection.isActive ? 'bg-primary/10 text-primary-strong' : 'bg-muted text-muted-foreground'}`}>
           {collection.isActive ? 'Active' : 'Hidden'}
         </span>
       </td>

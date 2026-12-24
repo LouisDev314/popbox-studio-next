@@ -23,7 +23,7 @@ export function StorefrontKujiBanner() {
           <div className="bg-kuji-sakura p-2 md:p-2.5">
             <div className="kuji-ticket-panel grid items-center gap-4 px-6 pb-10 pt-6 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] md:gap-6 md:py-7 md:pl-8 md:pr-52">
               <div>
-                <h2 className="text-2xl font-bold leading-[1.1] tracking-tight text-kuji-raspberry-deep">
+                <h2 className="text-2xl font-bold leading-[1.1] tracking-tight text-primary-strong">
                   What is Ichiban Kuji?
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-pretty text-foreground/80">

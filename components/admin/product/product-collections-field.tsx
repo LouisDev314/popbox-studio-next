@@ -60,7 +60,7 @@ export function ProductCollectionsField({
                 className={cn(
                   'flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2 text-sm transition-colors',
                   isSelected
-                    ? 'bg-primary/10 text-primary'
+                    ? 'bg-primary/10 text-primary-strong'
                     : 'text-foreground hover:bg-muted/70',
                 )}
               >

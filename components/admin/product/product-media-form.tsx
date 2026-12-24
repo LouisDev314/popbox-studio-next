@@ -98,7 +98,7 @@ function SortableProductImageCard({
 
       <div className="flex items-center gap-2">
         {isReordering ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary">
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary-strong">
             <LoaderCircle className="h-3 w-3 animate-spin" />
             Saving
           </span>
@@ -300,7 +300,7 @@ export function ProductMediaForm({ product, onProductChange }: IProductMediaForm
         <div className="relative border border-border/50 rounded-lg overflow-hidden transition-colors hover:border-primary/50">
           {isUploading && (
             <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/60 ">
-              <span className="text-sm font-medium text-primary shadow-sm bg-card px-3 py-1.5 rounded-full border border-primary/20">Uploading...</span>
+              <span className="text-sm font-medium text-primary-strong shadow-sm bg-card px-3 py-1.5 rounded-full border border-primary/20">Uploading...</span>
             </div>
           )}
           <FileUpload onChange={handleFileChange} multiple accept="image/*" maxSizeBytes={5 * 1024 * 1024} />

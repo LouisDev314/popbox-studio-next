@@ -28,7 +28,7 @@ export function KujiPrizeTrio({ alt, priority = false, sizes }: IKujiPrizeTrioPr
           className="relative h-auto w-full px-1 pb-1.5"
         />
       </div>
-      <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs font-semibold text-kuji-raspberry sm:gap-2.5 sm:text-sm">
+      <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs font-semibold text-primary-strong sm:gap-2.5 sm:text-sm">
         {PRIZE_LABELS.map((label) => (
           <span key={label}>{label}</span>
         ))}

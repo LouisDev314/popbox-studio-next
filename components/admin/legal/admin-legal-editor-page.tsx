@@ -196,7 +196,7 @@ function AdminLegalDocumentEditor({ type }: { type: LegalDocumentType }) {
                     <td className="px-4 py-3 font-medium text-foreground">v{doc.version}</td>
                     <td className="px-4 py-3">
                       {doc.isActive ? (
-                        <span className="inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                        <span className="inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-strong">
                           Active
                         </span>
                       ) : (
@@ -415,7 +415,7 @@ function AdminFaqEditor() {
                               className={cn(
                                 'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
                                 item.isPublished
-                                  ? 'bg-primary/10 text-primary'
+                                  ? 'bg-primary/10 text-primary-strong'
                                   : 'bg-muted text-muted-foreground',
                               )}
                             >

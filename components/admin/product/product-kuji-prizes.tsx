@@ -209,7 +209,7 @@ function SortablePrizeRow({
       </td>
       <td className="px-3 py-2">
         <div className="min-w-0">
-          <p className="break-all font-semibold text-primary">
+          <p className="break-all font-semibold text-primary-strong">
             {prize.prizeCode} <span className="text-muted-foreground">·</span> {getAdminPrizeTierLabel(prize.prizeTier)}
           </p>
           <p className="mt-0.5 line-clamp-2 break-words font-medium text-foreground">{prize.name}</p>
@@ -221,7 +221,7 @@ function SortablePrizeRow({
       <td className="hidden px-3 py-2 text-right text-muted-foreground xl:table-cell">{prize.sortOrder}</td>
       <td className="hidden px-3 py-2 text-right text-muted-foreground xl:table-cell">{prize.initialQuantity}</td>
       <td className="hidden px-3 py-2 text-right xl:table-cell">
-        <span className={`inline-flex items-center justify-center rounded-sm px-1.5 py-0.5 font-medium ${prize.remainingQuantity === 0 ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary'}`}>
+        <span className={`inline-flex items-center justify-center rounded-sm px-1.5 py-0.5 font-medium ${prize.remainingQuantity === 0 ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary-strong'}`}>
           {formatQuantity(prize.remainingQuantity)}
         </span>
       </td>
@@ -605,7 +605,7 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
           </div>
           <div className="flex items-center gap-2">
             {isReorderingPrizes ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary">
+              <span className="inline-flex items-center gap-1 rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary-strong">
                 <LoaderCircle className="h-3 w-3 animate-spin" />
                 Saving order
               </span>

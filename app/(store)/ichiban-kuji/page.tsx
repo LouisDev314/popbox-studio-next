@@ -107,7 +107,7 @@ export default function IchibanKujiPage() {
                 key={item.step}
                 className="grid gap-3 border-t border-border/70 pt-5 sm:grid-cols-[44px_minmax(0,1fr)] sm:gap-5"
               >
-                <p className="text-xs font-semibold tracking-[0.22em] text-primary">{item.step}</p>
+                <p className="text-xs font-semibold tracking-[0.22em] text-primary-strong">{item.step}</p>
                 <div>
                   <h3 className="text-lg font-semibold tracking-tight text-foreground">{item.title}</h3>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">

@@ -41,13 +41,13 @@ const REVIEW_REASONS: Record<ShippingAddressReviewReason, string> = {
 
 const STATUS_CONFIG: Record<IOrderStatus, { label: string; bg: string; text: string }> = {
   pending_payment: { label: 'Pending Payment', bg: 'bg-accent', text: 'text-foreground' },
-  paid: { label: 'Paid', bg: 'bg-primary/10', text: 'text-primary' },
+  paid: { label: 'Paid', bg: 'bg-primary/10', text: 'text-primary-strong' },
   packed: { label: 'Packed', bg: 'bg-muted', text: 'text-foreground' },
   shipped: { label: 'Shipped', bg: 'border border-border/60 bg-card', text: 'text-foreground' },
   delivered: { label: 'Delivered', bg: 'bg-emerald-50', text: 'text-emerald-700' },
   cancelled: { label: 'Cancelled', bg: 'bg-muted', text: 'text-muted-foreground' },
   refunded: { label: 'Refunded', bg: 'bg-muted', text: 'text-muted-foreground' },
-  paid_needs_attention: { label: 'Needs Attention', bg: 'bg-primary/15', text: 'text-primary' },
+  paid_needs_attention: { label: 'Needs Attention', bg: 'bg-primary/15', text: 'text-primary-strong' },
   expired: { label: 'Expired', bg: 'bg-muted', text: 'text-muted-foreground' },
 };
 
@@ -235,7 +235,7 @@ function OrderActionButtons({
           disabled={isStatusUpdating}
           variant="outline"
           size="sm"
-          className="w-full justify-center gap-1.5 rounded-lg border-primary/20 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary sm:w-auto"
+          className="w-full justify-center gap-1.5 rounded-lg border-primary/20 bg-primary/10 text-primary-strong hover:bg-primary/15 hover:text-primary-strong sm:w-auto"
         >
           <Package className="h-4 w-4" />
           Mark Packed
@@ -428,7 +428,7 @@ function OrderItemsSection({ order }: { order: IAdminOrderDetail }) {
             />
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <p className="min-w-0 break-words font-medium text-foreground group-hover:text-primary group-hover:underline">{item.productName}</p>
+                <p className="min-w-0 break-words font-medium text-foreground group-hover:text-primary-strong group-hover:underline">{item.productName}</p>
                 <p className="shrink-0 font-medium text-foreground">{formatPrice(item.lineTotalCents, order.currency)}</p>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -485,7 +485,7 @@ function OrderTicketsSection({ order }: { order: IAdminOrderDetail }) {
             </div>
             <div className="min-w-0 break-words text-left sm:text-right">
               {ticket.prize ? (
-                <span className="font-semibold text-primary">
+                <span className="font-semibold text-primary-strong">
                   {ticket.prize.prizeCode} · {getAdminPrizeTierLabel(ticket.prize.prizeTier)}: {ticket.prize.name}
                 </span>
               ) : ticket.voidedAt ? (
@@ -555,7 +555,7 @@ function ShipmentDetailsCard({ shipment }: { shipment: IShipment | null }) {
           <div>
             <span className="block text-xs text-muted-foreground">Tracking Number</span>
             {normalizedTrackingUrl ? (
-              <a href={normalizedTrackingUrl} target="_blank" rel="noopener noreferrer" className="break-all font-medium text-primary hover:underline">{shipment.trackingNumber}</a>
+              <a href={normalizedTrackingUrl} target="_blank" rel="noopener noreferrer" className="break-all font-medium text-primary-strong hover:underline">{shipment.trackingNumber}</a>
             ) : (
               <span className="break-all font-medium text-foreground">{shipment.trackingNumber}</span>
             )}
@@ -591,7 +591,7 @@ function OrderSidebar({
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Customer</h2>
         <p className="break-words font-medium text-foreground">{order.shippingAddress?.fullName}</p>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          <a href={`mailto:${order.customer?.email}`} className="break-all text-primary hover:underline">{order.customer?.email}</a>
+          <a href={`mailto:${order.customer?.email}`} className="break-all text-primary-strong hover:underline">{order.customer?.email}</a>
         </p>
         {order.customer?.phone && <p className="mt-0.5 text-sm text-muted-foreground">{order.customer?.phone}</p>}
       </div>

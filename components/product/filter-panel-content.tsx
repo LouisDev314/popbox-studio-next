@@ -42,7 +42,7 @@ function FilterOptionButton(props: IFilterOptionButtonProps) {
       className={cn(
         'cursor-pointer inline-flex min-h-11 max-w-full shrink-0 items-center justify-center rounded-full border px-4 py-2.5 text-sm font-medium leading-none whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70',
         props.isSelected
-          ? 'border-primary/35 bg-primary/10 text-primary shadow-[0_18px_30px_-24px_hsl(var(--primary)/0.32)]'
+          ? 'border-primary/35 bg-primary/10 text-primary-strong shadow-[0_18px_30px_-24px_hsl(var(--primary)/0.32)]'
           : 'border-border/70 bg-background text-foreground hover:border-primary/20 hover:bg-primary/5',
       )}
     >

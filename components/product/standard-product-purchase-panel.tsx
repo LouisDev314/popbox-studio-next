@@ -29,7 +29,7 @@ export function StandardProductPurchasePanel({ product }: { product: IProduct })
   return (
     <>
       <div className="mt-5 flex flex-wrap items-baseline gap-2" aria-live="polite">
-        <span className="text-2xl font-semibold text-primary">
+        <span className="text-2xl font-semibold text-primary-strong">
           {formatPrice(
             selectedVariant?.priceCents ?? product.minPriceCents,
             product.currency,
@@ -53,7 +53,7 @@ export function StandardProductPurchasePanel({ product }: { product: IProduct })
                     'flex min-h-12 items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm transition-colors duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background',
                     variant.isAvailable
                       ? isSelected
-                        ? 'cursor-pointer ring-1 ring-primary ring-offset-0 bg-card hover:bg-primary/10 font-semibold text-primary'
+                        ? 'cursor-pointer ring-1 ring-primary ring-offset-0 bg-card hover:bg-primary/10 font-semibold text-primary-strong'
                         : 'cursor-pointer bg-card font-normal hover:bg-primary/10'
                       : 'cursor-not-allowed border-border/40 bg-muted/40 font-normal text-muted-foreground',
                   )}
@@ -73,7 +73,7 @@ export function StandardProductPurchasePanel({ product }: { product: IProduct })
                       <span className="ml-2 text-xs font-normal">Sold out</span>
                     ) : null}
                   </span>
-                  {isSelected ? <Check aria-hidden="true" className="size-4 shrink-0 text-primary" /> : null}
+                  {isSelected ? <Check aria-hidden="true" className="size-4 shrink-0 text-primary-strong" /> : null}
                 </label>
               );
             })}
@@ -85,7 +85,7 @@ export function StandardProductPurchasePanel({ product }: { product: IProduct })
         className={cn(
           'mt-5 w-fit rounded-2xl px-4 py-2 text-base font-semibold',
           selectedVariant?.isAvailable
-            ? 'border border-primary/30 bg-primary/8 text-primary'
+            ? 'border border-primary/30 bg-primary/8 text-primary-strong'
             : 'border border-border bg-muted/60 text-muted-foreground',
         )}
         role="status"

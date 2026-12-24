@@ -34,7 +34,7 @@ export function StorefrontBottomCta() {
         <div aria-hidden="true" className="kuji-waves absolute inset-0 opacity-50" />
         <div className="relative mx-auto grid max-w-6xl gap-8 px-6 pt-12 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-10 sm:px-8 sm:pt-0 lg:px-10">
           <div className="sm:self-center sm:py-14">
-            <h2 className="text-3xl font-bold leading-[1.05] tracking-tight text-kuji-raspberry-deep sm:text-4xl lg:text-5xl">
+            <h2 className="text-3xl font-bold leading-[1.05] tracking-tight text-primary-strong sm:text-4xl lg:text-5xl">
               Every ticket wins a prize.
             </h2>
             <p className="mt-4 max-w-md text-base leading-7 text-pretty text-foreground sm:text-lg">
@@ -42,7 +42,7 @@ export function StorefrontBottomCta() {
             </p>
             <Button
               asChild
-              className="mt-7 h-12 rounded-2xl bg-kuji-raspberry px-8 text-base font-semibold text-kuji-ivory hover:bg-kuji-raspberry-deep"
+              className="mt-7 h-12 rounded-2xl bg-primary-strong px-8 text-base font-semibold text-white hover:bg-primary-strong/90"
             >
               <Link href="/products?type=kuji">Browse Kuji</Link>
             </Button>

@@ -32,7 +32,7 @@ export function GuestOrderMeta(props: IGuestOrderMetaProps) {
 
         <div className="flex w-fit items-center rounded-2xl border border-border/60 bg-background/80 p-1.5 shadow-sm">
           <div className="min-w-0 flex-1 px-3 py-2 text-center lg:text-left">
-            <span className="block break-all text-lg font-semibold tracking-tight text-primary text-nowrap sm:text-xl lg:text-2xl">
+            <span className="block break-all text-lg font-semibold tracking-tight text-primary-strong text-nowrap sm:text-xl lg:text-2xl">
               {props.publicId}
             </span>
           </div>

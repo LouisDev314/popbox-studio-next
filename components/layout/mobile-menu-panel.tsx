@@ -61,7 +61,7 @@ export function MobileMenuPanel(props: IMobileMenuPanelProps) {
                     'flex min-h-11 items-center justify-between gap-3 rounded-2xl px-3 py-2.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                     props.isOpen ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0',
                     isActive
-                      ? 'bg-accent text-primary'
+                      ? 'bg-accent text-primary-strong'
                       : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                   )}
                   onClick={props.onNavigate}
@@ -99,7 +99,7 @@ export function MobileMenuPanel(props: IMobileMenuPanelProps) {
                         'flex min-h-11 items-center justify-between gap-3 rounded-2xl px-3 py-2.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                         props.isOpen ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0',
                         isActive
-                          ? 'bg-accent text-primary'
+                          ? 'bg-accent text-primary-strong'
                           : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                       )}
                       onClick={props.onNavigate}

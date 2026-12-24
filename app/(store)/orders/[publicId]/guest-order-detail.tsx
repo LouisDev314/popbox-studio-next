@@ -148,7 +148,7 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
                 <Package className="h-5 w-5 text-muted-foreground" />
                 Order Items
               </h2>
-              <span className="rounded-full border border-border/60 bg-background px-3 py-1 text-xs font-medium text-primary">
+              <span className="rounded-full border border-border/60 bg-background px-3 py-1 text-xs font-medium text-primary-strong">
                 {order.items.length} {order.items.length === 1 ? 'item' : 'items'}
               </span>
             </div>
@@ -283,7 +283,7 @@ export function GuestOrderDetail(props: IGuestOrderDetailProps) {
 
             <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border/30 pt-4">
               <span className="text-base font-bold text-foreground">Total</span>
-              <span className="text-base font-bold text-primary">
+              <span className="text-base font-bold text-primary-strong">
                 {formatPrice(order.totalCents, order.currency)}
               </span>
             </div>

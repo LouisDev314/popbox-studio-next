@@ -90,7 +90,7 @@ export function WishlistDrawerItem({ item, onClose, onRemove }: IWishlistDrawerI
         <div className="min-w-0 flex-1">
           <Link
             href={href}
-            className="line-clamp-2 text-sm font-semibold leading-5 text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="line-clamp-2 text-sm font-semibold leading-5 text-foreground transition-colors hover:text-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             onClick={onClose}
           >
             {item.name}

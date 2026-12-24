@@ -56,7 +56,7 @@ export function AccountProductIdentity({
     return (
       <Link
         href={`/products/${productSlug}`}
-        className="group/product inline-flex min-w-0 items-center gap-3 rounded-md hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className="group/product inline-flex min-w-0 items-center gap-3 rounded-md hover:text-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         {content}
       </Link>

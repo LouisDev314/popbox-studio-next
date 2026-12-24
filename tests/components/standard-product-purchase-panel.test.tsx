@@ -97,7 +97,7 @@ describe('StandardProductPurchasePanel', () => {
       'ring-primary',
       'bg-card',
       'font-semibold',
-      'text-primary',
+      'text-primary-strong',
     );
     expect(blueOption).toHaveClass('bg-card', 'font-normal', 'hover:bg-primary/10');
     // Selection is shown by a check mark as well as colour, and keyboard focus is visible on the card.
@@ -117,7 +117,7 @@ describe('StandardProductPurchasePanel', () => {
       'ring-primary',
       'bg-card',
       'font-semibold',
-      'text-primary',
+      'text-primary-strong',
     );
     expect(smallOption).toHaveClass('bg-card', 'font-normal', 'hover:bg-primary/10');
     expect(actionProps).toHaveBeenLastCalledWith(expect.objectContaining({

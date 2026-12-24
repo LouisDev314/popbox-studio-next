@@ -225,7 +225,7 @@ function WishlistActionButton(props: {
           <Heart
             className={cn(
               'mr-2 h-5 w-5',
-              isSaved ? 'text-primary' : 'text-muted-foreground',
+              isSaved ? 'text-primary-strong' : 'text-muted-foreground',
             )}
           />
           <span aria-live="polite">{label}</span>
