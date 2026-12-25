@@ -26,11 +26,13 @@ import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { IBaseApiResponse } from '@/interfaces/api-response';
 import { Button } from '@/components/ui/button';
 import { ErrorAlert } from '@/components/ui/error-alert';
+import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NumericInput } from '@/components/ui/numeric-input';
 import {
   Select,
   SelectContent,
+  SelectFieldLabel,
   SelectGroup,
   SelectItem,
   SelectTrigger,
@@ -63,6 +65,8 @@ import {
   buildKujiPrizeCreatePayload,
   createKujiPrizeFormData,
   getDuplicatePrizeCodeMessage,
+  getFieldClasses,
+  getPrizeFieldProps,
   hasDuplicatePrizeCode,
   mapKujiPrizeServerValidationErrors,
   normalizeKujiPrizeFormData,
@@ -108,10 +112,6 @@ interface ISortablePrizeRowProps {
   onEdit: (prize: IKujiPrize) => void;
 }
 
-function getFieldClasses(hasError: boolean): string {
-  return cn(hasError && 'border-red-400 focus-visible:ring-red-400');
-}
-
 function KujiPrizeToastBanner({ toast, onDismiss }: IKujiPrizeToastBannerProps) {
   return (
     <div className="fixed right-4 top-4 z-[70] w-[min(calc(100vw-2rem),24rem)]">
@@ -149,8 +149,9 @@ function CreatePrizeImageField({
 }: ICreatePrizeImageFieldProps) {
   return (
     <div className="sm:col-span-2">
-      <label className="mb-1 block text-xs font-medium text-muted-foreground">Prize Image File</label>
+      <label htmlFor="create-prize-image-file" className="mb-1 block text-xs font-medium text-muted-foreground">Prize Image File</label>
       <Input
+        id="create-prize-image-file"
         key={inputKey}
         type="file"
         accept="image/*"
@@ -719,8 +720,9 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
           </div>
           <form id="create-kuji-prize-form" onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-start">
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Prize Code</label>
+              <label htmlFor="create-prize-code" className="mb-1 block text-xs font-medium text-muted-foreground">Prize Code</label>
               <Input
+                {...getPrizeFieldProps('create-prize-code', createErrors.prizeCode, 'create-prize-code-help')}
                 required
                 value={newPrize.prizeCode}
                 maxLength={ADMIN_TEXT_LIMITS.prizeCode}
@@ -729,20 +731,20 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
                 className={cn('h-8 text-sm uppercase', getFieldClasses(Boolean(createErrors.prizeCode)))}
                 placeholder="A1"
               />
-              <p className="mt-1 text-xs text-muted-foreground">Unique per product, e.g. A1, A2, B1, LO.</p>
-              {createErrors.prizeCode ? <p className="mt-1 text-xs text-red-600">{createErrors.prizeCode}</p> : null}
+              <p id="create-prize-code-help" className="mt-1 text-xs text-muted-foreground">Unique per product, e.g. A1, A2, B1, LO.</p>
+              <FieldError id="create-prize-code-error" className="mt-1 text-xs text-red-600">{createErrors.prizeCode}</FieldError>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Prize Tier</label>
               <Select
                 value={newPrize.prizeTier}
                 onValueChange={handleCreatePrizeTierChange}
                 modal={false}
               >
+                <SelectFieldLabel className="mb-1 text-xs font-medium text-muted-foreground">Prize Tier</SelectFieldLabel>
                 <SelectTrigger
+                  {...getPrizeFieldProps('create-prize-tier', createErrors.prizeTier)}
                   className={cn('h-8 w-full text-sm', getFieldClasses(Boolean(createErrors.prizeTier)))}
-                  aria-label="Prize Tier"
                 >
                   <SelectValue className={cn(!newPrize.prizeTier && 'text-muted-foreground')}>
                     {newPrize.prizeTier || 'Select tier'}
@@ -758,12 +760,13 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
                   </SelectGroup>
                 </SelectContent>
               </Select>
-              {createErrors.prizeTier ? <p className="mt-1 text-xs text-red-600">{createErrors.prizeTier}</p> : null}
+              <FieldError id="create-prize-tier-error" className="mt-1 text-xs text-red-600">{createErrors.prizeTier}</FieldError>
             </div>
 
             <div className="lg:col-span-2">
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Prize Name</label>
+              <label htmlFor="create-prize-name" className="mb-1 block text-xs font-medium text-muted-foreground">Prize Name</label>
               <Input
+                {...getPrizeFieldProps('create-prize-name', createErrors.name)}
                 required
                 value={newPrize.name}
                 maxLength={ADMIN_TEXT_LIMITS.prizeName}
@@ -771,30 +774,32 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
                 className={cn('h-8 text-sm', getFieldClasses(Boolean(createErrors.name)))}
                 placeholder="e.g. Grand Figure"
               />
-              {createErrors.name ? <p className="mt-1 text-xs text-red-600">{createErrors.name}</p> : null}
+              <FieldError id="create-prize-name-error" className="mt-1 text-xs text-red-600">{createErrors.name}</FieldError>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Initial Qty</label>
+              <label htmlFor="create-prize-initial-quantity" className="mb-1 block text-xs font-medium text-muted-foreground">Initial Qty</label>
               <NumericInput
+                {...getPrizeFieldProps('create-prize-initial-quantity', createErrors.initialQuantity)}
                 required
                 value={newPrize.initialQuantity}
                 onValueChange={(value) => handleCreateFieldChange('initialQuantity', value)}
                 className={cn('h-8 text-sm', getFieldClasses(Boolean(createErrors.initialQuantity)))}
                 placeholder="0"
               />
-              {createErrors.initialQuantity ? <p className="mt-1 text-xs text-red-600">{createErrors.initialQuantity}</p> : null}
+              <FieldError id="create-prize-initial-quantity-error" className="mt-1 text-xs text-red-600">{createErrors.initialQuantity}</FieldError>
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Description</label>
+              <label htmlFor="create-prize-description" className="mb-1 block text-xs font-medium text-muted-foreground">Description</label>
               <textarea
+                {...getPrizeFieldProps('create-prize-description', createErrors.description)}
                 value={newPrize.description}
                 onChange={(event) => handleCreateFieldChange('description', event.target.value)}
                 className={cn(textareaClasses, getFieldClasses(Boolean(createErrors.description)))}
                 placeholder="Optional prize details"
               />
-              {createErrors.description ? <p className="mt-1 text-xs text-red-600">{createErrors.description}</p> : null}
+              <FieldError id="create-prize-description-error" className="mt-1 text-xs text-red-600">{createErrors.description}</FieldError>
             </div>
 
             <CreatePrizeImageField
@@ -806,27 +811,29 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
             />
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Remaining Qty</label>
+              <label htmlFor="create-prize-remaining-quantity" className="mb-1 block text-xs font-medium text-muted-foreground">Remaining Qty</label>
               <NumericInput
+                {...getPrizeFieldProps('create-prize-remaining-quantity', createErrors.remainingQuantity)}
                 required
                 value={newPrize.remainingQuantity}
                 onValueChange={(value) => handleCreateFieldChange('remainingQuantity', value)}
                 className={cn('h-8 text-sm', getFieldClasses(Boolean(createErrors.remainingQuantity)))}
                 placeholder="0"
               />
-              {createErrors.remainingQuantity ? <p className="mt-1 text-xs text-red-600">{createErrors.remainingQuantity}</p> : null}
+              <FieldError id="create-prize-remaining-quantity-error" className="mt-1 text-xs text-red-600">{createErrors.remainingQuantity}</FieldError>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Sort Order</label>
+              <label htmlFor="create-prize-sort-order" className="mb-1 block text-xs font-medium text-muted-foreground">Sort Order</label>
               <NumericInput
+                {...getPrizeFieldProps('create-prize-sort-order', createErrors.sortOrder)}
                 required
                 value={newPrize.sortOrder}
                 onValueChange={(value) => handleCreateFieldChange('sortOrder', value)}
                 className={cn('h-8 text-sm', getFieldClasses(Boolean(createErrors.sortOrder)))}
                 placeholder="0"
               />
-              {createErrors.sortOrder ? <p className="mt-1 text-xs text-red-600">{createErrors.sortOrder}</p> : null}
+              <FieldError id="create-prize-sort-order-error" className="mt-1 text-xs text-red-600">{createErrors.sortOrder}</FieldError>
             </div>
 
             <div className="lg:col-span-2">

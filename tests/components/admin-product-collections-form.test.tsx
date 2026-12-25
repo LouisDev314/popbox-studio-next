@@ -128,6 +128,8 @@ describe('admin product collection forms', () => {
 
     renderWithProviders(<NewProductPage />);
 
+    expect(screen.getByRole('group', { name: 'Tags (Optional)' })).toBeVisible();
+
     await userEvent.type(screen.getByPlaceholderText('e.g. Mystery Box Vol. 1'), 'New Product');
     await userEvent.type(screen.getByPlaceholderText('0.00'), '19.99');
     const numericInputs = screen.getAllByPlaceholderText('0');
@@ -165,6 +167,8 @@ describe('admin product collection forms', () => {
     );
 
     await screen.findByText('Featured');
+    expect(screen.getByRole('group', { name: 'Tags' })).toBeVisible();
+
     await userEvent.click(screen.getByText('Ichiban Kuji'));
     await userEvent.click(screen.getByRole('button', { name: /Save Info/i }));
 

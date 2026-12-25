@@ -313,8 +313,8 @@ export function ProductCoreForm({ product, onProductChange }: IProductCoreFormPr
           />
         </div>
 
-        <div className="sm:col-span-2">
-          <label className="mb-1.5 block text-sm font-medium text-foreground">Tags</label>
+        <div role="group" aria-labelledby="admin-product-tags-label" className="sm:col-span-2">
+          <p id="admin-product-tags-label" className="mb-1.5 text-sm font-medium text-foreground">Tags</p>
           <div className="flex max-h-48 flex-wrap gap-2 overflow-y-auto rounded-xl border border-border bg-background p-3">
             {tags.length === 0 ? (
               <p className="p-2 text-xs text-muted-foreground">No tags available.</p>

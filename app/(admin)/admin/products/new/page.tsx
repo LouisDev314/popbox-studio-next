@@ -363,8 +363,8 @@ export default function NewProductPage() {
                 onSelectedCollectionIdsChange={(collectionIds) => setFormData({ ...formData, collectionIds })}
               />
 
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-foreground">Tags (Optional)</label>
+              <div role="group" aria-labelledby="new-product-tags-label">
+                <p id="new-product-tags-label" className="mb-1.5 text-sm font-medium text-foreground">Tags (Optional)</p>
                 <div className="flex max-h-56 flex-wrap gap-2 overflow-y-auto rounded-xl border border-border bg-background p-3">
                   {tags.length === 0 ? (
                     <p className="p-2 text-xs text-muted-foreground">No tags available.</p>

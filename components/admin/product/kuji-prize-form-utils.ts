@@ -10,6 +10,7 @@ import {
   normalizeKujiPrizeTier,
   parseKujiPrizeCode,
 } from '@/lib/kuji-prize-codes';
+import { cn } from '@/lib/utils';
 
 export type EditableKujiPrizeField = keyof Pick<
   IKujiPrize,
@@ -84,6 +85,20 @@ export function createKujiPrizeFormData(
     initialQuantity: prize.initialQuantity !== undefined ? String(prize.initialQuantity) : '',
     remainingQuantity: prize.remainingQuantity !== undefined ? String(prize.remainingQuantity) : '',
     sortOrder: prize.sortOrder !== undefined ? String(prize.sortOrder) : '',
+  };
+}
+
+/** The `aria-invalid:` classes replace the halo the shared select adds, so every invalid field looks the same. */
+export function getFieldClasses(hasError: boolean): string {
+  return cn(hasError && 'border-red-400 focus-visible:ring-red-400 aria-invalid:border-red-400 aria-invalid:ring-red-400 aria-invalid:not-focus-visible:ring-0');
+}
+
+/** Links a prize field to its label, its help text and its `<FieldError id={`${id}-error`}>`. */
+export function getPrizeFieldProps(id: string, error: string | undefined, helpId?: string) {
+  return {
+    id,
+    'aria-invalid': Boolean(error),
+    'aria-describedby': [helpId, error && `${id}-error`].filter(Boolean).join(' ') || undefined,
   };
 }
 

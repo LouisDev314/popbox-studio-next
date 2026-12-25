@@ -11,10 +11,12 @@ import { IBaseApiResponse } from '@/interfaces/api-response';
 import { IKujiPrize } from '@/interfaces/product';
 import { Button } from '@/components/ui/button';
 import { ErrorAlert } from '@/components/ui/error-alert';
+import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
+  SelectFieldLabel,
   SelectGroup,
   SelectItem,
   SelectSeparator,
@@ -40,6 +42,8 @@ import {
   buildKujiPrizeUpdatePayload,
   createKujiPrizeFormData,
   getDuplicatePrizeCodeMessage,
+  getFieldClasses,
+  getPrizeFieldProps,
   hasDuplicatePrizeCode,
   mapKujiPrizeServerValidationErrors,
   normalizeKujiPrizeFormData,
@@ -74,14 +78,10 @@ interface IEditKujiPrizeFormProps {
   onNotify: (notification: EditKujiPrizeNotification) => void;
 }
 
-function getFieldClasses(hasError: boolean): string {
-  return cn(hasError && 'border-red-400 focus-visible:ring-red-400');
-}
-
 function CurrentPrizeImagePanel({ prize }: ICurrentPrizeImagePanelProps) {
   return (
     <div className="sm:col-span-2">
-      <label className="mb-1.5 block text-sm font-medium text-foreground">Current Image</label>
+      <p className="mb-1.5 text-sm font-medium text-foreground">Current Image</p>
       {prize.imageUrl ? (
         <div className="rounded-xl border border-border/30 bg-background p-4">
           <div className="relative h-40 overflow-hidden rounded-lg bg-muted sm:h-48">
@@ -114,8 +114,10 @@ function ReplacePrizeImageField({
 }: IReplacePrizeImageFieldProps) {
   return (
     <div className="sm:col-span-2">
-      <label className="mb-1.5 block text-sm font-medium text-foreground">Replace Image File</label>
+      <label htmlFor="edit-prize-image-file" className="mb-1.5 block text-sm font-medium text-foreground">Replace Image File</label>
       <Input
+        id="edit-prize-image-file"
+        aria-describedby={selectedFile ? undefined : 'edit-prize-image-file-help'}
         key={inputKey}
         type="file"
         accept="image/*"
@@ -140,7 +142,7 @@ function ReplacePrizeImageField({
             </Button>
           </>
         ) : (
-          <span>Leave blank to keep the current image URL or use the manual URL field below.</span>
+          <span id="edit-prize-image-file-help">Leave blank to keep the current image URL or use the manual URL field below.</span>
         )}
       </div>
     </div>
@@ -148,7 +150,6 @@ function ReplacePrizeImageField({
 }
 
 // This form intentionally keeps related edit logic colocated for the modal workflow.
-// eslint-disable-next-line complexity
 export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSuccess, onNotify }: IEditKujiPrizeFormProps) {
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState<KujiPrizeFormData>(() => createKujiPrizeFormData(prize));
@@ -368,8 +369,9 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">Prize Code</label>
+          <label htmlFor="edit-prize-code" className="mb-1.5 block text-sm font-medium text-foreground">Prize Code</label>
           <Input
+            {...getPrizeFieldProps('edit-prize-code', errors.prizeCode, 'edit-prize-code-help')}
             required
             value={formData.prizeCode}
             maxLength={ADMIN_TEXT_LIMITS.prizeCode}
@@ -378,20 +380,20 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
             className={cn('uppercase', getFieldClasses(Boolean(errors.prizeCode)))}
             placeholder="A1"
           />
-          <p className="mt-1 text-xs text-muted-foreground">Unique per product, e.g. A1, A2, B1, LO.</p>
-          {errors.prizeCode ? <p className="mt-1 text-xs text-red-600">{errors.prizeCode}</p> : null}
+          <p id="edit-prize-code-help" className="mt-1 text-xs text-muted-foreground">Unique per product, e.g. A1, A2, B1, LO.</p>
+          <FieldError id="edit-prize-code-error" className="mt-1 text-xs text-red-600">{errors.prizeCode}</FieldError>
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">Prize Tier</label>
           <Select
             value={formData.invalidPrizeTier ? INVALID_PRIZE_TIER_SELECT_VALUE : formData.prizeTier}
             onValueChange={handlePrizeTierChange}
             modal={false}
           >
+            <SelectFieldLabel className="mb-1.5 text-sm font-medium text-foreground">Prize Tier</SelectFieldLabel>
             <SelectTrigger
+              {...getPrizeFieldProps('edit-prize-tier', errors.prizeTier, formData.invalidPrizeTier ? 'edit-prize-tier-help' : undefined)}
               className={cn('w-full', getFieldClasses(Boolean(errors.prizeTier)))}
-              aria-label="Prize Tier"
             >
               <SelectValue className={cn(!formData.prizeTier && !formData.invalidPrizeTier && 'text-muted-foreground')}>
                 {formData.invalidPrizeTier
@@ -418,32 +420,34 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
             </SelectContent>
           </Select>
           {formData.invalidPrizeTier ? (
-            <p className="mt-1 text-xs text-amber-600">Choose a valid tier before saving this prize.</p>
+            <p id="edit-prize-tier-help" className="mt-1 text-xs text-amber-600">Choose a valid tier before saving this prize.</p>
           ) : null}
-          {errors.prizeTier ? <p className="mt-1 text-xs text-red-600">{errors.prizeTier}</p> : null}
+          <FieldError id="edit-prize-tier-error" className="mt-1 text-xs text-red-600">{errors.prizeTier}</FieldError>
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">Prize Name</label>
+          <label htmlFor="edit-prize-name" className="mb-1.5 block text-sm font-medium text-foreground">Prize Name</label>
           <Input
+            {...getPrizeFieldProps('edit-prize-name', errors.name)}
             required
             value={formData.name}
             maxLength={ADMIN_TEXT_LIMITS.prizeName}
             onChange={(event) => handleFieldChange('name', event.target.value)}
             className={getFieldClasses(Boolean(errors.name))}
           />
-          {errors.name ? <p className="mt-1 text-xs text-red-600">{errors.name}</p> : null}
+          <FieldError id="edit-prize-name-error" className="mt-1 text-xs text-red-600">{errors.name}</FieldError>
         </div>
 
         <div className="sm:col-span-2">
-          <label className="mb-1.5 block text-sm font-medium text-foreground">Description</label>
+          <label htmlFor="edit-prize-description" className="mb-1.5 block text-sm font-medium text-foreground">Description</label>
           <textarea
+            {...getPrizeFieldProps('edit-prize-description', errors.description)}
             value={formData.description}
             onChange={(event) => handleFieldChange('description', event.target.value)}
             className={cn(textareaClasses, getFieldClasses(Boolean(errors.description)))}
             placeholder="Optional prize details"
           />
-          {errors.description ? <p className="mt-1 text-xs text-red-600">{errors.description}</p> : null}
+          <FieldError id="edit-prize-description-error" className="mt-1 text-xs text-red-600">{errors.description}</FieldError>
         </div>
 
         <CurrentPrizeImagePanel prize={prize} />
@@ -457,8 +461,9 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
         />
 
         <div className="sm:col-span-2">
-          <label className="mb-1.5 block text-sm font-medium text-foreground">Image URL</label>
+          <label htmlFor="edit-prize-image-url" className="mb-1.5 block text-sm font-medium text-foreground">Image URL</label>
           <Input
+            {...getPrizeFieldProps('edit-prize-image-url', errors.imageUrl)}
             type="url"
             value={formData.imageUrl}
             maxLength={ADMIN_TEXT_LIMITS.imageUrl}
@@ -466,12 +471,13 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
             className={getFieldClasses(Boolean(errors.imageUrl))}
             placeholder="https://example.com/prize-image.jpg"
           />
-          {errors.imageUrl ? <p className="mt-1 text-xs text-red-600">{errors.imageUrl}</p> : null}
+          <FieldError id="edit-prize-image-url-error" className="mt-1 text-xs text-red-600">{errors.imageUrl}</FieldError>
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">Initial Quantity</label>
+          <label htmlFor="edit-prize-initial-quantity" className="mb-1.5 block text-sm font-medium text-foreground">Initial Quantity</label>
           <Input
+            {...getPrizeFieldProps('edit-prize-initial-quantity', errors.initialQuantity)}
             type="number"
             min="0"
             step="1"
@@ -480,12 +486,13 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
             onChange={(event) => handleFieldChange('initialQuantity', event.target.value)}
             className={getFieldClasses(Boolean(errors.initialQuantity))}
           />
-          {errors.initialQuantity ? <p className="mt-1 text-xs text-red-600">{errors.initialQuantity}</p> : null}
+          <FieldError id="edit-prize-initial-quantity-error" className="mt-1 text-xs text-red-600">{errors.initialQuantity}</FieldError>
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">Remaining Quantity</label>
+          <label htmlFor="edit-prize-remaining-quantity" className="mb-1.5 block text-sm font-medium text-foreground">Remaining Quantity</label>
           <Input
+            {...getPrizeFieldProps('edit-prize-remaining-quantity', errors.remainingQuantity)}
             type="number"
             min="0"
             step="1"
@@ -494,12 +501,13 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
             onChange={(event) => handleFieldChange('remainingQuantity', event.target.value)}
             className={getFieldClasses(Boolean(errors.remainingQuantity))}
           />
-          {errors.remainingQuantity ? <p className="mt-1 text-xs text-red-600">{errors.remainingQuantity}</p> : null}
+          <FieldError id="edit-prize-remaining-quantity-error" className="mt-1 text-xs text-red-600">{errors.remainingQuantity}</FieldError>
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">Sort Order</label>
+          <label htmlFor="edit-prize-sort-order" className="mb-1.5 block text-sm font-medium text-foreground">Sort Order</label>
           <Input
+            {...getPrizeFieldProps('edit-prize-sort-order', errors.sortOrder)}
             type="number"
             min="0"
             step="1"
@@ -508,7 +516,7 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
             onChange={(event) => handleFieldChange('sortOrder', event.target.value)}
             className={getFieldClasses(Boolean(errors.sortOrder))}
           />
-          {errors.sortOrder ? <p className="mt-1 text-xs text-red-600">{errors.sortOrder}</p> : null}
+          <FieldError id="edit-prize-sort-order-error" className="mt-1 text-xs text-red-600">{errors.sortOrder}</FieldError>
         </div>
 
         <div className="rounded-xl border border-border/30 bg-background p-4">

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditKujiPrizeForm } from '@/components/admin/product/edit-kuji-prize-form';
@@ -23,12 +23,12 @@ const prize: IKujiPrize = {
   sortOrder: 7,
 };
 
-function renderForm() {
+function renderForm(editedPrize = prize) {
   renderWithProviders(
     <EditKujiPrizeForm
       productId="product-1"
-      prize={prize}
-      prizes={[prize]}
+      prize={editedPrize}
+      prizes={[editedPrize]}
       onCancel={vi.fn()}
       onNotify={vi.fn()}
       onSuccess={vi.fn()}
@@ -79,5 +79,57 @@ describe('EditKujiPrizeForm', () => {
 
     expect(await screen.findByText(/A prize with this code already exists/)).toBeInTheDocument();
     expect(code).toHaveValue('B1');
+  });
+
+  it.each([
+    'Prize Code',
+    'Prize Tier',
+    'Prize Name',
+    'Description',
+    'Replace Image File',
+    'Image URL',
+    'Initial Quantity',
+    'Remaining Quantity',
+    'Sort Order',
+  ])('focuses the %s field from its label', async (label) => {
+    renderForm();
+
+    await userEvent.click(screen.getByText(label));
+
+    expect(screen.getByLabelText(label)).toHaveFocus();
+  });
+
+  it('describes each invalid field with its own message', () => {
+    renderForm({ ...prize, prizeTier: 'ZZ' });
+    const code = screen.getByLabelText<HTMLInputElement>('Prize Code');
+
+    expect(screen.getByLabelText('Prize Tier')).toHaveAccessibleDescription('Choose a valid tier before saving this prize.');
+    expect(screen.getByLabelText('Replace Image File')).toHaveAccessibleDescription(/^Leave blank to keep the current image URL/);
+
+    for (const label of ['Prize Code', 'Prize Name', 'Initial Quantity', 'Remaining Quantity', 'Sort Order']) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: '' } });
+    }
+    fireEvent.change(screen.getByLabelText('Image URL'), { target: { value: 'nope' } });
+    fireEvent.submit(code.form!);
+
+    for (const [label, description] of [
+      ['Prize Code', 'Unique per product, e.g. A1, A2, B1, LO. Prize code is required.'],
+      ['Prize Tier', 'Choose a valid tier before saving this prize. Prize tier is required.'],
+      ['Prize Name', 'Prize name is required.'],
+      ['Image URL', 'Enter a valid URL.'],
+      ['Initial Quantity', 'Initial quantity is required.'],
+      ['Remaining Quantity', 'Remaining quantity is required.'],
+      ['Sort Order', 'Sort order is required.'],
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByLabelText(label)).toHaveAccessibleDescription(description);
+    }
+  });
+
+  it('does not mark the current image heading as a field label', () => {
+    renderForm();
+
+    expect(screen.getByText('Current Image')).toBeVisible();
+    expect(screen.queryByText('Current Image', { selector: 'label' })).not.toBeInTheDocument();
   });
 });

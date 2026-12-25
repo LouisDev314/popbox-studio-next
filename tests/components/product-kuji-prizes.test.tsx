@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProductKujiPrizes } from '@/components/admin/product/product-kuji-prizes';
 import type { IAdminProductEditor, IKujiPrize } from '@/interfaces/product';
@@ -93,5 +94,48 @@ describe('ProductKujiPrizes', () => {
       productId: product.id,
       prizeId: prize.id,
     });
+  });
+
+  it.each([
+    'Prize Code',
+    'Prize Tier',
+    'Prize Name',
+    'Initial Qty',
+    'Description',
+    'Prize Image File',
+    'Remaining Qty',
+    'Sort Order',
+  ])('focuses the %s field from its label', async (label) => {
+    renderWithProviders(<ProductKujiPrizes product={product} />);
+
+    await userEvent.click(screen.getByText(label, { ignore: 'th' }));
+
+    expect(screen.getByLabelText(label)).toHaveFocus();
+  });
+
+  it('describes each invalid field with its own message', () => {
+    renderWithProviders(<ProductKujiPrizes product={product} />);
+    const code = screen.getByLabelText<HTMLInputElement>('Prize Code');
+
+    expect(code).toHaveAttribute('aria-invalid', 'false');
+    expect(code).toHaveAccessibleDescription('Unique per product, e.g. A1, A2, B1, LO.');
+
+    for (const label of ['Initial Qty', 'Remaining Qty', 'Sort Order']) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: '' } });
+    }
+    fireEvent.submit(code.form!);
+
+    for (const [label, description] of [
+      ['Prize Code', 'Unique per product, e.g. A1, A2, B1, LO. Prize code is required.'],
+      ['Prize Tier', 'Prize tier is required.'],
+      ['Prize Name', 'Prize name is required.'],
+      ['Initial Qty', 'Initial quantity is required.'],
+      ['Remaining Qty', 'Remaining quantity is required.'],
+      ['Sort Order', 'Sort order is required.'],
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByLabelText(label)).toHaveAccessibleDescription(description);
+    }
+    expect(mutation).not.toHaveBeenCalled();
   });
 });

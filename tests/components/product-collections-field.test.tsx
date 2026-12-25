@@ -35,6 +35,10 @@ describe('ProductCollectionsField', () => {
       />,
     );
 
+    expect(screen.getByRole('group', { name: 'Collections' })).toContainElement(
+      screen.getByRole('checkbox', { name: /Featured/ }),
+    );
+
     await userEvent.click(screen.getByText('Featured'));
 
     expect(onSelectedCollectionIdsChange).toHaveBeenLastCalledWith(['collection-1']);

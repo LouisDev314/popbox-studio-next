@@ -1,5 +1,7 @@
 'use client';
 
+import { useId } from 'react';
+
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
@@ -16,6 +18,7 @@ export function ProductCollectionsField({
   selectedCollectionIds,
   onSelectedCollectionIdsChange,
 }: IProductCollectionsFieldProps) {
+  const labelId = useId();
   const selectedCollectionIdSet = new Set(selectedCollectionIds);
 
   const toggleCollection = (collectionId: string) => {
@@ -27,9 +30,9 @@ export function ProductCollectionsField({
   };
 
   return (
-    <div>
+    <div role="group" aria-labelledby={labelId}>
       <div className="mb-2 flex items-start justify-between gap-3">
-        <label className="block text-sm font-medium text-foreground">Collections</label>
+        <p id={labelId} className="text-sm font-medium text-foreground">Collections</p>
         <div className="flex shrink-0 items-center gap-2">
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
             {selectedCollectionIds.length} selected

@@ -8,6 +8,9 @@ import { cn } from "@/lib/utils"
 
 const Select = SelectPrimitive.Root
 
+/** Names the trigger and focuses it on click. A `<label htmlFor>` would open the list instead. */
+const SelectFieldLabel = SelectPrimitive.Label
+
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
     <SelectPrimitive.Group
@@ -191,6 +194,7 @@ function SelectScrollDownButton({
 export {
   Select,
   SelectContent,
+  SelectFieldLabel,
   SelectGroup,
   SelectItem,
   SelectLabel,
