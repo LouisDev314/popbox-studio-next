@@ -11,6 +11,13 @@ const fixtures = new Map([
   ['/api/v1/products', { items: [], nextCursor: null }],
   ['/api/v1/legal/faq', { items: [] }],
   ['/api/v1/settings/store-banner', { enabled: false, items: [] }],
+  ['/api/v1/settings/shipping', {
+    flatShippingCents: 1599,
+    calgaryFreeShippingThresholdCents: 7700,
+    albertaFreeShippingThresholdCents: 8800,
+    freeShippingThresholdCents: 14900,
+    currency: 'CAD',
+  }],
 ]);
 const unexpectedRequests = new Set();
 const origin = createServer((request, response) => {

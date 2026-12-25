@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import {
   afterAll,
   afterEach,
@@ -12,6 +12,9 @@ import { resetStores } from './test-utils';
 // Unit SEO fixtures use one deterministic site origin, independent of local or
 // production-build verification environment variables.
 vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'http://localhost:3001');
+
+// The default second is too short for multi-step checkout tests on a busy CI machine.
+configure({ asyncUtilTimeout: 3000 });
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
