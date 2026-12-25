@@ -14,6 +14,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // The mocked backend answers on jsdom's own origin, whatever API address the shell or CI sets.
+    env: { NEXT_PUBLIC_API_BASE_URL: 'http://localhost:3000' },
     exclude: [...configDefaults.exclude, 'tests/e2e/**', '.claude/worktrees/**'],
     setupFiles: ['./tests/setup.ts'],
   },
