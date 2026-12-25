@@ -60,9 +60,9 @@ function createResponse<T>(data: T): AxiosResponse<IBaseApiResponse<T>> {
   } as AxiosResponse<IBaseApiResponse<T>>;
 }
 
-function mockAdminTaxonomies() {
+function mockAdminTaxonomies(tags: ITag[] = []) {
   vi.spyOn(QueryConfigs, 'fetchAdminCollections').mockResolvedValue(createResponse(collections));
-  vi.spyOn(QueryConfigs, 'fetchAdminTags').mockResolvedValue(createResponse<ITag[]>([]));
+  vi.spyOn(QueryConfigs, 'fetchAdminTags').mockResolvedValue(createResponse(tags));
 }
 
 function createAdminProduct(overrides: Partial<IAdminProduct> = {}): IAdminProduct {
@@ -180,5 +180,20 @@ describe('admin product collection forms', () => {
 
     expect(payload.collectionIds).toEqual(['collection-1', 'collection-2']);
     expect(payload).not.toHaveProperty('collectionId');
+  });
+
+  it.each([
+    ['new product page', <NewProductPage key="new" />],
+    ['edit form', <ProductCoreForm key="edit" product={createAdminProductEditor()} onProductChange={vi.fn()} />],
+  ])('lets keyboard users pick a tag on the %s', async (_page, form) => {
+    mockAdminTaxonomies([{ id: 'tag-1', name: 'Plush', slug: 'plush', tagType: 'category' }]);
+    // jsdom loads no Tailwind, so say what the class does.
+    renderWithProviders(<><style>{'.hidden { display: none; }'}</style>{form}</>);
+
+    const tag = await screen.findByRole('checkbox', { name: /^Plush/ });
+    tag.focus();
+    await userEvent.keyboard(' ');
+
+    expect(tag).toBeChecked();
   });
 });

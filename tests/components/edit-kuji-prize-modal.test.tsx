@@ -17,6 +17,23 @@ const prize: IKujiPrize = {
 };
 
 describe('EditKujiPrizeModal', () => {
+  it('is named by its visible heading', () => {
+    renderWithProviders(
+      <EditKujiPrizeModal
+        open
+        prize={prize}
+        prizes={[prize]}
+        productId="product-1"
+        onOpenChange={vi.fn()}
+        onNotify={vi.fn()}
+      />,
+    );
+
+    const heading = screen.getByRole('heading', { name: /^Edit A1/ });
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(heading.textContent!);
+    expect(screen.getAllByRole('heading')).toEqual([heading]);
+  });
+
   it('stays open when a pop-up is tapped, and closes on the backdrop', async () => {
     const onOpenChange = vi.fn();
     renderWithProviders(

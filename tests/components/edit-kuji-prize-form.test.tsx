@@ -126,6 +126,12 @@ describe('EditKujiPrizeForm', () => {
     }
   });
 
+  it('keeps a long image URL from widening the fields past the dialog on phones', () => {
+    renderForm();
+
+    expect(screen.getByLabelText('Prize Code').closest('.grid')).toHaveClass('grid-cols-1', 'sm:grid-cols-2');
+  });
+
   it('does not mark the current image heading as a field label', () => {
     renderForm();
 

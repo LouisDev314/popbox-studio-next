@@ -376,7 +376,8 @@ export default function NewProductPage() {
                       return (
                         <label
                           key={tag.id}
-                          className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors md:cursor-pointer ${
+                          // The checkbox itself is visually hidden, so the chip carries its focus ring and `scroll-my-6` keeps the whole chip in view.
+                          className={`relative flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background md:cursor-pointer ${
                             isSelected
                               ? 'border-primary/30 bg-primary/10 text-primary-strong shadow-sm'
                               : 'border-border/50 bg-card text-muted-foreground hover:border-border hover:bg-[#F7F4F6]'
@@ -386,7 +387,7 @@ export default function NewProductPage() {
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleTag(normalizedTagId)}
-                            className="hidden"
+                            className="sr-only scroll-my-6"
                           />
                           <span>{tag.name}</span>
                           <span className={`rounded-full px-1.5 py-0.5 text-[10px] uppercase tracking-wider ${isSelected ? 'bg-primary/10 text-primary-strong' : 'bg-muted text-muted-foreground/70'}`}>

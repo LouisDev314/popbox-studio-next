@@ -148,9 +148,10 @@ const DialogContent = forwardRef<
   ElementRef<typeof DialogPrimitive.Content>,
   ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     showCloseButton?: boolean;
+    /** Names the dialog for screen readers. Leave it out when the content renders its own `<DialogTitle>`. */
     title?: string;
   }
->(({ children, className, showCloseButton = true, title = 'Dialog', ...props }, ref) => {
+>(({ children, className, showCloseButton = true, title, ...props }, ref) => {
   const { visualState } = useDialogAnimationState();
   const lastChildrenRef = useRef(children);
   const lastClassNameRef = useRef(className);
@@ -186,10 +187,11 @@ const DialogContent = forwardRef<
           )}
           {...props}
         >
-          {/* AUTO-INJECTED ACCESSIBLE TITLE */}
-          <VisuallyHidden>
-            <DialogTitle>{title}</DialogTitle>
-          </VisuallyHidden>
+          {title ? (
+            <VisuallyHidden>
+              <DialogTitle>{title}</DialogTitle>
+            </VisuallyHidden>
+          ) : null}
 
           {renderedChildren}
 

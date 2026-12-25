@@ -279,9 +279,7 @@ describe('AdminCollectionsPageClient', () => {
     expect(reorder).not.toHaveBeenCalled();
 
     await userEvent.click(within(desktop).getAllByRole('button', { name: 'Edit' })[0]!);
-    await screen.findByText('Edit Collection');
-    const dialog = screen.getByRole('dialog');
-    expect(dialog).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Collection' });
     expect(screen.queryByText('Sort Order')).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save Collection' }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
