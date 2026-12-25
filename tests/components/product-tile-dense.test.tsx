@@ -32,7 +32,7 @@ describe('ProductTileDense', () => {
 
     expect(screen.getByRole('img')).toHaveAttribute(
       'sizes',
-      '(max-width: 639px) 46vw, (max-width: 767px) 30vw, (max-width: 1023px) 230px, (max-width: 1279px) 23vw, (max-width: 1535px) 294px, 358px',
+      '(max-width: 639px) and (min-resolution: 2.5dppx) 31vw, (max-width: 639px) 46vw, (max-width: 767px) 30vw, (max-width: 1023px) 230px, (max-width: 1279px) 23vw, (max-width: 1535px) 294px, 358px',
     );
   });
 

@@ -25,6 +25,7 @@ export function KujiPrizeTrio({ alt, priority = false, sizes }: IKujiPrizeTrioPr
           height={560}
           sizes={sizes}
           priority={priority}
+          fetchPriority={priority ? 'high' : undefined}
           className="relative h-auto w-full px-1 pb-1.5"
         />
       </div>

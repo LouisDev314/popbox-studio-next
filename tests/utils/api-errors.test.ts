@@ -234,6 +234,12 @@ describe('getCheckoutQuoteErrorMessage for unreachable pricing', () => {
     expect(getCheckoutQuoteErrorMessage(new AxiosError('Network Error'))).toBe(unreachable);
     expect(getCheckoutQuoteErrorMessage(createAxiosError({ success: false }, 502))).toBe(unreachable);
   });
+
+  it('asks the customer to wait, not to fix their address, after too many requests', () => {
+    expect(getCheckoutQuoteErrorMessage(createAxiosError({ success: false }, 429))).toBe(
+      'Too many requests. Your details look fine, so please wait a few minutes and try again.',
+    );
+  });
 });
 
 describe('getCheckoutAddressError field errors', () => {

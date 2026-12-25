@@ -240,7 +240,7 @@ function SearchResultsBody(props: { view: ISearchView }) {
     <>
       <ProductGridDense
         products={view.products}
-        priorityCount={view.currentPage === 1 ? 6 : 0}
+        priorityCount={view.currentPage === 1 ? 3 : 0}
         list={{ id: 'search_results', name: 'Search results' }}
       />
       {view.totalPages > 1 ? (

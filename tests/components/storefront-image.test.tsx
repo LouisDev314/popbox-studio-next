@@ -73,6 +73,18 @@ describe('StorefrontImage', () => {
     expect(screen.getByTestId('storefront-image-skeleton')).toBeInTheDocument();
   });
 
+  it('downloads only priority images ahead of scripts', () => {
+    render(
+      <>
+        <StorefrontImage src="https://example.com/products/first.jpg" alt="First" sizes="20rem" priority />
+        <StorefrontImage src="https://example.com/products/later.jpg" alt="Later" sizes="20rem" />
+      </>,
+    );
+
+    expect(screen.getByAltText('First')).toHaveAttribute('fetchpriority', 'high');
+    expect(screen.getByAltText('Later')).not.toHaveAttribute('fetchpriority');
+  });
+
   it('shows the skeleton again when the image source changes', () => {
     const { rerender } = render(
       <StorefrontImage

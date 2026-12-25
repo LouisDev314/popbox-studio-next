@@ -37,6 +37,8 @@ function getCarouselEyebrowLabel(product: IProductCard) {
 }
 
 const AUTOPLAY_DELAY_MS = 5000;
+// The hero fills a phone's width. 3x screens ask for 62vw, which picks the 828px file instead of the 1280px one.
+const SLIDE_IMAGE_SIZES = '(max-width: 639px) and (min-resolution: 2.5dppx) 62vw, 100vw';
 const SLIDE_BACKDROP_CLASS_NAME =
   'h-full w-full bg-[radial-gradient(circle_at_20%_0%,rgba(239,158,191,0.2),transparent_34%),linear-gradient(160deg,#1c1016_0%,#32202a_54%,#130d10_100%)]';
 
@@ -248,9 +250,8 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
                             label={product.name}
                             priority={isFirstSlide}
                             loading={isFirstSlide ? 'eager' : undefined}
-                            fetchPriority={isFirstSlide ? 'high' : undefined}
                             revealImmediately={isFirstSlide}
-                            sizes="100vw"
+                            sizes={SLIDE_IMAGE_SIZES}
                             className={cn(SLIDE_BACKDROP_CLASS_NAME, 'lg:bg-none')}
                             imageClassName="object-cover object-center transition-transform duration-700 ease-out group-hover/slide:scale-[1.02]"
                             fallbackClassName="border-white/15 bg-white/10 text-white/82 shadow-none backdrop-blur-sm"

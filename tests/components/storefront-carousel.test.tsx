@@ -110,7 +110,7 @@ describe('StorefrontCarousel', () => {
     expect(sharedControls?.className).not.toContain('lg:max-w-6xl');
   });
 
-  it('reveals only the first slide immediately and declares the real full-viewport width', () => {
+  it('reveals only the first slide immediately and asks 3x phones for a smaller file', () => {
     const products = [
       createProductCard({
         id: 'product-1',
@@ -130,7 +130,7 @@ describe('StorefrontCarousel', () => {
 
     const firstImage = screen.getByAltText('Featured Release');
     const secondImage = screen.getByAltText('Second Release');
-    const carouselSizes = '100vw';
+    const carouselSizes = '(max-width: 639px) and (min-resolution: 2.5dppx) 62vw, 100vw';
 
     expect(firstImage).toHaveAttribute('loading', 'eager');
     expect(firstImage).toHaveAttribute('fetchpriority', 'high');

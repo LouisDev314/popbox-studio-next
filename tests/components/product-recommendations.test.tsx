@@ -70,6 +70,8 @@ describe('ProductRecommendations', () => {
     expect(container.querySelector('a[href="/products/product-5"]')).toBeInTheDocument();
     expect(container.querySelector('a[href="/products/product-1"]')).not.toBeInTheDocument();
     expect(container.querySelector('img[data-priority="true"]')).not.toBeInTheDocument();
+    // 3x phones reuse the 414px files of the product grids instead of adding 640px ones to the resize quota.
+    expect(container.querySelector('img')?.getAttribute('sizes')).toMatch(/^\(max-width: 639px\) and \(min-resolution: 2\.5dppx\) 31vw,/);
   });
 
   it('uses a carousel-shaped loading fallback', () => {

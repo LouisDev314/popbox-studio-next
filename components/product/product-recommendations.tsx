@@ -62,7 +62,7 @@ export async function ProductRecommendations(props: IProductRecommendationsProps
             index={relatedProducts.findIndex((item) => item.id === product.id)}
             list={{ id: 'product_recommendations', name: 'You might also like' }}
             product={product}
-            sizes="(max-width: 640px) 46vw, (max-width: 768px) 31vw, (max-width: 1200px) 23vw, 15vw"
+            sizes="(max-width: 639px) and (min-resolution: 2.5dppx) 31vw, (max-width: 639px) 46vw, (max-width: 768px) 31vw, (max-width: 1200px) 23vw, 15vw"
           />
         )}
       />

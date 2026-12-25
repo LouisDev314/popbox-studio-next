@@ -9,7 +9,6 @@ interface IStorefrontImageProps {
   alt: string;
   className?: string;
   fallbackClassName?: string;
-  fetchPriority?: 'high' | 'low' | 'auto';
   imageClassName?: string;
   label?: string;
   onImageLoad?: (image: HTMLImageElement) => void;
@@ -90,7 +89,8 @@ export function StorefrontImage(props: IStorefrontImageProps) {
               : ['transition-opacity duration-200', isLoaded ? 'opacity-100' : 'opacity-0'],
             props.imageClassName,
           )}
-          fetchPriority={props.fetchPriority}
+          // `priority` alone only preloads the image, and it would then wait behind the page's scripts.
+          fetchPriority={props.priority ? 'high' : undefined}
           onError={() => {
             if (!props.unoptimized && !isUnoptimizedRetry) {
               setIsUnoptimizedRetry(true);

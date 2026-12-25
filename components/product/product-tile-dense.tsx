@@ -16,8 +16,11 @@ import { getProductPricePresentation } from '@/utils/product-pricing';
 import { mapProductToWishlistItem } from '@/utils/wishlist';
 import { type IAnalyticsListContext, trackSelectItem } from '@/lib/analytics';
 
-const DENSE_PRODUCT_IMAGE_SIZES = '(max-width: 639px) 46vw, (max-width: 767px) 30vw, (max-width: 1023px) 230px, (max-width: 1279px) 23vw, (max-width: 1535px) 294px, 358px';
-const FILTERED_PRODUCT_IMAGE_SIZES = '(max-width: 639px) 46vw, (max-width: 767px) 30vw, (max-width: 1023px) 230px, (max-width: 1279px) 17vw, (max-width: 1535px) 214px, 278px';
+// Tiles are 46vw wide on phones. 3x screens ask for 31vw, which picks the 414px file instead of the 640px one
+// and still gives every tile about two image pixels per CSS pixel.
+const PHONE_TILE_SIZES = '(max-width: 639px) and (min-resolution: 2.5dppx) 31vw, (max-width: 639px) 46vw';
+const DENSE_PRODUCT_IMAGE_SIZES = `${PHONE_TILE_SIZES}, (max-width: 767px) 30vw, (max-width: 1023px) 230px, (max-width: 1279px) 23vw, (max-width: 1535px) 294px, 358px`;
+const FILTERED_PRODUCT_IMAGE_SIZES = `${PHONE_TILE_SIZES}, (max-width: 767px) 30vw, (max-width: 1023px) 230px, (max-width: 1279px) 17vw, (max-width: 1535px) 214px, 278px`;
 
 interface IProductTileDenseProps {
   index?: number;

@@ -288,6 +288,10 @@ export function getCheckoutQuoteErrorMessage(
     return CHECKOUT_QUOTE_UNREACHABLE_MESSAGE;
   }
 
+  if (error.response.status === HttpStatusCode.TooManyRequests) {
+    return 'Too many requests. Your details look fine, so please wait a few minutes and try again.';
+  }
+
   return 'We couldn’t estimate tax for this address. Review your shipping details and try again.';
 }
 
