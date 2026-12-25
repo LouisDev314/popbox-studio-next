@@ -30,6 +30,8 @@ import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminDetailSkeleton } from '@/components/admin/admin-skeletons';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { getFriendlyErrorMessage } from '@/utils/api-errors';
+import { ADMIN_TEXT_LIMITS } from '@/utils/admin';
+import { formatLocalDate } from '@/utils/store-date';
 
 const CANONICAL_LABELS: Record<AdminLegalType, string> = {
   faq: 'FAQ',
@@ -72,23 +74,6 @@ function hasFaqChanges(formState: typeof DEFAULT_FAQ_FORM, item: IAdminFaqItem |
     || formState.category.trim() !== saved.category.trim()
     || formState.sortOrder !== saved.sortOrder
     || formState.isPublished !== saved.isPublished;
-}
-
-function formatRelativeDate(dateString: string): string {
-  try {
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return '—';
-
-    return date.toLocaleDateString('en-CA', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-  } catch {
-    return '—';
-  }
 }
 
 export function AdminLegalEditorPage() {
@@ -262,7 +247,7 @@ function AdminLegalDocumentEditor({ type }: { type: LegalDocumentType }) {
                       )}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {formatRelativeDate(doc.createdAt)}
+                      {formatLocalDate(doc.createdAt, true)}
                     </td>
                   </tr>
                 ))}
@@ -498,7 +483,7 @@ function AdminFaqEditor() {
                           <div className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
                             <span>Category: {item.category}</span>
                             <span>Sort Order: {item.sortOrder}</span>
-                            <span>Updated: {formatRelativeDate(item.updatedAt)}</span>
+                            <span>Updated: {formatLocalDate(item.updatedAt, true)}</span>
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -574,6 +559,7 @@ function AdminFaqEditor() {
                   </label>
                   <Input
                     id="faq-category"
+                    maxLength={ADMIN_TEXT_LIMITS.faqCategory}
                     value={formState.category}
                     onChange={(event) => setFormState((current) => ({
                       ...current,

@@ -2,11 +2,10 @@
 
 import Script from 'next/script';
 import Link from 'next/link';
-import { Analytics } from '@vercel/analytics/next';
-import { SpeedInsights } from '@vercel/speed-insights/next';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import {
   deactivateGoogleAnalytics,
   initializeGoogleAnalytics,
@@ -14,10 +13,8 @@ import {
 } from '@/lib/analytics';
 
 const ANALYTICS_CONSENT_STORAGE_KEY = 'popbox_analytics_consent';
-const ANALYTICS_CONSENT_EVENT = 'popbox:analytics-consent';
 
 type TAnalyticsConsentDecision = 'accepted' | 'declined';
-type TAnalyticsConsentState = 'loading' | TAnalyticsConsentDecision | 'unset';
 
 interface IGoogleAnalyticsProps {
   debugMode: boolean;
@@ -28,7 +25,7 @@ function isConsentDecision(value: unknown): value is TAnalyticsConsentDecision {
   return value === 'accepted' || value === 'declined';
 }
 
-function readConsent(): Exclude<TAnalyticsConsentState, 'loading'> {
+function readConsent(): TAnalyticsConsentDecision | 'unset' {
   try {
     const value = window.localStorage.getItem(ANALYTICS_CONSENT_STORAGE_KEY);
     return isConsentDecision(value) ? value : 'unset';
@@ -58,35 +55,6 @@ function GoogleAnalyticsPageViews(props: IGoogleAnalyticsProps) {
   useEffect(() => () => deactivateGoogleAnalytics(), []);
 
   return null;
-}
-
-function useAnalyticsConsent() {
-  const [consentState, setConsentState] = useState<TAnalyticsConsentState>('loading');
-
-  useEffect(() => {
-    const syncConsent = (event?: Event) => {
-      const eventConsent = event instanceof CustomEvent ? event.detail : null;
-      setConsentState(isConsentDecision(eventConsent) ? eventConsent : readConsent());
-    };
-
-    syncConsent();
-    window.addEventListener(ANALYTICS_CONSENT_EVENT, syncConsent);
-
-    return () => window.removeEventListener(ANALYTICS_CONSENT_EVENT, syncConsent);
-  }, []);
-
-  return [consentState, setConsentState] as const;
-}
-
-export function OperationalAnalytics() {
-  const [consentState] = useAnalyticsConsent();
-
-  return consentState === 'accepted' ? (
-    <>
-      <Analytics />
-      <SpeedInsights />
-    </>
-  ) : null;
 }
 
 function AnalyticsConsentBanner(props: { onConsent: (consent: TAnalyticsConsentDecision) => void }) {
@@ -125,7 +93,9 @@ function AnalyticsConsentBanner(props: { onConsent: (consent: TAnalyticsConsentD
 }
 
 export function GoogleAnalytics(props: IGoogleAnalyticsProps) {
-  const [consentState, setConsentState] = useAnalyticsConsent();
+  const hasHydrated = useHasHydrated();
+  const [decision, setDecision] = useState<TAnalyticsConsentDecision | null>(null);
+  const consentState = decision ?? (hasHydrated ? readConsent() : 'loading');
 
   const updateConsent = (nextConsent: TAnalyticsConsentDecision) => {
     try {
@@ -134,8 +104,7 @@ export function GoogleAnalytics(props: IGoogleAnalyticsProps) {
       // Consent remains valid for this page even when persistent storage is unavailable.
     }
 
-    setConsentState(nextConsent);
-    window.dispatchEvent(new CustomEvent(ANALYTICS_CONSENT_EVENT, { detail: nextConsent }));
+    setDecision(nextConsent);
   };
 
   return (

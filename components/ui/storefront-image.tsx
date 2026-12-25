@@ -9,7 +9,6 @@ interface IStorefrontImageProps {
   alt: string;
   className?: string;
   fallbackClassName?: string;
-  fallbackSrc?: string | null;
   fetchPriority?: 'high' | 'low' | 'auto';
   imageClassName?: string;
   label?: string;
@@ -40,7 +39,6 @@ export function StorefrontImage(props: IStorefrontImageProps) {
   const { onImageLoad } = props;
   // Fading in needs JavaScript, so the images shoppers see first must not wait for it.
   const isVisibleBeforeLoad = Boolean(props.revealImmediately || props.priority);
-  const [currentSrc, setCurrentSrc] = useState(props.src ?? null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
   // The optimizer can fail transiently (timeouts, cold cache); retry the original file once before giving up.
@@ -48,11 +46,10 @@ export function StorefrontImage(props: IStorefrontImageProps) {
   const imageRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
-    setCurrentSrc(props.src ?? null);
     setIsLoaded(false);
     setHasError(false);
     setIsUnoptimizedRetry(false);
-  }, [props.src, props.fallbackSrc, props.priority]);
+  }, [props.src, props.priority]);
 
   useEffect(() => {
     const image = imageRef.current;
@@ -68,9 +65,9 @@ export function StorefrontImage(props: IStorefrontImageProps) {
     return () => {
       isMounted = false;
     };
-  }, [currentSrc, onImageLoad]);
+  }, [props.src, onImageLoad]);
 
-  if (currentSrc && !hasError) {
+  if (props.src && !hasError) {
     return (
       <div className={cn('relative h-full w-full', props.className)}>
         {!props.revealImmediately && !isLoaded ? (
@@ -82,7 +79,7 @@ export function StorefrontImage(props: IStorefrontImageProps) {
         ) : null}
         <Image
           ref={imageRef}
-          src={currentSrc}
+          src={props.src}
           alt={props.alt}
           fill
           sizes={props.sizes}
@@ -97,13 +94,6 @@ export function StorefrontImage(props: IStorefrontImageProps) {
           onError={() => {
             if (!props.unoptimized && !isUnoptimizedRetry) {
               setIsUnoptimizedRetry(true);
-              setIsLoaded(false);
-              return;
-            }
-
-            if (props.fallbackSrc && currentSrc !== props.fallbackSrc) {
-              setCurrentSrc(props.fallbackSrc);
-              setIsUnoptimizedRetry(false);
               setIsLoaded(false);
               return;
             }

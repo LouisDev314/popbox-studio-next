@@ -9,7 +9,7 @@ const fixtures = new Map([
   ['/api/v1/collections', []],
   ['/api/v1/tags', []],
   ['/api/v1/products', { items: [], nextCursor: null }],
-  ['/api/v1/legal/faq', []],
+  ['/api/v1/legal/faq', { items: [] }],
   ['/api/v1/settings/store-banner', { enabled: false, items: [] }],
 ]);
 const unexpectedRequests = new Set();

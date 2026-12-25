@@ -34,6 +34,8 @@ function createQuote(
   return {
     subtotalCents: 4999,
     shippingCents: 1200,
+    shippingRegion: 'canada',
+    appliedFreeShippingThresholdCents: 14900,
     taxCents,
     totalCents: 4999 + 1200 + taxCents,
     taxBreakdown: {
@@ -157,6 +159,16 @@ describe('CartSummary tax display', () => {
     expect(screen.getByText('Free shipping unlocked.')).toBeInTheDocument();
   });
 
+  it('hides the national distance while the quote for the address is loading', async () => {
+    const { rerender } = renderWithProviders(<CartSummary summary={summary} />);
+
+    expect(await screen.findByText(/away from free shipping across Canada/)).toBeInTheDocument();
+
+    rerender(<CartSummary summary={summary} isQuotePending />);
+
+    expect(screen.queryByText(/free shipping/i)).not.toBeInTheDocument();
+  });
+
   it('shows the distance to free shipping in the quote region', async () => {
     renderWithProviders(<CartSummary
       summary={summary}
@@ -167,11 +179,5 @@ describe('CartSummary tax display', () => {
     />);
 
     expect(await screen.findByText('You’re $27.01 away from free shipping in Calgary.')).toBeInTheDocument();
-  });
-
-  it('falls back to the general policy for a paid legacy quote without region context', async () => {
-    renderWithProviders(<CartSummary summary={summary} quote={createQuote({})} />);
-
-    expect(await screen.findByText('You’re $99.01 away from free shipping across Canada.')).toBeInTheDocument();
   });
 });

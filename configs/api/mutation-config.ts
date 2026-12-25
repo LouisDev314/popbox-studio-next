@@ -42,7 +42,7 @@ import {
   IAdminLegalUpdate,
   IAdminLegalDocument,
 } from '@/interfaces/legal';
-import { withAdminAuth } from '@/lib/api/admin-client';
+import { IMAGE_UPLOAD_TIMEOUT_MS, withAdminAuth } from '@/lib/api/admin-client';
 import { IContactRequestBody } from '@/interfaces/contact';
 import { IShippingSettings, IUpdateShippingSettingsPayload } from '@/interfaces/shipping';
 import { IStoreBannerSettings, IUpdateStoreBannerSettingsPayload } from '@/interfaces/settings';
@@ -82,6 +82,11 @@ const MutationConfigs = {
       headers: {
         'Idempotency-Key': idempotencyKey,
       },
+    });
+  },
+  releaseCheckoutSession: (idempotencyKey: string): Promise<AxiosResponse<IBaseApiResponse<null>>> => {
+    return httpClient.post('/api/v1/checkout/session/release', null, {
+      headers: { 'Idempotency-Key': idempotencyKey },
     });
   },
   createAuthenticatedCheckoutQuote: (
@@ -198,7 +203,7 @@ const MutationConfigs = {
     );
   },
   uploadAdminProductImage: async ({ productId, formData }: { productId: string; formData: FormData }): Promise<AxiosResponse<IBaseApiResponse<IAdminProductImageUploadResponse>>> => {
-    return httpClient.post(`/api/v1/admin/products/${productId}/images`, formData, await withAdminAuth());
+    return httpClient.post(`/api/v1/admin/products/${productId}/images`, formData, await withAdminAuth({ timeout: IMAGE_UPLOAD_TIMEOUT_MS }));
   },
   reorderAdminProductImages: async ({ productId, imageIds }: { productId: string; imageIds: string[] }): Promise<AxiosResponse<IBaseApiResponse<IAdminProductImagePatch[]>>> => {
     return httpClient.patch(`/api/v1/admin/products/${productId}/images/reorder`, { imageIds }, await withAdminAuth());

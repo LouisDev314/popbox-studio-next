@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import {
   createRef,
   forwardRef,
@@ -7,9 +8,11 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreHeaderClient } from '@/components/layout/store-header-client';
+import { StorefrontAlertProvider } from '@/components/storefront/storefront-alert-provider';
 import { useCheckoutUiStore } from '@/hooks/use-checkout-ui';
 import { server } from '../msw/server';
 import { renderWithProviders, resetStores } from '../test-utils';
@@ -17,6 +20,7 @@ import { renderWithProviders, resetStores } from '../test-utils';
 const navigationMock = vi.hoisted(() => ({
   pathname: '/',
   searchParams: new URLSearchParams(),
+  isPrebuilding: false,
   push: vi.fn(),
 }));
 
@@ -36,7 +40,11 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: navigationMock.push,
   }),
-  useSearchParams: () => navigationMock.searchParams,
+  useSearchParams: () => {
+    // Next stops here while prebuilding a page, and keeps the nearest Suspense fallback.
+    if (navigationMock.isPrebuilding) throw new Error('No query string while prebuilding');
+    return navigationMock.searchParams;
+  },
 }));
 
 vi.mock('@/lib/analytics', () => analyticsMock);
@@ -118,6 +126,7 @@ describe('StoreHeaderClient', () => {
     resetStores();
     navigationMock.pathname = '/';
     navigationMock.searchParams = new URLSearchParams();
+    navigationMock.isPrebuilding = false;
     navigationMock.push.mockClear();
     analyticsMock.trackSearch.mockClear();
     mobileSearchMock.props = null;
@@ -169,6 +178,20 @@ describe('StoreHeaderClient', () => {
       'whitespace-nowrap',
       'sm:inline-block',
     );
+  });
+
+  it('puts the logo, navigation and header buttons in the HTML of a prebuilt page', () => {
+    navigationMock.isPrebuilding = true;
+    const html = renderToString(
+      <QueryClientProvider client={new QueryClient()}>
+        <StorefrontAlertProvider><StoreHeaderClient collectionNavItems={[]} /></StorefrontAlertProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(html).toContain('aria-label="Primary"');
+    expect(html).toContain('store-logo.png');
+    expect(html).toContain('Open cart');
+    expect(html).toContain('aria-label="Checking account status"');
   });
 
   it('tracks searches submitted through the global search panel', () => {

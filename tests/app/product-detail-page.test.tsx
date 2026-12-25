@@ -162,6 +162,23 @@ describe('ProductDetailPage', () => {
     expect(navigationMocks.notFound).toHaveBeenCalledOnce();
   });
 
+  it('starts loading shipping before the product arrives', async () => {
+    vi.mocked(getPublicProductBySlug).mockReturnValueOnce(new Promise(() => undefined));
+
+    void ProductDetailLayout({ children: null, params: Promise.resolve({ slug: 'ichiban-figure' }) });
+
+    await vi.waitFor(() => expect(getPublicShippingSettings).toHaveBeenCalledOnce());
+  });
+
+  it.each(['shipping', 'product'])('keeps the page when %s fails to load, so it can show its own message', async (request) => {
+    const load = request === 'shipping' ? getPublicShippingSettings : getPublicProductBySlug;
+    vi.mocked(load).mockRejectedValueOnce(new Error('Unavailable'));
+
+    await expect(ProductDetailLayout({
+      children: 'Product content', params: Promise.resolve({ slug: 'ichiban-figure' }),
+    })).resolves.toBe('Product content');
+  });
+
   it('terminates the detail layout before its loading boundary for missing products', async () => {
     vi.mocked(getPublicProductBySlug).mockRejectedValueOnce(new Error('Product not found'));
     vi.mocked(isPublicApiNotFoundError).mockReturnValueOnce(true);

@@ -15,4 +15,10 @@ export const server = setupServer(
     status: 'success',
     success: true,
   })),
+  http.post('/api/v1/checkout/session/release', () => HttpResponse.json({
+    code: 200,
+    data: null,
+    message: 'Checkout session released',
+    success: true,
+  })),
 );

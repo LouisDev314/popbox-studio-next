@@ -256,3 +256,18 @@ export function getProductCartLimitMessage(product: TProductStockLike, quantity:
 
   return MAX_IN_CART_MESSAGE;
 }
+
+/** The most one cart line can hold. A variant's stock isn't in the cart, so checkout confirms it. */
+export function getCartLineMaxQuantity(product: TProductStockLike): number {
+  return isKujiProduct(product) ? getProductCartQuantityLimit(product) : MAX_CART_LINE_QUANTITY;
+}
+
+export function getCartLineLimitMessage(product: TProductStockLike, quantity: number): string | null {
+  if (isKujiProduct(product)) {
+    return getProductCartLimitMessage(product, quantity);
+  }
+
+  return quantity >= MAX_CART_LINE_QUANTITY
+    ? 'Maximum quantity reached. Exact availability is confirmed at checkout.'
+    : null;
+}

@@ -11,6 +11,7 @@ import {
   SignUpForm,
 } from '@/components/auth/auth-forms';
 import { GoogleAuthButton } from '@/components/auth/google-auth-button';
+import { createApiError } from '../api-error';
 
 const googleIdentityMocks = vi.hoisted(() => ({
   credentialHandler: null as ((response: { credential?: string }, nonce: string) => void) | null,
@@ -290,6 +291,22 @@ describe('customer auth forms', () => {
       expect.objectContaining({
         tags: { auth_provider: 'google', auth_stage: 'id_token_exchange' },
       }),
+    );
+  });
+
+  it('signs back out and reports it when a Google sign-in has no customer account', async () => {
+    const user = userEvent.setup();
+    queryMocks.fetchQuery.mockRejectedValueOnce(createApiError(403, 'EMAIL_NOT_VERIFIED', 'Forbidden'));
+    render(<SignInForm next="/account" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This sign-in is not available for customer accounts.');
+    expect(authMocks.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(navigationMocks.replace).not.toHaveBeenCalled();
+    expect(sentryMocks.captureException).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ tags: { auth_provider: 'google', auth_stage: 'account_profile' } }),
     );
   });
 
@@ -574,6 +591,29 @@ describe('customer auth forms', () => {
     expect(await screen.findByText('Email is required.')).toBeVisible();
 
     await user.type(email, 'customer@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send Reset Link' }));
+    expect(await screen.findByText(/If an account is eligible/)).toBeVisible();
+  });
+
+  it('forgot-password says when the request never went through', async () => {
+    const user = userEvent.setup();
+    authMocks.resetPasswordForEmail.mockResolvedValueOnce({ error: { name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 } });
+    render(<ForgotPasswordForm />);
+
+    await user.type(screen.getByLabelText('Email'), 'customer@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send Reset Link' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to send a reset link right now. Please try again.');
+
+    await user.click(screen.getByRole('button', { name: 'Send Reset Link' }));
+    expect(await screen.findByText(/If an account is eligible/)).toBeVisible();
+  });
+
+  it('forgot-password hides an error that would show the account exists', async () => {
+    const user = userEvent.setup();
+    authMocks.resetPasswordForEmail.mockResolvedValue({ error: { code: 'over_email_send_rate_limit', message: 'Rate limit', status: 429 } });
+    render(<ForgotPasswordForm />);
+
+    await user.type(screen.getByLabelText('Email'), 'customer@example.com');
     await user.click(screen.getByRole('button', { name: 'Send Reset Link' }));
     expect(await screen.findByText(/If an account is eligible/)).toBeVisible();
   });

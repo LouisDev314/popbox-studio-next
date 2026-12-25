@@ -2,7 +2,6 @@
 
 import { useCallback, useRef } from 'react';
 import { AxiosError, HttpStatusCode } from 'axios';
-import { v4 as uuidv4 } from 'uuid';
 import MutationConfigs from '@/configs/api/mutation-config';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
 import { useCartStore } from '@/hooks/use-cart';
@@ -16,13 +15,16 @@ import {
 import {
   getApiErrorDetails,
   getApiErrorCode,
+  getCartItemErrorMessage,
   getCheckoutAddressError,
   getProductVariantErrorCode,
   getProductVariantErrorMessage,
   isTimeoutAxiosError,
 } from '@/utils/api-errors';
 import {
+  CHECKOUT_ATTEMPT_STORAGE_KEY,
   CHECKOUT_DRAFT_STORAGE_KEY,
+  clearSavedCheckoutAttempt,
   getInvalidCartItemsCheckoutMessage,
   getValidatedCheckoutUrl,
   redirectToCheckout,
@@ -30,9 +32,8 @@ import {
 import { trackBeginCheckout } from '@/lib/analytics';
 import { useCustomerAuth } from '@/components/auth/customer-auth-provider';
 
-const CHECKOUT_ATTEMPT_STORAGE_KEY = 'popbox-checkout-attempt:v1';
 const CHECKOUT_ATTEMPT_KEY_PATTERN = /^checkout-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-type CheckoutAttempt = { fingerprint: string; key: Promise<string> };
+type CheckoutAttempt = { fingerprint: string; key: string };
 
 function readSavedCheckoutAttempt(): { payloadHash: string; key: string } | null {
   try {
@@ -68,7 +69,7 @@ async function hashCheckoutAttempt(fingerprint: string): Promise<string> {
 }
 
 async function getCheckoutAttemptKey(fingerprint: string): Promise<string> {
-  const key = `checkout-${uuidv4()}`;
+  const key = `checkout-${crypto.randomUUID()}`;
   try {
     // Browser storage only receives the hash and key. The payload includes contact details.
     const payloadHash = await hashCheckoutAttempt(fingerprint);
@@ -83,18 +84,6 @@ async function getCheckoutAttemptKey(fingerprint: string): Promise<string> {
   }
 
   return key;
-}
-
-function clearSavedCheckoutAttempt(key: string) {
-  if (readSavedCheckoutAttempt()?.key !== key) {
-    return;
-  }
-
-  try {
-    window.sessionStorage.removeItem(CHECKOUT_ATTEMPT_STORAGE_KEY);
-  } catch {
-    // A retained key remains safe for the backend to reconcile.
-  }
 }
 
 function getCheckoutRequestErrorMessage(
@@ -150,11 +139,13 @@ function getCheckoutDialogConfig(error: AxiosError) {
 export const CHECKOUT_PAYMENT_PENDING_MESSAGE =
   'Your payment is being confirmed. Check your email for confirmation or contact support before paying again.';
 
+export const CHECKOUT_EXPIRED_MESSAGE =
+  'Your earlier checkout expired before payment, so you weren’t charged. Press Check Out again to start a new one.';
+
 function getCheckoutStatusMessage(code: string | null): string | null {
   switch (code) {
     case 'CHECKOUT_CREATION_PENDING':
     case 'CHECKOUT_CREATION_UNCERTAIN':
-    case 'CHECKOUT_CUSTOMER_BUSY':
     case 'CHECKOUT_RESUME_UNAVAILABLE':
       return 'Checkout is still being verified. Please retry from this page shortly.';
     case 'CHECKOUT_PAYMENT_PENDING':
@@ -178,21 +169,9 @@ export function useStartCheckout() {
   const isCheckingOut = useCheckoutUiStore((state) => state.isCheckingOut);
   const attemptRef = useRef<CheckoutAttempt | null>(null);
 
-  const { mutation: createCheckoutSession } = useCustomizeMutation<
-    CheckoutSessionData,
-    { data: CheckoutSessionRequest; key: Promise<string>; isAuthenticated: boolean }
-  >({
-    mutationFn: async ({ data, key, isAuthenticated }) => {
-      const idempotencyKey = await key;
-      return isAuthenticated
-        ? MutationConfigs.createAuthenticatedCheckoutSession(data, idempotencyKey)
-        : MutationConfigs.createCheckoutSession(data, idempotencyKey);
-    },
-  });
-
   const getResumableCheckout = useCallback(async (data: CheckoutSessionRequest): Promise<CheckoutSessionRequest | null> => {
     const saved = readSavedCheckoutAttempt();
-    if (!saved || (isAuthenticated && !customerId)) return null;
+    if (!saved) return null;
     try {
       for (const candidate of [data, { ...data, confirmedAddress: true }]) {
         const fingerprint = getCheckoutAttemptFingerprint(isAuthenticated, customerId, candidate);
@@ -204,6 +183,47 @@ export function useStartCheckout() {
     return null;
   }, [customerId, isAuthenticated]);
 
+  // A slow answer about an old checkout must not forget the one that replaced it.
+  const forgetAttempt = useCallback((key?: string) => {
+    if (attemptRef.current?.key === key) attemptRef.current = null;
+    if (readSavedCheckoutAttempt()?.key === key) clearSavedCheckoutAttempt();
+  }, []);
+
+  /**
+   * A checkout left open on Stripe keeps its stock on hold. Once the order has changed, close it first,
+   * or the shopper's own hold can make their items look sold out. Throws if they may have paid for it.
+   */
+  const releaseOutdatedCheckout = useCallback(async (data: CheckoutSessionRequest): Promise<void> => {
+    const saved = readSavedCheckoutAttempt();
+    if (!saved || await getResumableCheckout(data)) return;
+    try {
+      await MutationConfigs.releaseCheckoutSession(saved.key);
+      forgetAttempt(saved.key);
+    } catch (error) {
+      const errorCode = getApiErrorCode(error);
+      // Once told about the paid order, the shopper can still place another one.
+      if (errorCode === 'CHECKOUT_NOT_PAYABLE') forgetAttempt(saved.key);
+      // Any other hold ends by itself in minutes.
+      if (errorCode === 'CHECKOUT_NOT_PAYABLE' || errorCode === 'CHECKOUT_PAYMENT_PENDING') throw error;
+    }
+  }, [forgetAttempt, getResumableCheckout]);
+
+  const { mutation: createCheckoutSession } = useCustomizeMutation<CheckoutSessionData, CheckoutSessionRequest>({
+    mutationFn: async (data) => {
+      const fingerprint = getCheckoutAttemptFingerprint(isAuthenticated, customerId, data);
+      let attempt = attemptRef.current;
+      if (attempt?.fingerprint !== fingerprint) {
+        await releaseOutdatedCheckout(data);
+        attempt = { fingerprint, key: await getCheckoutAttemptKey(fingerprint) };
+        attemptRef.current = attempt;
+      }
+
+      return isAuthenticated
+        ? MutationConfigs.createAuthenticatedCheckoutSession(data, attempt.key)
+        : MutationConfigs.createCheckoutSession(data, attempt.key);
+    },
+  });
+
   const startCheckout = useCallback((
     data: CheckoutSessionRequest,
     options: {
@@ -213,7 +233,7 @@ export function useStartCheckout() {
       ) => void;
       onSessionSuccess?: () => void;
       onAuthEmailMismatch?: () => void;
-      onQuoteRequired?: (code: 'CHECKOUT_QUOTE_REQUIRED' | 'CHECKOUT_QUOTE_CHANGED') => void;
+      onQuoteRequired?: (code: 'CHECKOUT_QUOTE_REQUIRED' | 'CHECKOUT_QUOTE_CHANGED' | 'CHECKOUT_EXPIRED') => void;
     } = {},
   ) => {
     if (invalidItems.length > 0) {
@@ -227,24 +247,8 @@ export function useStartCheckout() {
       return;
     }
 
-    const fingerprint = getCheckoutAttemptFingerprint(isAuthenticated, customerId, data);
-    if (attemptRef.current?.fingerprint !== fingerprint) {
-      attemptRef.current = {
-        fingerprint,
-        key: isAuthenticated && !customerId ? Promise.resolve(`checkout-${uuidv4()}`) : getCheckoutAttemptKey(fingerprint),
-      };
-    }
-
-    const attempt = attemptRef.current;
-    const clearAttempt = () => {
-      if (attemptRef.current === attempt) {
-        attemptRef.current = null;
-      }
-      void attempt.key.then(clearSavedCheckoutAttempt);
-    };
-
     createCheckoutSession(
-      { data, key: attempt.key, isAuthenticated },
+      data,
       {
         onSuccess: (response) => {
           if (response.status !== HttpStatusCode.Created) {
@@ -261,8 +265,8 @@ export function useStartCheckout() {
           try {
             getValidatedCheckoutUrl(checkoutUrl);
             trackBeginCheckout(useCartStore.getState().items);
+            // The attempt stays saved, so Check Out reopens this Stripe page if the shopper comes back.
             redirectToCheckout(checkoutUrl);
-            clearAttempt();
             if (data.checkoutDraftId) {
               try { window.sessionStorage.removeItem(CHECKOUT_DRAFT_STORAGE_KEY); } catch { /* Storage may be unavailable. */ }
             }
@@ -278,8 +282,8 @@ export function useStartCheckout() {
           const errorCode = getApiErrorCode(error);
 
           // Only a definitive rejection can safely start a new attempt with the same request.
-          if (errorCode === 'CHECKOUT_CREATION_FAILED') {
-            clearAttempt();
+          if (errorCode === 'CHECKOUT_CREATION_FAILED' || errorCode === 'CHECKOUT_EXPIRED') {
+            forgetAttempt(attemptRef.current?.key);
           }
 
           const checkoutStatusMessage = getCheckoutStatusMessage(errorCode);
@@ -288,7 +292,11 @@ export function useStartCheckout() {
             return;
           }
 
-          if (errorCode === 'CHECKOUT_QUOTE_REQUIRED' || errorCode === 'CHECKOUT_QUOTE_CHANGED') {
+          if (
+            errorCode === 'CHECKOUT_QUOTE_REQUIRED'
+            || errorCode === 'CHECKOUT_QUOTE_CHANGED'
+            || errorCode === 'CHECKOUT_EXPIRED'
+          ) {
             useCheckoutUiStore.getState().endCheckout();
             options.onQuoteRequired?.(errorCode);
             return;
@@ -316,6 +324,13 @@ export function useStartCheckout() {
             return;
           }
 
+          const cartItemMessage = getCartItemErrorMessage(error);
+
+          if (cartItemMessage) {
+            useCheckoutUiStore.getState().setCheckoutError(cartItemMessage);
+            return;
+          }
+
           if (getProductVariantErrorCode(error)) {
             useCheckoutUiStore.getState().setCheckoutError(
               getProductVariantErrorMessage(
@@ -339,13 +354,14 @@ export function useStartCheckout() {
         },
       },
     );
-  }, [createCheckoutSession, customerId, invalidItems, isAuthenticated]);
+  }, [createCheckoutSession, forgetAttempt, invalidItems]);
 
   return {
     checkoutDialog,
     checkoutErrorMessage,
     getResumableCheckout,
     isCheckingOut,
+    releaseOutdatedCheckout,
     startCheckout,
   };
 }

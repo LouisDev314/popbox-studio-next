@@ -5,6 +5,7 @@ import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import getPublicEnvConfig from '@/configs/public-env';
 import { PUBLIC_COLLECTIONS_CACHE_TAG, PUBLIC_TAGS_CACHE_TAG } from '@/lib/api/public-cache-tags';
+import { serverApiClient } from '@/lib/api/server-client';
 import type { IBaseApiResponse } from '@/interfaces/api-response';
 import type { ICheckoutSuccess } from '@/interfaces/checkout';
 import type { IHomepageData } from '@/interfaces/home';
@@ -33,11 +34,7 @@ export type PublicProductListFilters = {
   type?: productType;
 };
 
-const publicApiBaseUrl = getPublicEnvConfig().apiBaseUrl.replace(/\/$/, '');
-const publicStorefrontClient = axios.create({
-  baseURL: publicApiBaseUrl,
-  timeout: 10_000,
-});
+const publicApiBaseUrl = getPublicEnvConfig().apiBaseUrl;
 
 type PublicRequestOptions = Pick<AxiosRequestConfig, 'signal' | 'timeout'>;
 
@@ -62,22 +59,8 @@ async function readPublicData<T>(
   path: string,
   config?: AxiosRequestConfig,
 ): Promise<T> {
-  const response = await publicStorefrontClient.get<IBaseApiResponse<T>>(path, config);
+  const response = await serverApiClient.get<IBaseApiResponse<T>>(path, config);
   return response.data.data;
-}
-
-function normalizeFaqItems(
-  payload: IPublicFaqItem[] | IFaqListResponse<IPublicFaqItem> | null | undefined,
-): IPublicFaqItem[] {
-  if (Array.isArray(payload)) {
-    return payload;
-  }
-
-  if (payload && Array.isArray(payload.items)) {
-    return payload.items;
-  }
-
-  return [];
 }
 
 export const getPublicHomepageData = cache(async (): Promise<IHomepageData> => {
@@ -120,8 +103,7 @@ export async function getPublicSearchResults(query: string, page = 1): Promise<I
     params: {
       q: query,
       limit: SEARCH_RESULTS_PAGE_SIZE,
-      // Only sent when needed, so page 1 keeps working against an API that predates paging.
-      ...(page > 1 ? { page } : {}),
+      page,
     },
   });
 }
@@ -150,14 +132,15 @@ const getCachedStoreBanner = unstable_cache(
   // Every page's header waits for this, so give up early; the browser asks again either way.
   () => readPublicData<IStoreBannerSettings>('/api/v1/settings/store-banner', { timeout: 2_000 }),
   ['storefront-banner-v1', publicApiBaseUrl],
-  { revalidate: 60 },
+  // The banner is on every page, so this is also how often a prebuilt page is rebuilt.
+  { revalidate: 300 },
 );
 
 export const getPublicStoreBanner = cache(getCachedStoreBanner);
 
 export const getPublicFaqItems = cache(async (): Promise<IPublicFaqItem[]> => {
-  const payload = await readPublicData<IPublicFaqItem[] | IFaqListResponse<IPublicFaqItem>>('/api/v1/legal/faq');
-  return normalizeFaqItems(payload);
+  const { items } = await readPublicData<IFaqListResponse>('/api/v1/legal/faq');
+  return items;
 });
 
 async function readPublicCollections(requestOptions?: PublicRequestOptions): Promise<ICollection[]> {
@@ -198,28 +181,22 @@ export const getPublicTags = cache(getCachedTags);
 
 /**
  * Filter options for one listing: only tags that have products there, with counts. Falls back to the
- * full tag list (no counts) if the facets endpoint is unavailable, so filters never disappear.
+ * full tag list (no counts) if that request fails, so filters never disappear.
  */
 export async function getPublicListingTags(
   filters: Pick<PublicProductListFilters, 'collection' | 'tag' | 'type'>,
 ): Promise<ITag[]> {
   try {
-    const facets = await readPublicData<ITag[]>('/api/v1/tags/facets', {
+    return await readPublicData<ITag[]>('/api/v1/tags/facets', {
       params: {
         collection: filters.collection,
         tag: filters.tag,
         type: filters.type,
       },
     });
-
-    if (Array.isArray(facets)) {
-      return facets;
-    }
   } catch {
-    // Older backend without facets: fall back to the full tag list.
+    return getPublicTags();
   }
-
-  return getPublicTags();
 }
 
 export async function getPublicGuestOrder(

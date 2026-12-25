@@ -18,22 +18,23 @@ import {
 } from '@/utils/cart';
 import {
   CART_STORAGE_KEY,
-  CART_STORAGE_VERSION_NUMBER,
-  createCartStorage,
+  CART_STORAGE_VERSION,
+  cartStorage,
   getCartIssueMessage,
   normalizeCartPersistedState,
   validateCartProduct,
 } from '@/utils/cart-storage';
 import {
+  getCartLineMaxQuantity,
   getOrderLineLimitMessage,
   getProductCartQuantityLimit,
   getProductSellableQuantity,
   isOrderLineLimitBinding,
-  MAX_CART_LINE_QUANTITY,
   getProductSoldOutMessage,
   getRemainingQuantityMessage,
   MAX_IN_CART_MESSAGE,
 } from '@/utils/product-stock';
+import { syncStoreAcrossTabs } from '@/utils/local-storage-persistence';
 import { trackAddToCart, trackRemoveFromCart } from '@/lib/analytics';
 
 export interface ICartActionResult {
@@ -132,8 +133,6 @@ function inferProductIssueCode(product: unknown): CartIssueCode {
     : 'missing_product_data';
 }
 
-type ICartPersistedState = Pick<ICartStore, 'invalidItems' | 'items' | 'migrationNotice'>;
-
 export const useCartStore = create<ICartStore>()(
   persist(
     (set, get) => ({
@@ -195,11 +194,14 @@ export const useCartStore = create<ICartStore>()(
           }
 
           if (existingItemIndex > -1) {
-            const newItems = [...state.items];
-            newItems[existingItemIndex].product = parsedProduct.data;
-            newItems[existingItemIndex].variant = variant;
-            newItems[existingItemIndex].quantity += normalizedQuantity;
-            return { items: newItems };
+            return {
+              items: state.items.map((item, index) => index !== existingItemIndex ? item : {
+                ...item,
+                product: parsedProduct.data,
+                variant,
+                quantity: currentQuantity + normalizedQuantity,
+              }),
+            };
           }
 
           return {
@@ -301,9 +303,7 @@ export const useCartStore = create<ICartStore>()(
               return item;
             }
 
-            const sellableQuantity = item.product.productType === 'standard'
-              ? MAX_CART_LINE_QUANTITY
-              : getProductCartQuantityLimit(item.product);
+            const sellableQuantity = getCartLineMaxQuantity(item.product);
 
             if (normalizedQuantity > sellableQuantity && normalizedQuantity > item.quantity) {
               result = {
@@ -354,17 +354,24 @@ export const useCartStore = create<ICartStore>()(
     }),
     {
       name: CART_STORAGE_KEY,
-      storage: createCartStorage<ICartPersistedState>(CART_STORAGE_KEY),
+      storage: cartStorage,
       partialize: (state) => ({
         items: state.items,
         invalidItems: state.invalidItems,
         migrationNotice: state.migrationNotice,
       }),
       migrate: (persistedState, version) => normalizeCartPersistedState(persistedState, version),
-      version: CART_STORAGE_VERSION_NUMBER,
+      version: CART_STORAGE_VERSION,
       onRehydrateStorage: () => (state) => {
-        state?.setHasHydrated(true);
+        // Setting it again would save this tab's copy over the one it just loaded.
+        if (state && !state.hasHydrated) state.setHasHydrated(true);
       },
     },
   ),
 );
+
+syncStoreAcrossTabs(useCartStore, isCartInteractionLocked);
+// Another tab's changes were skipped during checkout. Catch up if the shopper is still here when it ends.
+useCheckoutUiStore.subscribe((state, previous) => {
+  if (previous.isCheckingOut && !state.isCheckingOut) void useCartStore.persist.rehydrate();
+});

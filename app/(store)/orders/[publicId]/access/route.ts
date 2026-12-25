@@ -1,6 +1,5 @@
-import axios from 'axios';
 import { NextRequest, NextResponse } from 'next/server';
-import getPublicEnvConfig from '@/configs/public-env';
+import { serverApiClient } from '@/lib/api/server-client';
 import {
   getGuestAccessFailedPath,
   getGuestOrderPath,
@@ -32,14 +31,9 @@ export async function GET(request: NextRequest, context: RouteContext) {
     return NextResponse.redirect(new URL(destinationPath, request.url));
   }
 
-  const accessUrl = new URL(
-    `/api/v1/orders/${encodeURIComponent(publicId)}/access`,
-    getPublicEnvConfig().apiBaseUrl,
-  );
-  accessUrl.searchParams.set('token', token);
-
   try {
-    const upstreamResponse = await axios.get(accessUrl.toString(), {
+    const upstreamResponse = await serverApiClient.get(`/api/v1/orders/${encodeURIComponent(publicId)}/access`, {
+      params: { token },
       // The Workers HTTP adapter combines multiple Set-Cookie headers.
       adapter: 'fetch',
       fetchOptions: { redirect: 'manual' },

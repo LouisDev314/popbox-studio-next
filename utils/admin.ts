@@ -10,6 +10,25 @@ import {
 } from '@/interfaces/product';
 import getPublicEnvConfig from '@/configs/public-env';
 
+/** Longest text each field can store. Mirrors `src/schemas/admin.ts` and `src/schemas/legal.ts` in the API. */
+export const ADMIN_TEXT_LIMITS = {
+  productName: 200,
+  variantName: 200,
+  sku: 120,
+  collectionName: 160,
+  tagName: 160,
+  prizeCode: 64,
+  prizeName: 200,
+  imageUrl: 500,
+  carrierName: 120,
+  trackingNumber: 120,
+  trackingUrl: 500,
+  faqCategory: 120,
+} as const;
+
+export const formatProductType = (productType: IAdminProduct['productType']) =>
+  productType === 'kuji' ? 'Kuji' : 'Standard';
+
 const hasOwn = <Key extends PropertyKey>(
   value: object,
   key: Key,

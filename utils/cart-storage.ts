@@ -1,8 +1,5 @@
-import {
-  type PersistStorage,
-  type StorageValue,
-} from 'zustand/middleware';
-import { z } from 'zod';
+import { type StorageValue } from 'zustand/middleware';
+import * as z from 'zod';
 import {
   type CartIssueCode,
   type ICartHydrationResult,
@@ -14,8 +11,9 @@ import {
 import { getCartItemKey } from '@/utils/cart';
 import { createLocalStoragePersistence } from '@/utils/local-storage-persistence';
 import { MAX_CART_LINE_QUANTITY } from '@/utils/product-stock';
+import { isRecord } from '@/utils/is-record';
 
-const CART_STORAGE_VERSION = 3;
+export const CART_STORAGE_VERSION = 3;
 
 const cartCollectionSchema = z.object({
   id: z.string().min(1),
@@ -133,10 +131,6 @@ export type CartPersistedState = {
   migrationNotice: ICartMigrationNotice | null;
 };
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
 function getStringOrNull(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
@@ -183,12 +177,12 @@ function buildInvalidCartItem(
   fallbackId: string,
   issueCode: CartIssueCode,
 ): ICartInvalidItem {
-  const item = isObject(value) ? value : {};
-  const product = isObject(item.product) ? item.product : {};
+  const item = isRecord(value) ? value : {};
+  const product = isRecord(item.product) ? item.product : {};
   const images = Array.isArray(product.images) ? product.images : [];
-  const firstImage = isObject(images[0]) ? images[0] : {};
+  const firstImage = isRecord(images[0]) ? images[0] : {};
   const collections = Array.isArray(product.collections) ? product.collections : [];
-  const firstCollection = isObject(collections[0]) ? collections[0] : {};
+  const firstCollection = isRecord(collections[0]) ? collections[0] : {};
 
   return {
     id: getStringOrNull(item.id) ?? fallbackId,
@@ -264,7 +258,7 @@ export function hydrateCartItems(
     const invalidItems: ICartInvalidItem[] = [];
 
     value.forEach((entry, index) => {
-      const rawEntry = isObject(entry) ? entry : {};
+      const rawEntry = isRecord(entry) ? entry : {};
       const parsedProduct = cartProductSchema.safeParse(rawEntry.product);
 
       if (!parsedProduct.success) {
@@ -338,7 +332,7 @@ export function normalizeCartPersistedState(
   value: unknown,
   version = CART_STORAGE_VERSION,
 ): CartPersistedState {
-  const state = isObject(value) ? value : {};
+  const state = isRecord(value) ? value : {};
   const hydratedItems = hydrateCartItems(state.items, version);
   const persistedInvalidItems = parsePersistedInvalidItems(state.invalidItems);
   const parsedNotice = migrationNoticeSchema.safeParse(state.migrationNotice);
@@ -356,11 +350,11 @@ export function parseCartStorageValue(
 ): StorageValue<CartPersistedState> | null {
   const parsedValue: unknown = JSON.parse(storedValue);
 
-  if (!isObject(parsedValue)) {
+  if (!isRecord(parsedValue)) {
     return null;
   }
 
-  const state = isObject(parsedValue.state) ? parsedValue.state : null;
+  const state = isRecord(parsedValue.state) ? parsedValue.state : null;
   const version = parsedValue.version;
 
   if (!state || (version !== undefined && typeof version !== 'number')) {
@@ -375,17 +369,6 @@ export function parseCartStorageValue(
   };
 }
 
-export function createCartStorage<
-  State extends {
-    items: unknown;
-    invalidItems: unknown;
-    migrationNotice: unknown;
-  },
->(_storageKey: string): PersistStorage<State> {
-  return createLocalStoragePersistence((storedValue) => (
-    parseCartStorageValue(storedValue) as StorageValue<State> | null
-  ));
-}
+export const cartStorage = createLocalStoragePersistence(parseCartStorageValue);
 
 export const CART_STORAGE_KEY = 'popbox-cart-storage';
-export const CART_STORAGE_VERSION_NUMBER = CART_STORAGE_VERSION;

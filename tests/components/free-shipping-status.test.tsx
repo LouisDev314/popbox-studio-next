@@ -60,15 +60,16 @@ describe('FreeShippingStatus', () => {
     expect(screen.getByText('You’re $167.89 away from free shipping across Canada.')).toBeInTheDocument();
   });
 
-  it('uses backend-free status even without regional quote context', () => {
-    render(<FreeShippingStatus mode="contextual" isFree={true} settings={null} />);
+  it('uses the backend-free status of the quote', () => {
+    render(<FreeShippingStatus
+      mode="contextual"
+      isFree={true}
+      region="calgary"
+      thresholdCents={7700}
+      subtotalCents={7700}
+      settings={null}
+    />);
 
     expect(screen.getByText('Free shipping unlocked.')).toBeInTheDocument();
-  });
-
-  it('falls back to the general policy for a charged quote without region context', () => {
-    render(<FreeShippingStatus mode="contextual" isFree={false} settings={{ ...DEFAULT_SHIPPING_SETTINGS }} />);
-
-    expect(screen.getByText('Free shipping on orders over $149 across Canada.')).toBeInTheDocument();
   });
 });

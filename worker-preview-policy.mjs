@@ -21,12 +21,16 @@ const publicPathPatterns = [
   /^\/_next\/static\/(?:[a-z0-9_.-]+\/)*[a-z0-9_.-]+$/i,
 ];
 
-const revalidationHeaders = ['x-isr', 'x-prerender-revalidate', 'x-prerender-revalidate-if-generated'];
+// Only our own services may send these, so copies from the internet are dropped.
+const internalHeaders = [
+  'x-isr', 'x-prerender-revalidate', 'x-prerender-revalidate-if-generated',
+  'x-storefront-proxy-secret', 'x-storefront-client-ip',
+];
 
 const omittedHeaders = new Set([
   'authorization', 'cookie', 'x-http-method', 'x-http-method-override',
   'x-method-override', 'x-original-url', 'x-rewrite-url', 'x-matched-path',
-  ...revalidationHeaders,
+  ...internalHeaders,
 ]);
 
 const privatePath = /^\/(?:api\/(?:v\d+\/)?)?(?:account|auth|admin|orders|cart|checkout)(?:\/|$)/i;
@@ -127,12 +131,20 @@ export async function handleWorkerRequest(worker, request, env, ctx) {
       return rejectPreviewRequest(404);
     }
     upstreamRequest = asAnonymousRequest(request);
-  } else if (revalidationHeaders.some((name) => request.headers.has(name))) {
+  } else if (internalHeaders.some((name) => request.headers.has(name))) {
     const headers = new Headers(request.headers);
-    for (const name of revalidationHeaders) {
+    for (const name of internalHeaders) {
       headers.delete(name);
     }
     upstreamRequest = new Request(request, { headers });
+  }
+
+  const shopperIp = request.headers.get('CF-Connecting-IP');
+  if (env.STOREFRONT_PROXY_SECRET && shopperIp && apiPath.test(path)) {
+    // The backend only sees Cloudflare's address. This lets it count rate limits per shopper.
+    upstreamRequest = new Request(upstreamRequest);
+    upstreamRequest.headers.set('X-Storefront-Proxy-Secret', env.STOREFRONT_PROXY_SECRET);
+    upstreamRequest.headers.set('X-Storefront-Client-IP', shopperIp);
   }
 
   const response = await worker.fetch(upstreamRequest, env, ctx);

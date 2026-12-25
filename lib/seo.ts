@@ -14,8 +14,6 @@ export const BRAND_NAME = 'PopBox Studio';
 export const DEFAULT_OG_IMAGE_PATH = '/opengraph-image.png';
 export const DEFAULT_SITE_DESCRIPTION =
   'PopBox Studio is a Canadian anime shop specializing in Ichiban Kuji, anime merchandise, and anime collectibles. We ship authentic anime products to customers across all provinces and territories in Canada.';
-export const SITE_LOCALE = 'en_CA';
-export const SITE_LANGUAGE = 'en-CA';
 
 const SOCIAL_PROFILE_URLS = [
   'https://www.tiktok.com/@popbox_studio',

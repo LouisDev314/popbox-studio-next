@@ -28,7 +28,7 @@ test('manual confirmation survives a reload with the same checkout draft and req
     return route.fulfill({ json: {
       code: 200, message: 'Checkout quote calculated', success: true, status: 'success',
       data: {
-        subtotalCents: 2499, shippingCents: 1200, taxCents: 185, totalCents: 3884,
+        subtotalCents: 2499, shippingCents: 1200, shippingRegion: 'calgary', appliedFreeShippingThresholdCents: 7700, taxCents: 185, totalCents: 3884,
         addressValidationStatus: 'unverified', addressProof: 'priced-proof', expiresAt: new Date(Date.now() + 600_000).toISOString(),
         taxBreakdown: { countryCode: 'CA', provinceCode: 'AB', taxableAmountCents: 3699, gstCents: 185, pstCents: 0, hstCents: 0, qstCents: 0 },
       },

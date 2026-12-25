@@ -1,5 +1,5 @@
 import { useQuery, type UseQueryOptions, type UseQueryResult } from '@tanstack/react-query';
-import { AxiosError, AxiosResponse, HttpStatusCode } from 'axios';
+import { AxiosError, AxiosResponse } from 'axios';
 import { useEffect } from 'react';
 import { IBaseApiResponse } from '@/interfaces/api-response';
 
@@ -44,17 +44,11 @@ function useCustomizeQuery<ApiResponse>(
         return queryConfig.retry;
       }
 
+      // The same request gets the same 4xx answer, so only a failure on the way or on the server is worth another try.
       const status = error.response?.status;
+      const isRejectedRequest = status !== undefined && status >= 400 && status < 500;
 
-      if (
-        status === HttpStatusCode.Unauthorized
-        || status === HttpStatusCode.Forbidden
-        || status === HttpStatusCode.TooManyRequests
-      ) {
-        return false;
-      }
-
-      return failureCount < 3;
+      return !isRejectedRequest && failureCount < 3;
     },
     enabled: queryConfig.enabled,
     staleTime: queryConfig.staleTime,

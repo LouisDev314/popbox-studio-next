@@ -108,18 +108,6 @@ export function getActiveTopLevelNavKey(
   return 'show-all';
 }
 
-export function isCollectionsNavActive(pathname: string, searchParams: TStorefrontSearchParamReader) {
-  return getActiveTopLevelNavKey(pathname, searchParams) === 'collections';
-}
-
-export function isTopLevelNavItemActive(
-  pathname: string,
-  searchParams: TStorefrontSearchParamReader,
-  key: Exclude<TTopLevelNavKey, 'collections'>,
-) {
-  return getActiveTopLevelNavKey(pathname, searchParams) === key;
-}
-
 export function isStoreNavItemActive(
   pathname: string,
   searchParams: TStorefrontSearchParamReader,

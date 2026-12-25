@@ -1,4 +1,4 @@
-import { type ReactElement } from 'react';
+import { type ReactElement, type ReactNode } from 'react';
 import { render } from '@testing-library/react';
 import {
   QueryClient,
@@ -27,16 +27,14 @@ function createTestQueryClient() {
 export function renderWithProviders(ui: ReactElement) {
   const queryClient = createTestQueryClient();
 
-  return {
-    ...render(
-      <QueryClientProvider client={queryClient}>
-        <StorefrontAlertProvider>
-          {ui}
-        </StorefrontAlertProvider>
-      </QueryClientProvider>,
-    ),
-    queryClient,
-  };
+  // As a wrapper, the providers also stay in place for `rerender`.
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>
+      <StorefrontAlertProvider>{children}</StorefrontAlertProvider>
+    </QueryClientProvider>
+  );
+
+  return { ...render(ui, { wrapper }), queryClient };
 }
 
 export function resetStores() {

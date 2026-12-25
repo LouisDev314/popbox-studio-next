@@ -73,7 +73,7 @@ describe('Cloudflare Worker request handling', () => {
     expect(worker.fetch).toHaveBeenCalledExactlyOnceWith(request, env, ctx);
   });
 
-  it.each([previewOrigin, productionOrigin])('strips internal ISR headers on public ingress at %s', async (origin) => {
+  it.each([previewOrigin, productionOrigin])('strips internal headers on public ingress at %s', async (origin) => {
     const worker = { fetch: vi.fn(async (_request: Request) => new Response(null)) };
     const request = new Request(origin, {
       method: 'HEAD',
@@ -81,6 +81,8 @@ describe('Cloudflare Worker request handling', () => {
         'X-ISR': '1',
         'X-Prerender-Revalidate': 'fixture',
         'X-Prerender-Revalidate-If-Generated': '1',
+        'X-Storefront-Proxy-Secret': 'guess',
+        'X-Storefront-Client-IP': '198.51.100.1',
         'If-None-Match': '"fixture"',
       },
     });
@@ -92,7 +94,27 @@ describe('Cloudflare Worker request handling', () => {
     expect(forwarded.headers.has('X-ISR')).toBe(false);
     expect(forwarded.headers.has('X-Prerender-Revalidate')).toBe(false);
     expect(forwarded.headers.has('X-Prerender-Revalidate-If-Generated')).toBe(false);
+    expect(forwarded.headers.has('X-Storefront-Proxy-Secret')).toBe(false);
+    expect(forwarded.headers.has('X-Storefront-Client-IP')).toBe(false);
     expect(forwarded.headers.get('If-None-Match')).toBe('"fixture"');
+  });
+
+  it('tells the backend which shopper an API request came from', async () => {
+    const worker = { fetch: vi.fn(async (_request: Request) => new Response(null)) };
+    const env = { STOREFRONT_PROXY_SECRET: 'gateway-secret' };
+    const headers = { 'CF-Connecting-IP': '203.0.113.7', 'X-Storefront-Client-IP': '198.51.100.1' };
+
+    await handleWorkerRequest(worker, new Request(`${productionOrigin}/api/v1/checkout/quote`, {
+      method: 'POST', body: '{"items":[]}', headers,
+    }), env, {});
+    await handleWorkerRequest(worker, new Request(`${productionOrigin}/products`, { headers }), env, {});
+
+    const [[apiRequest], [pageRequest]] = worker.fetch.mock.calls;
+    expect(apiRequest.headers.get('X-Storefront-Client-IP')).toBe('203.0.113.7');
+    expect(apiRequest.headers.get('X-Storefront-Proxy-Secret')).toBe('gateway-secret');
+    expect(apiRequest.method).toBe('POST');
+    expect(await apiRequest.text()).toBe('{"items":[]}');
+    expect(pageRequest.headers.has('X-Storefront-Proxy-Secret')).toBe(false);
   });
 
   it.each([

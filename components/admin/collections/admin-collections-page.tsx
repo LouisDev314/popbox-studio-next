@@ -44,6 +44,7 @@ import { cn } from '@/lib/utils';
 import { getFriendlyErrorMessage } from '@/utils/api-errors';
 import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
+import { ADMIN_TEXT_LIMITS } from '@/utils/admin';
 
 type FormState = {
   id?: string;
@@ -514,6 +515,7 @@ export default function AdminCollectionsPageClient() {
               <label htmlFor="admin-collection-name" className="mb-1.5 block text-sm font-medium text-foreground">Name</label>
               <Input
                 id="admin-collection-name"
+                maxLength={ADMIN_TEXT_LIMITS.collectionName}
                 required
                 aria-describedby="admin-collection-name-help"
                 value={formData.name}

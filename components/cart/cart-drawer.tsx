@@ -18,7 +18,7 @@ import { useCartStore } from '@/hooks/use-cart';
 import { useCheckoutUiStore } from '@/hooks/use-checkout-ui';
 import { usePublicShippingSettings } from '@/hooks/use-public-shipping-settings';
 import { formatPrice } from '@/lib/utils';
-import { getProductCartLimitMessage, getProductCartQuantityLimit, MAX_CART_LINE_QUANTITY } from '@/utils/product-stock';
+import { getCartLineLimitMessage, getCartLineMaxQuantity } from '@/utils/product-stock';
 import { getCartItemUnitPrice, getCartItemUnitPriceLabel } from '@/utils/cart';
 import { getProductCoverImage } from '@/utils/product-images';
 import { getVariantDisplayName } from '@/utils/product-variant';
@@ -195,14 +195,8 @@ export function CartDrawer(props: ICartDrawerProps) {
                 renderItem={(item) => (
                   <article key={item.id} className="rounded-[1.75rem] border border-border/70 bg-card p-4">
                     {(() => {
-                      const quantityLimit = item.product.productType === 'standard'
-                        ? MAX_CART_LINE_QUANTITY
-                        : getProductCartQuantityLimit(item.product);
-                      const limitMessage = item.product.productType === 'standard'
-                        ? item.quantity >= MAX_CART_LINE_QUANTITY
-                          ? 'Maximum quantity reached. Exact availability is confirmed at checkout.'
-                          : null
-                        : getProductCartLimitMessage(item.product, item.quantity);
+                      const quantityLimit = getCartLineMaxQuantity(item.product);
+                      const limitMessage = getCartLineLimitMessage(item.product, item.quantity);
                       const productHref = `/products/${item.product.slug}`;
                       const unitPriceLabel = getCartItemUnitPriceLabel(item);
                       const variantName = getVariantDisplayName(item.variant?.name);
@@ -219,7 +213,6 @@ export function CartDrawer(props: ICartDrawerProps) {
                           >
                             <StorefrontImage
                               src={getProductCoverImage(item.product)?.url}
-                              fallbackSrc={item.product.images[0]?.url}
                               alt=""
                               label={item.product.name}
                               sizes="80px"

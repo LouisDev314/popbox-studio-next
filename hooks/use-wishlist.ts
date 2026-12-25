@@ -1,14 +1,13 @@
 import { create } from 'zustand';
 import { persist, type StorageValue } from 'zustand/middleware';
 import { type IWishlistItem } from '@/interfaces/wishlist';
-import { createLocalStoragePersistence } from '@/utils/local-storage-persistence';
+import { createLocalStoragePersistence, syncStoreAcrossTabs } from '@/utils/local-storage-persistence';
 import { WISHLIST_STORAGE_KEY } from '@/utils/wishlist';
 
 interface IWishlistStore {
   items: IWishlistItem[];
   hasHydrated: boolean;
   setHasHydrated: (value: boolean) => void;
-  getWishlistItems: () => IWishlistItem[];
   addWishlistItem: (item: IWishlistItem) => void;
   removeWishlistItem: (productId: string) => void;
   removeWishlistItems: (productIds: string[]) => void;
@@ -53,7 +52,7 @@ function parseWishlistStorageValue(storedValue: string): StorageValue<IWishlistP
 
   const items = (state as { items?: unknown }).items;
 
-  if (!Array.isArray(items) || !items.every(isWishlistItem)) {
+  if (!Array.isArray(items)) {
     return null;
   }
 
@@ -63,7 +62,7 @@ function parseWishlistStorageValue(storedValue: string): StorageValue<IWishlistP
 
   return {
     state: {
-      items,
+      items: items.filter(isWishlistItem),
     },
     version: typeof version === 'number' ? version : 0,
   };
@@ -79,10 +78,6 @@ export const useWishlistStore = create<IWishlistStore>()(
 
       setHasHydrated: (value) => {
         set({ hasHydrated: value });
-      },
-
-      getWishlistItems: () => {
-        return get().items;
       },
 
       addWishlistItem: (item) => {
@@ -144,8 +139,11 @@ export const useWishlistStore = create<IWishlistStore>()(
         items: state.items,
       }),
       onRehydrateStorage: () => (state) => {
-        state?.setHasHydrated(true);
+        // Setting it again would save this tab's copy over the one it just loaded.
+        if (state && !state.hasHydrated) state.setHasHydrated(true);
       },
     },
   ),
 );
+
+syncStoreAcrossTabs(useWishlistStore);

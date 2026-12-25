@@ -1,5 +1,33 @@
 import type { PersistStorage, StorageValue } from 'zustand/middleware';
 
+interface IPersistedStore {
+  persist: {
+    getOptions: () => { name?: string };
+    rehydrate: () => Promise<void> | void;
+  };
+}
+
+/**
+ * Loads what another tab saved, so the next change here adds to it instead of overwriting it.
+ * A page restored by the Back button missed those changes, so it loads them too.
+ */
+export function syncStoreAcrossTabs(store: IPersistedStore, isPaused = () => false): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  window.addEventListener('storage', (event) => {
+    if (event.key === store.persist.getOptions().name && !isPaused()) {
+      void store.persist.rehydrate();
+    }
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+      void store.persist.rehydrate();
+    }
+  });
+}
+
 export function createLocalStoragePersistence<State>(
   parse: (value: string) => StorageValue<State> | null,
 ): PersistStorage<State> {

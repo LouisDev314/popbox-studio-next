@@ -24,7 +24,7 @@ function createWrapper() {
 }
 
 describe('useCustomizeQuery retry policy', () => {
-  it.each([401, 403, 429])('does not retry status %s by default', async (status) => {
+  it.each([400, 401, 403, 404, 409, 422, 429])('does not retry status %s by default', async (status) => {
     const queryFn = vi.fn().mockRejectedValue(createApiError(status));
     const { result } = renderHook(() => useCustomizeQuery({ queryKey: ['retry', status], queryFn }), {
       wrapper: createWrapper(),

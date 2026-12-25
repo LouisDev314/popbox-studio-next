@@ -19,7 +19,7 @@ The repo rules above (AGENTS.md) still apply in full. This file adds what you ne
 ## Where things live
 
 - HTTP: `api/http-client.ts` (browser Axios instance, same-origin `/api/...`) and `api/interceptors.ts`. `next.config.ts` rewrites `/api/:path*` to `NEXT_PUBLIC_API_BASE_URL` (resolved in `configs/public-env.ts`). Never use raw `fetch`.
-- Request definitions: `configs/api/query-config.ts` (`QueryConfigs`) and `configs/api/mutation-config.ts` (`MutationConfigs`). The hooks are `hooks/use-customize-query.ts` and `hooks/use-customize-mutation.ts`. Server-side data access lives in `lib/api/*` (`public-storefront.ts`, `account-server.ts`, `admin-client.ts`, `customer-client.ts`).
+- Request definitions: `configs/api/query-config.ts` (`QueryConfigs`) and `configs/api/mutation-config.ts` (`MutationConfigs`). The hooks are `hooks/use-customize-query.ts` and `hooks/use-customize-mutation.ts`. Server-side data access lives in `lib/api/*` (`public-storefront.ts`, `account-server.ts`, `admin-client.ts`, `customer-client.ts`, and `server-client.ts` and `proxy-admin-request.ts`, which they share).
 - API types: `interfaces/*`. The envelope is `IBaseApiResponse` in `interfaces/api-response.ts`:
   - Success: `{ code, success, message, data }`.
   - Error: `{ code, success: false, message, errors }`, where `errors.code` is the machine code.
@@ -49,8 +49,9 @@ When either side changes one of these, update the other in the same task:
 | Provinces / postal codes | `utils/checkout.ts` (`CANADIAN_PROVINCES`) | `src/services/checkout/address.ts`, `src/services/tax/canada.ts` |
 | Limits: max 50 lines, 20 per item, order note ≤ 200 | `utils/checkout.ts`, checkout panel | `src/constants/checkout.ts`, `src/schemas/checkout.ts` |
 | Search query: 3–100 characters after trimming; autocomplete returns ≤ 5 suggestions and no count | `utils/search.ts`, used by the header search panel, `/search` and `/search/results` | `src/constants/search.ts`, `src/schemas/search.ts` |
-| Error codes (`ADDRESS_*`, `CHECKOUT_QUOTE_*`, `AUTH_*`, `PRODUCT_VARIANT_*`) | `utils/api-errors.ts` | `src/services/**` |
+| Error codes (`ADDRESS_*`, `CHECKOUT_*`, `AUTH_*`, `PRODUCT_VARIANT_*`) | `utils/api-errors.ts` | `src/services/**` |
 | Admin prices: at least 1 cent, never blank | `utils/admin.ts` (`parseRequiredPriceToCents`) | `src/schemas/admin.ts` |
+| Admin text lengths (names, SKUs, prize codes, tracking details, FAQ category) | `utils/admin.ts` (`ADMIN_TEXT_LIMITS`) | `src/schemas/admin.ts`, `src/schemas/legal.ts`, checked against `src/db/schema.ts` |
 | Admin stock and prize edits send the number the admin started from (`expectedOnHand`, `expectedRemainingQuantity`); a 409 (`PRODUCT_VARIANT_STOCK_CHANGED`, `KUJI_PRIZE_QUANTITY_CHANGED`) returns the current one | `components/admin/product/product-variants-form.tsx`, `kuji-prize-form-utils.ts` | `src/services/admin/product-variants.ts`, `src/services/admin/index.ts` |
 | Tracking links: `http(s)://` only | `utils/admin-order.ts` | `src/schemas/admin.ts` |
 
@@ -59,6 +60,7 @@ When either side changes one of these, update the other in the same task:
 1. Once `buildCheckoutRequest` succeeds, the panel auto-requests `POST /api/v1/checkout/quote`, debounced 400 ms. The quote key is the JSON request, so any field in the request triggers a re-quote when it changes. Normalize values (e.g. phone to E.164) before they go into the request so cosmetic edits don't re-quote.
 2. Quote and session share one backend schema. A field the backend requires must also be required in `checkoutRequestSchema`, or the quote fires and fails with 400.
 3. On submit, `POST /api/v1/checkout/session` (with `Idempotency-Key`, `checkoutDraftId`, `addressProof`) returns a Stripe URL, and the browser redirects to `checkout.stripe.com` only. Payment success comes from the backend (webhook), never from the frontend.
+4. The key stays in `sessionStorage` after the redirect (`hooks/use-start-checkout.ts`), so coming back with the same order reopens the same Stripe page. A changed order first releases the old key with `POST /api/v1/checkout/session/release`. The confirmation page forgets the key.
 
 ## Commands
 

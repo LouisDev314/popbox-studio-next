@@ -20,7 +20,6 @@ const accountMocks = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({
   usePathname: () => '/products',
   useRouter: () => ({ refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@/lib/supabase/client', () => ({
@@ -75,7 +74,7 @@ describe('storefront and admin identity separation', () => {
 
   it('keeps the account trigger in its loading shape during server rendering', () => {
     const html = renderToString(
-      <AccountHeaderAction isMenuOpen={false} onMenuOpenChange={vi.fn()} />,
+      <AccountHeaderAction isMenuOpen={false} onMenuOpenChange={vi.fn()} searchParams={new URLSearchParams()} />,
     );
 
     expect(html).toContain('aria-label="Checking account status"');
@@ -84,7 +83,7 @@ describe('storefront and admin identity separation', () => {
 
   it('keeps the delayed mobile account menu in its loading shape during server rendering', () => {
     const html = renderToString(
-      <MobileMenuPanel collectionNavItems={[]} isOpen={false} onNavigate={vi.fn()} />,
+      <MobileMenuPanel collectionNavItems={[]} isOpen={false} onNavigate={vi.fn()} searchParams={new URLSearchParams()} />,
     );
 
     expect(html).toContain('aria-label="Checking account status"');
@@ -94,8 +93,8 @@ describe('storefront and admin identity separation', () => {
   it('treats an admin Supabase session as signed out in desktop and mobile storefront UI', async () => {
     renderWithProviders(
       <CustomerAuthProvider>
-        <AccountHeaderAction isMenuOpen={false} onMenuOpenChange={vi.fn()} />
-        <MobileMenuPanel collectionNavItems={[]} isOpen={true} onNavigate={vi.fn()} />
+        <AccountHeaderAction isMenuOpen={false} onMenuOpenChange={vi.fn()} searchParams={new URLSearchParams()} />
+        <MobileMenuPanel collectionNavItems={[]} isOpen={true} onNavigate={vi.fn()} searchParams={new URLSearchParams()} />
       </CustomerAuthProvider>,
     );
 

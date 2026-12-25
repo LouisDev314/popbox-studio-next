@@ -3,7 +3,6 @@ import { type ReactNode } from 'react';
 import './globals.css';
 import { AppProviders } from '@/components/app-providers';
 import getPublicEnvConfig from '@/configs/public-env';
-import { OperationalAnalytics } from '@/components/analytics/google-analytics';
 import {
   BRAND_NAME,
   DEFAULT_OG_IMAGE_PATH,
@@ -56,17 +55,12 @@ interface IRootLayoutProps {
 }
 
 export default function RootLayout(props: Readonly<IRootLayoutProps>) {
-  const publicEnv = getPublicEnvConfig();
-
   return (
     <html lang="en-CA" data-popbox-build={process.env.POPBOX_BUILD_COMMIT} suppressHydrationWarning>
       <body className="min-h-screen flex flex-col antialiased">
         <AppProviders>
           {props.children}
         </AppProviders>
-        {process.env.VERCEL === '1' && publicEnv.isGoogleAnalyticsEnabled ? (
-          <OperationalAnalytics />
-        ) : null}
       </body>
     </html>
   );

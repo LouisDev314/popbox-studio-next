@@ -9,6 +9,7 @@ import {
   type SuggestedShippingAddress,
 } from '@/interfaces/checkout';
 import { isCanadianProvinceCode } from '@/utils/checkout';
+import { isRecord } from '@/utils/is-record';
 
 export type CheckoutAddressErrorCode =
   | 'ADDRESS_CONFIGURATION_ERROR'
@@ -40,7 +41,7 @@ function isCheckoutAddressField(value: string): value is CheckoutAddressField {
 function getInvalidAddressField(errors: Record<string, unknown>): { field: CheckoutAddressField; message: string } | null {
   const message = getStringField(errors, 'message');
   const fieldErrors = errors.fieldErrors;
-  if (!message || !isObject(fieldErrors)) return null;
+  if (!message || !isRecord(fieldErrors)) return null;
 
   const field = Object.keys(fieldErrors).find(isCheckoutAddressField);
   return field ? { field, message } : null;
@@ -56,10 +57,6 @@ const CHECKOUT_ADDRESS_ERROR_MESSAGES: Record<CheckoutAddressErrorCode, string> 
   ADDRESS_VALIDATION_IN_PROGRESS: 'This shipping address is already being checked. Try again shortly.',
   ADDRESS_VALIDATION_UNAVAILABLE: 'Address validation is temporarily unavailable. Please try again.',
 };
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 export type AccountApiErrorCode =
   | 'ACCOUNT_BOOTSTRAP_UNAVAILABLE'
@@ -88,7 +85,6 @@ export type ProductVariantErrorCode =
   | 'PRODUCT_VARIANT_DUPLICATE_SKU'
   | 'PRODUCT_VARIANT_HAS_ACTIVE_RESERVATIONS'
   | 'PRODUCT_VARIANT_HAS_HISTORY'
-  | 'PRODUCT_VARIANT_INACTIVE'
   | 'PRODUCT_VARIANT_MISMATCH'
   | 'PRODUCT_VARIANT_NOT_FOUND'
   | 'PRODUCT_VARIANT_OUT_OF_STOCK'
@@ -101,7 +97,6 @@ const PRODUCT_VARIANT_ERROR_MESSAGES: Record<ProductVariantErrorCode, string> = 
   PRODUCT_VARIANT_DUPLICATE_SKU: 'This SKU is already used by another product or variant.',
   PRODUCT_VARIANT_HAS_ACTIVE_RESERVATIONS: 'This variant has active reservations and cannot be deleted. Deactivate it instead or retry later.',
   PRODUCT_VARIANT_HAS_HISTORY: 'This variant has order or reservation history and must be deactivated instead of deleted.',
-  PRODUCT_VARIANT_INACTIVE: 'A selected variant is no longer active. Remove it and choose an available variant.',
   PRODUCT_VARIANT_MISMATCH: 'The selected variant does not belong to this product. Refresh and try again.',
   PRODUCT_VARIANT_NOT_FOUND: 'This variant no longer exists. Refresh and choose another variant.',
   PRODUCT_VARIANT_OUT_OF_STOCK: 'This variant does not have enough inventory available.',
@@ -115,7 +110,7 @@ export function getApiErrorCode(error: unknown): string | null {
   }
 
   const responseData = error.response?.data;
-  if (!isBaseApiResponse(responseData) || !isObject(responseData.errors)) {
+  if (!isBaseApiResponse(responseData) || !isRecord(responseData.errors)) {
     return null;
   }
 
@@ -127,7 +122,7 @@ export function getApiErrorNumber(error: unknown, field: string): number | null 
   if (!axios.isAxiosError(error)) return null;
 
   const responseData = error.response?.data;
-  if (!isBaseApiResponse(responseData) || !isObject(responseData.errors)) return null;
+  if (!isBaseApiResponse(responseData) || !isRecord(responseData.errors)) return null;
 
   const value = responseData.errors[field];
   return typeof value === 'number' ? value : null;
@@ -163,6 +158,14 @@ export function getProductVariantErrorCode(
     : null;
 }
 
+/** Codes about one cart item. The backend's message names the item, so shoppers see it as is. */
+const CART_ITEM_ERROR_CODES = new Set(['CHECKOUT_ITEM_UNAVAILABLE', 'PRODUCT_VARIANT_OUT_OF_STOCK']);
+
+export function getCartItemErrorMessage(error: unknown): string | null {
+  const code = getApiErrorCode(error);
+  return code && CART_ITEM_ERROR_CODES.has(code) ? getFriendlyErrorMessage(error) : null;
+}
+
 function getStringField(value: Record<string, unknown>, field: string): string {
   const fieldValue = value[field];
 
@@ -174,7 +177,7 @@ function isCheckoutAddressErrorCode(value: string): value is CheckoutAddressErro
 }
 
 function parseSuggestedShippingAddress(value: unknown): SuggestedShippingAddress | null {
-  if (!isObject(value)) {
+  if (!isRecord(value)) {
     return null;
   }
 
@@ -210,7 +213,7 @@ export function getCheckoutAddressError(
 ): ICheckoutAddressErrorDetails | null {
   const errors = error.response?.data?.errors;
 
-  if (!isObject(errors)) {
+  if (!isRecord(errors)) {
     return null;
   }
 
@@ -268,6 +271,12 @@ export function getCheckoutQuoteErrorMessage(
     return checkoutAddressError.message;
   }
 
+  const cartItemMessage = getCartItemErrorMessage(error);
+
+  if (cartItemMessage) {
+    return cartItemMessage;
+  }
+
   if (getProductVariantErrorCode(error)) {
     return getProductVariantErrorMessage(
       error,
@@ -301,7 +310,7 @@ function collectValidationMessages(
 
   if (Array.isArray(value)) {
     return value.flatMap((entry, index) => {
-      const nextPath = path && !isObject(entry) ? `${path}[${index}]` : path;
+      const nextPath = path && !isRecord(entry) ? `${path}[${index}]` : path;
       return collectValidationMessages(entry, nextPath);
     });
   }
@@ -360,24 +369,6 @@ function isTechnicalMessage(message: string): boolean {
   return /^(request failed with status code \d+|internal server error)$/i.test(message.trim());
 }
 
-function getResponseStringField(data: unknown, field: string): string | null {
-  if (!isObject(data)) {
-    return null;
-  }
-
-  const value = data[field];
-
-  if (typeof value !== 'string') {
-    return null;
-  }
-
-  const trimmedValue = value.trim();
-
-  return trimmedValue && !isTechnicalMessage(trimmedValue)
-    ? trimmedValue
-    : null;
-}
-
 export function getFriendlyErrorMessage(
   error: unknown,
   fallbackMessage = 'Something went wrong. Please try again.',
@@ -387,13 +378,12 @@ export function getFriendlyErrorMessage(
     const validationMessages = isBaseApiResponse(responseData)
       ? collectValidationMessages(responseData.errors)
       : [];
-    const responseMessage =
-      getResponseStringField(responseData, 'message')
-      || getResponseStringField(responseData, 'error')
-      || validationMessages[0];
+    const responseMessage = [responseData?.message, validationMessages[0]].find(
+      (message) => typeof message === 'string' && message.trim() && !isTechnicalMessage(message),
+    );
 
-    if (responseMessage && !isTechnicalMessage(responseMessage)) {
-      return responseMessage;
+    if (responseMessage) {
+      return responseMessage.trim();
     }
 
     if (error.response) {
@@ -416,7 +406,7 @@ export function getFriendlyErrorMessage(
 
 export function isBaseApiResponse(value: unknown): value is IBaseApiResponse<unknown> {
   return (
-    isObject(value)
+    isRecord(value)
     && typeof value.message === 'string'
     && typeof value.success === 'boolean'
     && typeof value.code === 'number'

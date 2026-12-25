@@ -8,13 +8,14 @@ import { renderWithProviders } from '../test-utils';
 
 const navigationMock = vi.hoisted(() => ({
   push: vi.fn(),
+  refresh: vi.fn(),
   replace: vi.fn(),
   search: '',
 }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/products',
-  useRouter: () => ({ push: navigationMock.push, replace: navigationMock.replace }),
+  useRouter: () => navigationMock,
   useSearchParams: () => new URLSearchParams(navigationMock.search),
 }));
 
@@ -172,6 +173,13 @@ describe('ProductsPageClient filters', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+  });
+
+  it('loads the products again after a failed load', async () => {
+    renderWithProviders(<ProductsPageClient availableTags={[]} initialPage={null} initialSort="newest" initialTags={[]} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(navigationMock.refresh).toHaveBeenCalledOnce();
   });
 
   it('moves keyboard focus into the Filters drawer', async () => {

@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import axios, { AxiosHeaders } from 'axios';
+import { AxiosHeaders } from 'axios';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import GuestOrderPage from '@/app/(store)/orders/[publicId]/page';
@@ -10,6 +10,7 @@ import {
   getPublicGuestOrder,
   getPublicGuestTickets,
 } from '@/lib/api/public-storefront';
+import { serverApiClient } from '@/lib/api/server-client';
 
 const authMock = vi.hoisted(() => ({ status: 'signedOut' as string }));
 
@@ -38,21 +39,11 @@ vi.mock('@/lib/api/public-storefront', () => ({
   getPublicGuestTickets: vi.fn(),
 }));
 
-vi.mock('axios', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('axios')>();
-
-  return {
-    ...actual,
-    default: {
-      ...actual.default,
-      get: vi.fn(),
-    },
-  };
-});
+vi.mock('@/lib/api/server-client', () => ({ serverApiClient: { get: vi.fn() } }));
 
 describe('guest order pages', () => {
   beforeEach(() => {
-    vi.mocked(axios.get).mockReset();
+    vi.mocked(serverApiClient.get).mockReset();
     vi.mocked(getPublicApiErrorStatus).mockReset();
     vi.mocked(getPublicGuestOrder).mockReset();
     vi.mocked(getPublicGuestTickets).mockReset();
@@ -61,7 +52,7 @@ describe('guest order pages', () => {
 
   it('forwards the single session cookie from the Axios fetch adapter', async () => {
     const sessionCookie = 'guest_order_session=fixture; Expires=Wed, 09 Jun 2032 10:18:14 GMT; Path=/; HttpOnly';
-    vi.mocked(axios.get).mockResolvedValue({
+    vi.mocked(serverApiClient.get).mockResolvedValue({
       status: 302,
       headers: new AxiosHeaders({ 'set-cookie': sessionCookie }),
     });
@@ -81,7 +72,7 @@ describe('guest order pages', () => {
       'guest_access=fixture; HttpOnly; Path=/orders; Expires=Wed, 09 Jun 2032 10:18:14 GMT',
       'guest_tickets=fixture; HttpOnly; Path=/orders',
     ];
-    vi.mocked(axios.get).mockResolvedValue({
+    vi.mocked(serverApiClient.get).mockResolvedValue({
       status: 302,
       headers: {
         'set-cookie': setCookies,
@@ -96,9 +87,10 @@ describe('guest order pages', () => {
       { params: Promise.resolve({ publicId: 'pbs-ORDER' }) },
     );
 
-    expect(axios.get).toHaveBeenCalledWith(
-      expect.stringContaining('/api/v1/orders/pbs-ORDER/access?token=fixture-token'),
+    expect(serverApiClient.get).toHaveBeenCalledWith(
+      '/api/v1/orders/pbs-ORDER/access',
       expect.objectContaining({
+        params: { token: 'fixture-token' },
         adapter: 'fetch',
         fetchOptions: { redirect: 'manual' },
         headers: { Cookie: 'guest_access=previous' },
@@ -114,7 +106,7 @@ describe('guest order pages', () => {
     ['/tickets?token=fixture-token&next=order', '/tickets'],
     ['?token=fixture-token&next=tickets', ''],
   ])('keeps the destination of a rewritten guest URL ending in %s', async (suffix, destination) => {
-    vi.mocked(axios.get).mockResolvedValue({ status: 200, headers: {} });
+    vi.mocked(serverApiClient.get).mockResolvedValue({ status: 200, headers: {} });
 
     const orderUrl = 'http://localhost:3001/orders/pbs-ORDER';
     const response = await guestAccessGet(new NextRequest(`${orderUrl}${suffix}`), {
@@ -126,7 +118,7 @@ describe('guest order pages', () => {
   });
 
   it('redirects failed guest token handoffs to a clean url without leaking the token', async () => {
-    vi.mocked(axios.get).mockRejectedValue(new Error('upstream unavailable'));
+    vi.mocked(serverApiClient.get).mockRejectedValue(new Error('upstream unavailable'));
 
     const response = await guestAccessGet(
       new NextRequest('http://localhost:3001/orders/pbs-ORDER/access?next=order&token=secret-token'),

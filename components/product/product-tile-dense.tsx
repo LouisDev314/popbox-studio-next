@@ -11,7 +11,6 @@ import { cn } from '@/lib/utils';
 import {
   getProductCoverImage,
   getProductImageAltText,
-  getSortedProductImages,
 } from '@/utils/product-images';
 import { getProductPricePresentation } from '@/utils/product-pricing';
 import { mapProductToWishlistItem } from '@/utils/wishlist';
@@ -79,9 +78,7 @@ export function ProductTileDense(props: IProductTileDenseProps) {
   const { product, priority = false, sizes = DENSE_PRODUCT_IMAGE_SIZES } = props;
   const pricePresentation = getProductPricePresentation(product);
   const isSoldOut = pricePresentation.availabilityLabel === 'Sold out';
-  const sortedImages = getSortedProductImages(product);
   const coverImage = getProductCoverImage(product);
-  const fallbackImage = sortedImages[0]?.url !== coverImage?.url ? sortedImages[0] : undefined;
   const isKuji = product.productType === 'kuji';
   // Most Kuji names already say so; label only the ones that don't, so a mixed grid never repeats itself.
   const showKujiLabel = isKuji && !/kuji/i.test(product.name);
@@ -104,7 +101,6 @@ export function ProductTileDense(props: IProductTileDenseProps) {
         <div className="relative aspect-square overflow-hidden rounded-xl">
           <StorefrontImage
             src={coverImage?.url}
-            fallbackSrc={fallbackImage?.url}
             alt={getProductImageAltText(product.name, coverImage?.altText)}
             label={product.name}
             priority={priority}

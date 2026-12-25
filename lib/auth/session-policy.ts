@@ -1,4 +1,3 @@
-export const ACCESS_TOKEN_TARGET_SECONDS = 60 * 60;
 export const CUSTOMER_INACTIVITY_SECONDS = 30 * 24 * 60 * 60;
 export const CUSTOMER_MAX_SESSION_SECONDS = 90 * 24 * 60 * 60;
 export const ADMIN_MAX_SESSION_SECONDS = 12 * 60 * 60;

@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { getApiErrorCode, getApiErrorNumber, getFriendlyErrorMessage } from '@/utils/api-errors';
 import { adminPrizeKeys, adminProductKeys } from '@/lib/admin-query-keys';
+import { ADMIN_TEXT_LIMITS } from '@/utils/admin';
 import {
   EditableKujiPrizeField,
   EditableKujiPrizeTextField,
@@ -371,6 +372,7 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
           <Input
             required
             value={formData.prizeCode}
+            maxLength={ADMIN_TEXT_LIMITS.prizeCode}
             onChange={(event) => handlePrizeCodeChange(event.target.value)}
             onBlur={(event) => handlePrizeCodeChange(event.target.value.trim().toUpperCase())}
             className={cn('uppercase', getFieldClasses(Boolean(errors.prizeCode)))}
@@ -426,6 +428,7 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
           <Input
             required
             value={formData.name}
+            maxLength={ADMIN_TEXT_LIMITS.prizeName}
             onChange={(event) => handleFieldChange('name', event.target.value)}
             className={getFieldClasses(Boolean(errors.name))}
           />
@@ -458,6 +461,7 @@ export function EditKujiPrizeForm({ productId, prize, prizes, onCancel, onSucces
           <Input
             type="url"
             value={formData.imageUrl}
+            maxLength={ADMIN_TEXT_LIMITS.imageUrl}
             onChange={(event) => handleFieldChange('imageUrl', event.target.value)}
             className={getFieldClasses(Boolean(errors.imageUrl))}
             placeholder="https://example.com/prize-image.jpg"

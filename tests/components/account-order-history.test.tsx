@@ -343,7 +343,7 @@ describe('account order detail', () => {
     expect(screen.getByRole('heading', { name: baseOrder.publicId })).toBeInTheDocument();
   });
 
-  it('normalizes missing, empty, malformed, and transitional Kuji result payloads safely', () => {
+  it('normalizes missing, empty, and malformed Kuji result payloads safely', () => {
     const rawOrder = {
       ...baseOrder,
       items: [
@@ -358,20 +358,6 @@ describe('account order detail', () => {
             { id: 'safe-result', createdAt: baseOrder.createdAt, revealedAt: null, prize: { prizeCode: 'S', prizeTier: 'S', name: 'Must stay hidden' } },
           ],
         },
-        { productId: 'legacy-kuji', productType: 'kuji' },
-      ],
-      tickets: [
-        null,
-        {
-          id: 'legacy-result',
-          ticketNumber: 'INTERNAL-TICKET-NUMBER',
-          createdAt: baseOrder.createdAt,
-          revealedAt: null,
-          voidedAt: null,
-          voidReason: null,
-          product: { productId: 'legacy-kuji' },
-          prize: { prizeCode: 'A', prizeTier: 'A', name: 'Legacy hidden prize' },
-        },
       ],
     };
 
@@ -382,22 +368,14 @@ describe('account order detail', () => {
     expect(normalized.items[2]?.kujiResults).toEqual([
       expect.objectContaining({ id: 'safe-result', revealedAt: null, prize: null }),
     ]);
-    expect(normalized.items[3]?.kujiResults).toEqual([
-      expect.objectContaining({ id: 'legacy-result', revealedAt: null, prize: null }),
-    ]);
-    expect(normalized.items[3]?.kujiResults[0]).not.toHaveProperty('ticketNumber');
   });
 
-  it('normalizes final and legacy reveal-all shapes without nullable result entries', () => {
-    const finalShape = normalizeAccountKujiResultCollection({
+  it('normalizes reveal-all results without nullable entries', () => {
+    const { results } = normalizeAccountKujiResultCollection({
       results: [undefined, null, { id: 'final-result', createdAt: baseOrder.createdAt, revealedAt: null }],
     });
-    const legacyShape = normalizeAccountKujiResultCollection({
-      tickets: [undefined, { id: 'legacy-result', createdAt: baseOrder.createdAt, revealedAt: null }],
-    });
 
-    expect(finalShape.results.map((result) => result.id)).toEqual(['final-result']);
-    expect(legacyShape.results.map((result) => result.id)).toEqual(['legacy-result']);
+    expect(results.map((result) => result.id)).toEqual(['final-result']);
   });
 });
 

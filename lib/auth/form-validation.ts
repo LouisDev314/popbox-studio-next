@@ -1,7 +1,8 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const SIGN_IN_CREDENTIAL_ERROR_MESSAGE = 'Incorrect email or password.';
 export const SIGN_IN_AVAILABILITY_ERROR_MESSAGE = 'Unable to sign in right now. Please try again.';
+export const PASSWORD_RESET_AVAILABILITY_ERROR_MESSAGE = 'Unable to send a reset link right now. Please try again.';
 
 export const emailSchema = z
   .string()
@@ -58,6 +59,7 @@ type AuthErrorContext = 'signIn' | 'signUp' | 'passwordUpdate';
 interface IAuthErrorShape {
   code?: unknown;
   message?: unknown;
+  name?: unknown;
   status?: unknown;
 }
 
@@ -66,29 +68,29 @@ function getAuthErrorDetails(error: unknown) {
   return {
     code: typeof value.code === 'string' ? value.code.toLowerCase() : '',
     message: typeof value.message === 'string' ? value.message.toLowerCase() : '',
+    name: typeof value.name === 'string' ? value.name.toLowerCase() : '',
     status: typeof value.status === 'number' ? value.status : null,
   };
 }
 
-// eslint-disable-next-line complexity -- Auth errors are normalized in one boundary so provider-specific details never leak into the UI.
+/** The request never got a real answer, so retrying can help and saying so reveals nothing about the account. */
+export function isAuthServiceFailure(error: unknown): boolean {
+  const { code, message, name, status } = getAuthErrorDetails(error);
+
+  return (status !== null && status >= 500)
+    || name === 'authretryablefetcherror'
+    || code.includes('request_timeout')
+    || code.includes('network_error')
+    || message.includes('failed to fetch')
+    || message.includes('network request failed');
+}
+
+// Auth errors are normalized in one boundary so provider-specific details never leak into the UI.
 export function getCustomerAuthErrorMessage(error: unknown, context: AuthErrorContext): string {
   const { code, message, status } = getAuthErrorDetails(error);
 
   if (context === 'signIn') {
-    const name = error && typeof error === 'object' && 'name' in error
-      && typeof error.name === 'string'
-      ? error.name.toLowerCase()
-      : '';
-    const isOperationalFailure = Boolean(
-      (status !== null && status >= 500)
-      || name === 'authretryablefetcherror'
-      || code.includes('request_timeout')
-      || code.includes('network_error')
-      || message.includes('failed to fetch')
-      || message.includes('network request failed'),
-    );
-
-    return isOperationalFailure
+    return isAuthServiceFailure(error)
       ? SIGN_IN_AVAILABILITY_ERROR_MESSAGE
       : SIGN_IN_CREDENTIAL_ERROR_MESSAGE;
   }

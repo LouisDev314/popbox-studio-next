@@ -5,17 +5,18 @@ import { calculateFreeShippingProgress } from '@/utils/shipping';
 type FreeShippingStatusProps = {
   className?: string;
   settings: IShippingSettings | null;
-  subtotalCents?: number;
 } & (
   | {
     mode: 'generic';
+    subtotalCents?: number;
   }
   | {
     /** The backend's quote decides free shipping; the client never infers it. */
     isFree: boolean;
     mode: 'contextual';
-    region?: ShippingRegion;
-    thresholdCents?: number;
+    region: ShippingRegion;
+    subtotalCents: number;
+    thresholdCents: number;
   }
 );
 
@@ -59,7 +60,7 @@ export function FreeShippingStatus(props: FreeShippingStatusProps) {
 
   if (props.mode === 'contextual' && props.isFree) {
     headline = 'Free shipping unlocked.';
-  } else if (props.mode === 'contextual' && props.region && props.subtotalCents !== undefined) {
+  } else if (props.mode === 'contextual') {
     const progress = calculateFreeShippingProgress({
       eligibleSubtotalCents: props.subtotalCents,
       region: props.region,

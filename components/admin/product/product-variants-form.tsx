@@ -16,6 +16,7 @@ import { ErrorAlert } from '@/components/ui/error-alert';
 import { Input } from '@/components/ui/input';
 import { NumericInput } from '@/components/ui/numeric-input';
 import {
+  ADMIN_TEXT_LIMITS,
   parsePriceToCents,
   parseRequiredPriceToCents,
   parseWholeNumber,
@@ -341,6 +342,7 @@ function VariantEditor(props: {
           <span>Name</span>
           <Input
             value={draft.name}
+            maxLength={ADMIN_TEXT_LIMITS.variantName}
             aria-invalid={duplicateName}
             aria-describedby={detailsFeedback ? detailsFeedbackId : undefined}
             onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
@@ -350,6 +352,7 @@ function VariantEditor(props: {
           <span>SKU</span>
           <Input
             value={draft.sku}
+            maxLength={ADMIN_TEXT_LIMITS.sku}
             aria-invalid={duplicateSku}
             aria-describedby={detailsFeedback ? detailsFeedbackId : undefined}
             onChange={(event) => setDraft((current) => ({ ...current, sku: event.target.value }))}
@@ -649,6 +652,7 @@ export function ProductVariantsForm({ product }: { product: IAdminProductEditor 
                 id={`${addVariantFormId}-name`}
                 aria-describedby={feedback ? feedbackId : undefined}
                 value={newDraft.name}
+                maxLength={ADMIN_TEXT_LIMITS.variantName}
                 onChange={(event) => setNewDraft((current) => ({ ...current, name: event.target.value }))}
               />
             </div>
@@ -664,6 +668,7 @@ export function ProductVariantsForm({ product }: { product: IAdminProductEditor 
                 id={`${addVariantFormId}-sku`}
                 aria-describedby={feedback ? feedbackId : undefined}
                 value={newDraft.sku}
+                maxLength={ADMIN_TEXT_LIMITS.sku}
                 onChange={(event) => setNewDraft((current) => ({ ...current, sku: event.target.value }))}
               />
             </div>

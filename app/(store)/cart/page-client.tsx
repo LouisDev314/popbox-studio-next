@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { useCartStore } from '@/hooks/use-cart';
 import { useCheckoutUiStore } from '@/hooks/use-checkout-ui';
 import { formatPrice } from '@/lib/utils';
-import { getProductCartLimitMessage, getProductCartQuantityLimit, MAX_CART_LINE_QUANTITY } from '@/utils/product-stock';
+import { getCartLineLimitMessage, getCartLineMaxQuantity } from '@/utils/product-stock';
 import { CartViewTracker } from '@/components/analytics/ecommerce-trackers';
 
 export default function CartPageClient() {
@@ -102,29 +102,16 @@ export default function CartPageClient() {
                 onUndo={undo}
                 noticeClassName="bg-card"
                 renderItem={(item) => (
-                  (() => {
-                    const quantityLimit = item.product.productType === 'standard'
-                      ? MAX_CART_LINE_QUANTITY
-                      : getProductCartQuantityLimit(item.product);
-                    const limitMessage = item.product.productType === 'standard'
-                      ? item.quantity >= MAX_CART_LINE_QUANTITY
-                        ? 'Maximum quantity reached. Exact availability is confirmed at checkout.'
-                        : null
-                      : getProductCartLimitMessage(item.product, item.quantity);
-
-                    return (
-                      <CartPageItem
-                        key={item.id}
-                        disabled={isCheckingOut}
-                        item={item}
-                        maxQuantity={quantityLimit}
-                        limitMessage={limitMessage}
-                        onDecrease={() => updateQuantity(item.id, item.quantity - 1)}
-                        onIncrease={() => updateQuantity(item.id, item.quantity + 1)}
-                        onRemove={() => handleRemoveItem(item.id)}
-                      />
-                    );
-                  })()
+                  <CartPageItem
+                    key={item.id}
+                    disabled={isCheckingOut}
+                    item={item}
+                    maxQuantity={getCartLineMaxQuantity(item.product)}
+                    limitMessage={getCartLineLimitMessage(item.product, item.quantity)}
+                    onDecrease={() => updateQuantity(item.id, item.quantity - 1)}
+                    onIncrease={() => updateQuantity(item.id, item.quantity + 1)}
+                    onRemove={() => handleRemoveItem(item.id)}
+                  />
                 )}
               />
             </section>

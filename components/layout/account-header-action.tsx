@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { CircleUserRound } from 'lucide-react';
 import { useCustomerAuth } from '@/components/auth/customer-auth-provider';
 import {
@@ -21,17 +21,17 @@ const triggerClassName = 'hidden h-10 w-10 shrink-0 items-center justify-center 
 interface IAccountHeaderActionProps {
   isMenuOpen: boolean;
   onMenuOpenChange: (isOpen: boolean) => void;
+  searchParams: URLSearchParams;
 }
 
 export function AccountHeaderAction(props: IAccountHeaderActionProps) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const router = useRouter();
   const auth = useCustomerAuth();
   const hasHydrated = useHasHydrated();
-  const query = searchParams.toString();
+  const query = props.searchParams.toString();
   const currentPath = validateInternalNext(`${pathname}${query ? `?${query}` : ''}`, '/');
-  const requestedNext = searchParams.get('next');
+  const requestedNext = props.searchParams.get('next');
   const signInNext = pathname.startsWith('/account/') && requestedNext
     ? validateInternalNext(requestedNext, '/')
     : currentPath;

@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { IAdminProductEditor, ICollection, ITag, productStatus } from '@/interfaces/product';
 import {
+  ADMIN_TEXT_LIMITS,
   mergeAdminProductIntoEditor,
   normalizeTagId,
   parsePriceToCents,
@@ -209,6 +210,7 @@ export function ProductCoreForm({ product, onProductChange }: IProductCoreFormPr
           </label>
           <Input
             id="admin-product-name"
+            maxLength={ADMIN_TEXT_LIMITS.productName}
             required
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -291,6 +293,7 @@ export function ProductCoreForm({ product, onProductChange }: IProductCoreFormPr
               </label>
               <Input
                 id="admin-product-sku"
+                maxLength={ADMIN_TEXT_LIMITS.sku}
                 value={formData.sku}
                 onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
               />

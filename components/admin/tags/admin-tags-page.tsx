@@ -17,6 +17,7 @@ import { adminTagKeys } from '@/lib/admin-query-keys';
 import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
 import { getFriendlyErrorMessage } from '@/utils/api-errors';
+import { ADMIN_TEXT_LIMITS } from '@/utils/admin';
 
 type FormState = {
   id?: string;
@@ -222,6 +223,7 @@ export default function AdminTagsPageClient() {
               <label htmlFor="admin-tag-name" className="mb-1.5 block text-sm font-medium text-foreground">Name</label>
               <Input
                 id="admin-tag-name"
+                maxLength={ADMIN_TEXT_LIMITS.tagName}
                 required
                 value={formData.name}
                 onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}

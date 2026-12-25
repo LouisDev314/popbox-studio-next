@@ -77,62 +77,11 @@ describe('product image helpers', () => {
     expect(getProductCoverImage(createProductCard({ productType: 'standard', images }))?.id).toBe('banner');
   });
 
-  it('derives kuji product artwork when card payloads only include the cover-webp image', () => {
-    const coverImage = {
-      id: 'cover-image',
-      storageKey: 'products/kuji-blue-lock-cover-webp',
-      altText: 'Blue Lock cover',
-      sortOrder: 0,
-      url: 'https://example.com/products/kuji-blue-lock-cover-webp',
+  it('keeps the only picture of a kuji, even a campaign banner', () => {
+    const image = {
+      id: 'banner', storageKey: 'products/kuji-blue-lock-cover.webp', altText: null, sortOrder: 0,
+      url: 'https://example.com/products/kuji-blue-lock-cover.webp',
     };
-
-    expect(getProductCoverImage(createProductCard({
-      productType: 'kuji',
-      images: [coverImage],
-    }))).toMatchObject({
-      altText: 'Blue Lock cover',
-      storageKey: 'products/kuji-blue-lock-product-webp',
-      url: 'https://example.com/products/kuji-blue-lock-product-webp',
-    });
-
-    expect(getProductCoverImage(createProductCard({
-      productType: 'standard',
-      images: [coverImage],
-    }))?.url).toBe('https://example.com/products/kuji-blue-lock-cover-webp');
-  });
-  it('derives kuji product artwork when the cover key has a real file extension', () => {
-    const coverImage = {
-      id: 'cover-image',
-      storageKey: 'products/ichiban-kuji-blue-lock-cover.webp',
-      altText: null,
-      sortOrder: 0,
-      url: 'https://example.com/media/product-images/products/ichiban-kuji-blue-lock-cover.webp',
-    };
-
-    expect(getProductCoverImage(createProductCard({
-      productType: 'kuji',
-      images: [coverImage],
-    }))).toMatchObject({
-      storageKey: 'products/ichiban-kuji-blue-lock-product.webp',
-      url: 'https://example.com/media/product-images/products/ichiban-kuji-blue-lock-product.webp',
-    });
-  });
-
-  it('derives kuji product artwork from non-webp cover images', () => {
-    const coverImage = {
-      id: 'cover-image',
-      storageKey: 'products/kuji-re-zero-cover-jpg',
-      altText: null,
-      sortOrder: 1,
-      url: 'https://example.com/products/kuji-re-zero-cover-jpg',
-    };
-
-    expect(getProductCoverImage(createProductCard({
-      productType: 'kuji',
-      images: [coverImage],
-    }))).toMatchObject({
-      storageKey: 'products/kuji-re-zero-product-jpg',
-      url: 'https://example.com/products/kuji-re-zero-product-jpg',
-    });
+    expect(getProductCoverImage(createProductCard({ productType: 'kuji', images: [image] }))).toEqual(image);
   });
 });

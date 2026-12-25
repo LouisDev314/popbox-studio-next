@@ -3,6 +3,7 @@ import type {
   IShippingSettings,
   ShippingRegion,
 } from '@/interfaces/shipping';
+import { isRecord } from '@/utils/is-record';
 
 // Public storefront fallbacks are atomic: never combine a partial remote policy
 // with local values because that can produce an invalid threshold order.
@@ -13,10 +14,6 @@ export const DEFAULT_SHIPPING_SETTINGS: Readonly<IShippingSettings> = Object.fre
   freeShippingThresholdCents: 14900,
   currency: 'CAD',
 });
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
 
 function isNonNegativeInteger(value: unknown): value is number {
   return Number.isInteger(value) && Number(value) >= 0;

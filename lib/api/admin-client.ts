@@ -2,6 +2,9 @@ import type { AxiosRequestConfig, AxiosResponse } from 'axios';
 import httpClient from '@/api/http-client';
 import { IBaseApiResponse } from '@/interfaces/api-response';
 
+/** A photo from a phone on a slow connection takes far longer than the default request timeout. */
+export const IMAGE_UPLOAD_TIMEOUT_MS = 120_000;
+
 export type AdminProductKujiPrizeImageUploadResponse = {
   imageUrl: string;
 };
@@ -43,6 +46,6 @@ export async function uploadAdminProductKujiPrizeImage(
   return httpClient.post(
     `/api/v1/admin/products/${productId}/kuji-prizes/upload-image`,
     formData,
-    await withAdminAuth(),
+    await withAdminAuth({ timeout: IMAGE_UPLOAD_TIMEOUT_MS }),
   );
 }

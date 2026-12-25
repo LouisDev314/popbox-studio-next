@@ -17,6 +17,7 @@ import { NumericInput } from '@/components/ui/numeric-input';
 import { ProductCollectionsField } from '@/components/admin/product/product-collections-field';
 import { ICollection, ITag, productStatus, productType, IAdminProduct } from '@/interfaces/product';
 import {
+  ADMIN_TEXT_LIMITS,
   normalizeTagId,
   parseRequiredPriceToCents,
   parseWholeNumber,
@@ -177,6 +178,7 @@ export default function NewProductPage() {
                 </label>
                 <Input
                   id="new-product-name"
+                  maxLength={ADMIN_TEXT_LIMITS.productName}
                   required
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -251,6 +253,7 @@ export default function NewProductPage() {
                 </label>
                 <Input
                   id="new-product-sku"
+                  maxLength={ADMIN_TEXT_LIMITS.sku}
                   value={formData.sku}
                   onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
                   placeholder="e.g. PB-MB-01"

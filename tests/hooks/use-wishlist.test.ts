@@ -63,6 +63,25 @@ describe('useWishlistStore', () => {
     expect(getPersistedWishlistItems()).toHaveLength(0);
   });
 
+  it('adds to what another tab saved instead of overwriting it', async () => {
+    const useWishlistStore = await importFreshWishlistStore();
+    window.localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify({ state: { items: [createWishlistItem()] }, version: 0 }));
+    window.dispatchEvent(new StorageEvent('storage', { key: WISHLIST_STORAGE_KEY }));
+
+    useWishlistStore.getState().addWishlistItem(createWishlistItem({ id: '22222222-2222-4222-8222-222222222222' }));
+
+    expect(getPersistedWishlistItems()).toHaveLength(2);
+  });
+
+  it('keeps the rest of the wishlist when one saved entry is invalid', async () => {
+    window.localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify({
+      state: { items: [{ id: 'no-other-fields' }, createWishlistItem()] }, version: 0,
+    }));
+
+    const useWishlistStore = await importFreshWishlistStore();
+    expect(useWishlistStore.getState().items).toEqual([createWishlistItem()]);
+  });
+
   it('treats removing a missing wishlist item as a safe no-op', async () => {
     const useWishlistStore = await importFreshWishlistStore();
 

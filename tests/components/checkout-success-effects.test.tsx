@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CheckoutSuccessEffects,
   CheckoutSuccessFinalizing,
+  OrderAccessLink,
 } from '@/app/(store)/checkout/success/checkout-success-effects';
 import QueryConfigs from '@/configs/api/query-config';
 import { useCartStore } from '@/hooks/use-cart';
@@ -12,6 +13,7 @@ import { useCheckoutUiStore } from '@/hooks/use-checkout-ui';
 import { useWishlistStore } from '@/hooks/use-wishlist';
 import type { IOrderDetail, IOrderStatus } from '@/interfaces/order';
 import { CART_STORAGE_KEY } from '@/utils/cart-storage';
+import { CHECKOUT_ATTEMPT_STORAGE_KEY } from '@/utils/checkout';
 import { WISHLIST_STORAGE_KEY } from '@/utils/wishlist';
 import { resetAnalyticsStateForTests } from '@/lib/analytics';
 import {
@@ -108,7 +110,7 @@ function createOrder(
 
 function mockCheckoutSuccessAccess() {
   vi.spyOn(QueryConfigs, 'fetchCheckoutSuccess').mockResolvedValue(
-    undefined as unknown as Awaited<ReturnType<typeof QueryConfigs.fetchCheckoutSuccess>>,
+    {} as Awaited<ReturnType<typeof QueryConfigs.fetchCheckoutSuccess>>,
   );
 }
 
@@ -240,6 +242,59 @@ describe('CheckoutSuccessEffects', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('refreshes again when the refreshed page still could not load the order', async () => {
+    vi.mocked(QueryConfigs.fetchCheckoutSuccess).mockResolvedValue({
+      data: { data: { pending: false, needsAttention: false, order: createOrder('paid'), publicId: 'pbs-ORDER' } },
+    } as Awaited<ReturnType<typeof QueryConfigs.fetchCheckoutSuccess>>);
+    vi.useFakeTimers();
+
+    try {
+      const { unmount } = renderWithProviders(<CheckoutSuccessFinalizing message="Trying again." sessionId="cs_test_123" />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_500);
+      });
+      expect(navigationMocks.refresh).toHaveBeenCalledTimes(2);
+
+      unmount();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(navigationMocks.refresh).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([{ failures: 0 }, { failures: 1 }])('opens the order links once access is granted, after $failures failures', async ({ failures }) => {
+    let grantAccess = () => {};
+    const access = new Promise<Awaited<ReturnType<typeof QueryConfigs.fetchCheckoutSuccess>>>((resolve) => {
+      grantAccess = () => resolve({} as Awaited<ReturnType<typeof QueryConfigs.fetchCheckoutSuccess>>);
+    });
+    const fetchAccess = vi.mocked(QueryConfigs.fetchCheckoutSuccess).mockReturnValue(access);
+    for (let failure = 0; failure < failures; failure += 1) fetchAccess.mockRejectedValueOnce(new Error('offline'));
+
+    renderWithProviders(
+      <CheckoutSuccessEffects sessionId="cs_test_123" order={createOrder('paid')}>
+        <OrderAccessLink href="/orders/pbs-ORDER/tickets" sessionId="cs_test_123">Reveal My Tickets!</OrderAccessLink>
+      </CheckoutSuccessEffects>,
+    );
+
+    const heldLink = await screen.findByRole('link', { name: 'Reveal My Tickets!' });
+    expect(heldLink).toHaveAttribute('aria-disabled', 'true');
+    expect(heldLink).not.toHaveAttribute('href');
+
+    grantAccess();
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Reveal My Tickets!' })).toHaveAttribute('href', '/orders/pbs-ORDER/tickets');
+    }, { timeout: 3_000 });
+    expect(fetchAccess).toHaveBeenCalledTimes(failures + 1);
+  });
+
+  it('forgets the paid checkout, so the same cart can be bought again in this tab', async () => {
+    window.sessionStorage.setItem(CHECKOUT_ATTEMPT_STORAGE_KEY, '{}');
+    renderWithProviders(<CheckoutSuccessEffects sessionId="cs_test_123" order={createOrder('paid')} />);
+
+    await waitFor(() => expect(window.sessionStorage.getItem(CHECKOUT_ATTEMPT_STORAGE_KEY)).toBeNull());
   });
 
   it('keeps polling for about a minute, then offers Refresh and Contact without a double charge', async () => {

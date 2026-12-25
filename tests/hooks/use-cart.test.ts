@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   CART_STORAGE_KEY,
-  CART_STORAGE_VERSION_NUMBER,
+  CART_STORAGE_VERSION,
   parseCartStorageValue,
 } from '@/utils/cart-storage';
 import {
@@ -110,6 +110,55 @@ describe('useCartStore', () => {
     expect(useCartStore.getState().items).toHaveLength(0);
   });
 
+  describe('with the cart open in another tab', () => {
+    const saveInOtherTab = (items: unknown[]) => {
+      const value = JSON.stringify({ state: { items, invalidItems: [], migrationNotice: null }, version: CART_STORAGE_VERSION });
+      window.localStorage.setItem(CART_STORAGE_KEY, value);
+      return value;
+    };
+    const notify = () => window.dispatchEvent(new StorageEvent('storage', { key: CART_STORAGE_KEY }));
+
+    it('adds to what the other tab saved instead of overwriting it', async () => {
+      const useCartStore = await importFreshCartStore();
+      saveInOtherTab([createCartItem({ quantity: 2 })]);
+      const write = vi.spyOn(Storage.prototype, 'setItem');
+      notify();
+
+      expect(useCartStore.getState().items).toMatchObject([{ quantity: 2 }]);
+      // Writing here could undo a change the other tab makes at the same moment.
+      expect(write).not.toHaveBeenCalled();
+
+      useCartStore.getState().addItem(createCartProduct({ id: OTHER_PRODUCT_ID }), 1, DEFAULT_VARIANT);
+      expect(useCartStore.getState().items).toHaveLength(2);
+    });
+
+    it('keeps the cart as it is during checkout, then catches up when the page is restored', async () => {
+      const useCartStore = await importFreshCartStore();
+      const { useCheckoutUiStore } = await import('@/hooks/use-checkout-ui');
+      useCartStore.getState().addItem(createCartProduct(), 1, DEFAULT_VARIANT);
+      useCheckoutUiStore.getState().beginCheckout();
+      saveInOtherTab([]);
+
+      notify();
+      expect(useCartStore.getState().items).toHaveLength(1);
+
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+      expect(useCartStore.getState().items).toHaveLength(0);
+    });
+
+    it('catches up when checkout ends without leaving the page', async () => {
+      const useCartStore = await importFreshCartStore();
+      const { useCheckoutUiStore } = await import('@/hooks/use-checkout-ui');
+      useCheckoutUiStore.getState().beginCheckout();
+      saveInOtherTab([createCartItem({ quantity: 2 })]);
+      notify();
+      expect(useCartStore.getState().items).toHaveLength(0);
+
+      useCheckoutUiStore.getState().setCheckoutError('Not enough stock left.');
+      expect(useCartStore.getState().items).toMatchObject([{ quantity: 2 }]);
+    });
+  });
+
   it('classifies malformed persisted cart items as invalid items', () => {
     const parsedValue = parseCartStorageValue(JSON.stringify({
       state: {
@@ -161,7 +210,7 @@ describe('useCartStore', () => {
     expect(result).toEqual({ message: null, success: true });
     expect(storedValue).not.toBeNull();
     expect(JSON.parse(storedValue!)).toMatchObject({
-      version: CART_STORAGE_VERSION_NUMBER,
+      version: CART_STORAGE_VERSION,
       state: {
         invalidItems: [],
         items: [

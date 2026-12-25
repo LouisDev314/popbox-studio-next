@@ -395,7 +395,6 @@ export default function TicketDrawing({
         revealMode: 'all',
         revealResultPending: false,
       });
-      void refreshTickets();
     },
     onError: () => {
       isRevealInFlightRef.current = false;
@@ -545,8 +544,6 @@ export default function TicketDrawing({
 
   return (
     <>
-      <KujiRevealVideoWarmup />
-
       <KujiRevealOverlay
         currentTicket={currentRevealedTicket}
         hasNextTicket={currentNextTicketId !== null}
@@ -598,18 +595,21 @@ export default function TicketDrawing({
           </div>
 
           {allRevealed ? props.completionAction : (
-            <Button
-              ref={revealAllButtonRef}
-              size="lg"
-              onClick={handleRevealAll}
-              disabled={isInteractionLocked}
-              className="h-14 w-fit rounded-xl px-6 text-lg font-bold transition-all active:scale-95"
-            >
-              <span className="flex items-center gap-2">
-                <PackageOpen className="h-5 w-5" />
-                <p className='text-lg'>Reveal All</p>
-              </span>
-            </Button>
+            <>
+              <KujiRevealVideoWarmup />
+              <Button
+                ref={revealAllButtonRef}
+                size="lg"
+                onClick={handleRevealAll}
+                disabled={isInteractionLocked}
+                className="h-14 w-fit rounded-xl px-6 text-lg font-bold transition-all active:scale-95"
+              >
+                <span className="flex items-center gap-2">
+                  <PackageOpen className="h-5 w-5" />
+                  <p className='text-lg'>Reveal All</p>
+                </span>
+              </Button>
+            </>
           )}
         </div>
 

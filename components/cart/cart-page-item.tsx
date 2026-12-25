@@ -41,7 +41,6 @@ export function CartPageItem(props: ICartPageItemProps) {
         >
           <StorefrontImage
             src={getProductCoverImage(props.item.product)?.url}
-            fallbackSrc={props.item.product.images[0]?.url}
             alt={props.item.product.name}
             label={props.item.product.name}
             sizes="(max-width: 640px) 96px, 112px"

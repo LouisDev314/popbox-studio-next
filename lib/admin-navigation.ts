@@ -85,39 +85,11 @@ export const ADMIN_NAV_GROUP_ORDER = ['Catalog', 'Sales', 'Content', 'Settings']
 
 export const ADMIN_SIDEBAR_WIDTH = 280;
 
-export function getAdminActiveNavItem(pathname: string) {
-  return ADMIN_NAV_ITEMS.find((item) => item.matches(pathname));
-}
-
 export function getAdminNavGroups() {
   return ADMIN_NAV_GROUP_ORDER.map((group) => ({
     label: group,
     items: ADMIN_NAV_ITEMS.filter((item) => item.group === group),
   }));
-}
-
-export function getAdminHeaderContext(pathname: string) {
-  if (pathname === '/admin/login') {
-    return {
-      title: 'Admin access',
-    };
-  }
-
-  const activeItem = getAdminActiveNavItem(pathname);
-
-  if (!activeItem) {
-    return {
-      title: 'PopBox Studio Admin',
-    };
-  }
-
-  return {
-    title: activeItem.label,
-  };
-}
-
-export function isAdminProductsPath(pathname: string) {
-  return matchesAdminPath(pathname, '/admin/products');
 }
 
 export function isAdminNavItemActive(item: IAdminNavItem, pathname: string) {

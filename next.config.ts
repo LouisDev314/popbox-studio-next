@@ -9,21 +9,18 @@ import getPublicEnvConfig, {
 } from '@/configs/public-env';
 
 const isCiBuild = process.env.CI === 'true' || process.env.CI === '1';
-const isVercelProductionBuild = process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'production';
 const isCloudflareProductionBuild = process.env.WORKERS_CI === '1' && process.env.WORKERS_CI_BRANCH === 'main';
 const productionOrigin = 'https://www.popboxstudio.com';
 const workersCommit = process.env.WORKERS_CI_COMMIT_SHA?.trim();
 const sentryBuildExplicitlyEnabled = process.env.SENTRY_ENABLE_BUILD === 'true';
 const sentryBuildExplicitlyDisabled = process.env.SENTRY_ENABLE_BUILD === 'false';
 const shouldEnableSentryBuild = !sentryBuildExplicitlyDisabled
-  && (isCiBuild || isVercelProductionBuild || sentryBuildExplicitlyEnabled);
+  && (isCiBuild || sentryBuildExplicitlyEnabled);
 
 const sentryOrg = process.env.SENTRY_ORG?.trim();
 const sentryProject = process.env.SENTRY_PROJECT?.trim();
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN?.trim();
-const sentryRelease = process.env.VERCEL_GIT_COMMIT_SHA?.trim()
-  || workersCommit
-  || process.env.SENTRY_RELEASE?.trim();
+const sentryRelease = workersCommit || process.env.SENTRY_RELEASE?.trim();
 const hasRequiredSentryBuildEnv = Boolean(sentryOrg && sentryProject && sentryAuthToken);
 const shouldApplySentryConfig = shouldEnableSentryBuild && hasRequiredSentryBuildEnv;
 
@@ -138,18 +135,14 @@ const supabaseImageOrigins = [
 // The local Supabase stack serves images from 127.0.0.1, which Next.js blocks unless allowed.
 const isLocalSupabaseImageHost = Boolean(configuredSupabaseUrl && isLocalUrl(configuredSupabaseUrl.href));
 
-if (
-  shouldEnableSentryBuild
-  && (isVercelProductionBuild || sentryBuildExplicitlyEnabled)
-  && !hasRequiredSentryBuildEnv
-) {
+if (sentryBuildExplicitlyEnabled && !hasRequiredSentryBuildEnv) {
   throw new Error(
     'Sentry production build integration requires SENTRY_ORG, SENTRY_PROJECT, and SENTRY_AUTH_TOKEN.',
   );
 }
 
-if (shouldApplySentryConfig && (isVercelProductionBuild || sentryBuildExplicitlyEnabled) && !sentryRelease) {
-  throw new Error('Sentry production builds require VERCEL_GIT_COMMIT_SHA, WORKERS_CI_COMMIT_SHA, or SENTRY_RELEASE.');
+if (sentryBuildExplicitlyEnabled && !sentryRelease) {
+  throw new Error('Sentry production builds require WORKERS_CI_COMMIT_SHA or SENTRY_RELEASE.');
 }
 
 const nextConfig: NextConfig = {

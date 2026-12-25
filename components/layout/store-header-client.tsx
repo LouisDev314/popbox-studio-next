@@ -52,6 +52,7 @@ const MOBILE_SEARCH_INPUT_ID = 'store-mobile-search-input';
 const COLLECTIONS_MENU_TRIGGER_ID = 'store-collections-menu-trigger';
 const FLY_TARGET_HEADER_REVEAL_MS = 900;
 const FALLBACK_HEADER_HEIGHT = 65;
+const NO_SEARCH_PARAMS = new URLSearchParams();
 // Header controls are sized in px: with enlarged text they must still fit one row on a phone.
 const HEADER_CONTROL_CLASS_NAME =
   'relative inline-flex size-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
@@ -73,6 +74,7 @@ interface IStoreHeaderActionsProps {
   onMenuToggle: () => void;
   onSearchToggle: () => void;
   onWishlistOpen: () => void;
+  searchParams: URLSearchParams;
   totalItems: number;
   totalWishlistItems: number;
 }
@@ -152,6 +154,7 @@ function StoreHeaderActions(props: IStoreHeaderActionsProps) {
       <AccountHeaderAction
         isMenuOpen={props.isAccountMenuOpen}
         onMenuOpenChange={props.onAccountMenuOpenChange}
+        searchParams={props.searchParams}
       />
 
       <button
@@ -187,12 +190,12 @@ function StoreHeaderActions(props: IStoreHeaderActionsProps) {
   );
 }
 
-export function StoreHeaderClient(props: IStoreHeaderClientProps) {
+function StoreHeaderContent(props: IStoreHeaderClientProps & { searchParams: URLSearchParams }) {
   useCheckoutRestoreGuard();
 
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { searchParams } = props;
   const isMobileNavbarVisible = useMobileNavbarVisibility();
   const cartItems = useCartStore((state) => state.items);
   const hasCartHydrated = useCartStore((state) => state.hasHydrated);
@@ -510,6 +513,7 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
               onMenuToggle={() => handleMobilePanelToggle('menu')}
               onSearchToggle={() => handleMobilePanelToggle('search')}
               onWishlistOpen={handleWishlistOpen}
+              searchParams={searchParams}
               totalItems={totalItems}
               totalWishlistItems={totalWishlistItems}
             />
@@ -554,13 +558,12 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
         restoreFocusId={MOBILE_MENU_BUTTON_ID}
         shouldRestoreFocus={shouldRestorePanelFocus}
       >
-        <Suspense fallback={null}>
-          <MobileMenuPanel
-            collectionNavItems={props.collectionNavItems}
-            isOpen={isMenuOpen}
-            onNavigate={handleMobileMenuNavigate}
-          />
-        </Suspense>
+        <MobileMenuPanel
+          collectionNavItems={props.collectionNavItems}
+          isOpen={isMenuOpen}
+          onNavigate={handleMobileMenuNavigate}
+          searchParams={searchParams}
+        />
       </MobileNavOverlay>
 
       <WishlistDrawer
@@ -570,5 +573,18 @@ export function StoreHeaderClient(props: IStoreHeaderClientProps) {
       />
       <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} triggerButtonId={MOBILE_CART_BUTTON_ID} />
     </>
+  );
+}
+
+function StoreHeaderWithSearchParams(props: IStoreHeaderClientProps) {
+  return <StoreHeaderContent {...props} searchParams={useSearchParams()} />;
+}
+
+/** A prebuilt page can't know its query string, so its HTML carries the header without one. */
+export function StoreHeaderClient(props: IStoreHeaderClientProps) {
+  return (
+    <Suspense fallback={<StoreHeaderContent {...props} searchParams={NO_SEARCH_PARAMS} />}>
+      <StoreHeaderWithSearchParams {...props} />
+    </Suspense>
   );
 }

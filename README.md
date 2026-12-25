@@ -220,6 +220,7 @@ Use `.env` locally, copied from `.env.example` (local-stack defaults).
 | `NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET`  | Public product-image bucket; defaults to `product-images`                                                                     |
 | `NEXT_PUBLIC_IS_SITE_OPEN`             | Set to `false` for maintenance-style storefront gating                                                                        |
 | `NEXT_PUBLIC_SENTRY_DSN`               | Public DSN for browser and server error reporting                                                                             |
+| `STOREFRONT_PROXY_SECRET`              | Private value shared with the backend so its rate limits count per shopper; a Worker secret in production                     |
 
 Set `NEXT_PUBLIC_SITE_URL` to `https://www.popboxstudio.com` in the Cloudflare production build and runtime settings.
 Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in Cloudflare Workers Builds. A fresh production build on `main` embeds the ID

@@ -5,8 +5,7 @@ import { AxiosError } from 'axios';
 import Link from 'next/link';
 import { type KeyboardEvent, type ReactNode, type Ref, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Control, Controller, type FieldPath, useForm, useWatch } from 'react-hook-form';
-import { z } from 'zod';
-import { v4 as uuidv4 } from 'uuid';
+import * as z from 'zod';
 import MutationConfigs from '@/configs/api/mutation-config';
 import { CheckoutHandoffOverlay } from '@/components/cart/checkout-handoff-overlay';
 import { CheckoutButton } from '@/components/cart/checkout-button';
@@ -31,7 +30,11 @@ import {
   type GoogleAddressAutocompleteOption,
   useGoogleAddressAutocomplete,
 } from '@/hooks/use-google-address-autocomplete';
-import { CHECKOUT_PAYMENT_PENDING_MESSAGE, useStartCheckout } from '@/hooks/use-start-checkout';
+import {
+  CHECKOUT_EXPIRED_MESSAGE,
+  CHECKOUT_PAYMENT_PENDING_MESSAGE,
+  useStartCheckout,
+} from '@/hooks/use-start-checkout';
 import { type ICartSummary } from '@/interfaces/cart';
 import {
   type CheckoutQuoteData,
@@ -43,6 +46,7 @@ import {
 import { type IBaseApiResponse } from '@/interfaces/api-response';
 import { cn } from '@/lib/utils';
 import {
+  getCartItemErrorMessage,
   getCheckoutAddressError,
   getApiErrorCode,
   getCheckoutQuoteErrorMessage,
@@ -131,7 +135,7 @@ type TAddressConfirmationState = {
 } | null;
 
 function getCheckoutDraftId(): string {
-  const draftId = uuidv4();
+  const draftId = crypto.randomUUID();
   try {
     const existing = window.sessionStorage.getItem(CHECKOUT_DRAFT_STORAGE_KEY);
     if (existing && z.uuid().safeParse(existing).success) return existing;
@@ -160,29 +164,6 @@ function createUnconfirmedCheckoutRequestKey(data: CheckoutQuoteRequest, authMod
 }
 
 function createCheckoutCustomerInput(
-  values: WatchedCheckoutFormValues,
-  account?: { firstName: string | null; lastName: string | null },
-): CheckoutCustomerInput {
-  return {
-    customerNote: values.customerNote ?? '',
-    email: values.email ?? '',
-    firstName: account?.firstName ?? null,
-    lastName: account?.lastName ?? null,
-    phone: values.phone ?? '',
-    shippingAddress: {
-      city: values.shippingAddress?.city ?? '',
-      countryCode: 'CA',
-      fullName: values.shippingAddress?.fullName ?? '',
-      line1: values.shippingAddress?.line1 ?? '',
-      line2: values.shippingAddress?.line2 ?? '',
-      phone: null,
-      postalCode: values.shippingAddress?.postalCode ?? '',
-      province: values.shippingAddress?.province ?? '',
-    },
-  };
-}
-
-function createCheckoutQuoteCustomerInput(
   values: WatchedCheckoutFormValues,
   account?: { firstName: string | null; lastName: string | null },
 ): CheckoutCustomerInput {
@@ -471,6 +452,7 @@ function getBlockingAlertTitle(
 ): string | undefined {
   if (!message) return undefined;
   if (message === CHECKOUT_PAYMENT_PENDING_MESSAGE) return 'Payment in progress';
+  if (message === CHECKOUT_EXPIRED_MESSAGE) return 'Checkout expired';
   if (message === context.quoteNotice) return 'Totals updated';
   if (context.isQuoteErrorShown) return 'We couldn’t calculate your total';
   return undefined;
@@ -484,7 +466,15 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
   const hasHydrated = useCartStore((state) => state.hasHydrated);
   const getCartSummary = useCartStore((state) => state.getCartSummary);
   const clearCheckoutDialog = useCheckoutUiStore((state) => state.clearCheckoutDialog);
-  const { checkoutDialog, checkoutErrorMessage, getResumableCheckout, isCheckingOut, startCheckout } = useStartCheckout();
+  const showCheckoutDialog = useCheckoutUiStore((state) => state.showCheckoutDialog);
+  const {
+    checkoutDialog,
+    checkoutErrorMessage,
+    getResumableCheckout,
+    isCheckingOut,
+    releaseOutdatedCheckout,
+    startCheckout,
+  } = useStartCheckout();
   const draftIdRef = useRef<string | null>(null);
   const [quoteRefresh, setQuoteRefresh] = useState(0);
   const [quoteNotice, setQuoteNotice] = useState<string | null>(null);
@@ -548,36 +538,8 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
   const watchedShippingLine2 = watchedShippingAddress?.line2 ?? '';
   const watchedShippingPostalCode = watchedShippingAddress?.postalCode ?? '';
   const watchedShippingProvince = watchedShippingAddress?.province;
-  const checkoutCustomerInput = useMemo(
-    () => createCheckoutCustomerInput({
-      customerNote: watchedCustomerNote,
-      email: watchedEmail,
-      phone: watchedPhone,
-      shippingAddress: {
-        city: watchedShippingCity,
-        countryCode: 'CA',
-        fullName: watchedShippingFullName,
-        line1: watchedShippingLine1,
-        line2: watchedShippingLine2,
-        postalCode: watchedShippingPostalCode,
-        province: watchedShippingProvince,
-      },
-    }, accountNames),
-    [
-      watchedCustomerNote,
-      watchedEmail,
-      watchedPhone,
-      watchedShippingCity,
-      watchedShippingFullName,
-      watchedShippingLine1,
-      watchedShippingLine2,
-      watchedShippingPostalCode,
-      watchedShippingProvince,
-      accountNames,
-    ],
-  );
   const quoteCustomerInput = useMemo(
-    () => createCheckoutQuoteCustomerInput({
+    () => createCheckoutCustomerInput({
       email: watchedEmail,
       phone: watchedPhone,
       shippingAddress: {
@@ -618,10 +580,10 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
     [baseRequestKey, confirmedAddressRequestKey, items, quoteCustomerInput],
   );
   const sessionRequestResult = useMemo(
-    () => buildCheckoutRequest(items, checkoutCustomerInput, {
+    () => buildCheckoutRequest(items, { ...quoteCustomerInput, customerNote: watchedCustomerNote }, {
       confirmedAddress: Boolean(baseRequestKey && confirmedAddressRequestKey === baseRequestKey),
     }),
-    [baseRequestKey, checkoutCustomerInput, confirmedAddressRequestKey, items],
+    [baseRequestKey, confirmedAddressRequestKey, items, quoteCustomerInput, watchedCustomerNote],
   );
   const sessionRequestResultRef = useRef(sessionRequestResult);
   const sessionPayload = sessionRequestResult.success ? JSON.stringify(sessionRequestResult.data) : null;
@@ -734,9 +696,17 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
     { data: CheckoutQuoteRequest; signal: AbortSignal }
   >({
     retry: false,
-    mutationFn: ({ data, signal }) => auth.status === 'customer'
-      ? MutationConfigs.createAuthenticatedCheckoutQuote(data, signal)
-      : MutationConfigs.createCheckoutQuote(data, signal),
+    mutationFn: async ({ data, signal }) => {
+      const session = sessionRequestResultRef.current;
+      // A checkout that is being created right now isn't outdated.
+      if (session.success && !useCheckoutUiStore.getState().isCheckingOut) {
+        await releaseOutdatedCheckout(session.data);
+      }
+
+      return auth.status === 'customer'
+        ? MutationConfigs.createAuthenticatedCheckoutQuote(data, signal)
+        : MutationConfigs.createCheckoutQuote(data, signal);
+    },
   });
 
   const handleCheckoutSessionSuccess = useCallback(() => {
@@ -768,6 +738,11 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
         status: 'pending',
       });
       setFormErrorMessage(null);
+      if (!useCheckoutUiStore.getState().isCheckingOut) {
+        // Back from Stripe with a changed order, so quotes count again.
+        checkoutSessionSucceededRef.current = false;
+        setHasCheckoutSessionSucceeded(false);
+      }
 
       const accepted = acceptedProof.current;
       const clearance = submittedClearance.current;
@@ -834,6 +809,15 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
             setQuoteRefresh((value) => value + 1);
             return;
           }
+          // Their last checkout here was paid, but this tab never reached its confirmation page.
+          if (errorCode === 'CHECKOUT_NOT_PAYABLE') {
+            showCheckoutDialog({
+              title: 'You already placed an order',
+              message: 'Your last checkout in this tab was paid. Look for the confirmation email before you order again.',
+            });
+            setQuoteRefresh((value) => value + 1);
+            return;
+          }
           if (errorCode === 'AUTH_CHECKOUT_EMAIL_MISMATCH') {
             setQuoteState({
               data: null,
@@ -880,11 +864,17 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
             return;
           }
 
+          // Stock held by the checkout this shopper can reopen counts as sold, so this isn't a real problem.
+          if (canResume && getCartItemErrorMessage(error)) {
+            setQuoteState({ data: null, errorMessage: null, key: debouncedRequestKey, status: 'idle' });
+            return;
+          }
+
           setQuoteState({
             data: null,
-            errorMessage: getCheckoutQuoteErrorMessage(
-              error as AxiosError<IBaseApiResponse<unknown>>,
-            ),
+            errorMessage: errorCode === 'CHECKOUT_PAYMENT_PENDING'
+              ? CHECKOUT_PAYMENT_PENDING_MESSAGE
+              : getCheckoutQuoteErrorMessage(error as AxiosError<IBaseApiResponse<unknown>>),
             key: debouncedRequestKey,
             status: 'error',
           });
@@ -899,6 +889,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
   }, [
     accountId,
     authMode,
+    canResume,
     createCheckoutQuote,
     currentRequestKey,
     debouncedRequestKey,
@@ -908,6 +899,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
     isAuthResolved,
     form,
     pendingConfirmedCheckoutKey,
+    showCheckoutDialog,
     startCheckout,
   ]);
 
@@ -971,23 +963,17 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
 
     const currentValues = form.getValues();
     const suggestedAddress = activeConfirmation.suggestedAddress;
-    const nextCustomerInput = {
-      customerNote: currentValues.customerNote ?? '',
-      email: currentValues.email ?? '',
-      firstName: accountNames?.firstName ?? null,
-      lastName: accountNames?.lastName ?? null,
-      phone: currentValues.phone ?? '',
+    const nextCustomerInput = createCheckoutCustomerInput({
+      ...currentValues,
       shippingAddress: {
+        ...currentValues.shippingAddress,
         city: suggestedAddress.city,
-        countryCode: suggestedAddress.countryCode,
-        fullName: currentValues.shippingAddress.fullName ?? '',
         line1: suggestedAddress.line1,
         line2: suggestedAddress.line2 ?? '',
-        phone: null,
         postalCode: suggestedAddress.postalCode,
         province: suggestedAddress.province,
       },
-    };
+    }, accountNames);
     const nextBaseRequest = buildCheckoutRequest(items, nextCustomerInput, {
       includeCustomerNote: false,
     });
@@ -1063,6 +1049,10 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
           setConfirmedAddressRequestKey(null);
         }
         if (code === 'CHECKOUT_QUOTE_CHANGED') setQuoteNotice('Checkout totals changed. Review the updated quote before paying.');
+        if (code === 'CHECKOUT_EXPIRED') {
+          setResumableRequest(null);
+          setQuoteNotice(CHECKOUT_EXPIRED_MESSAGE);
+        }
         setQuoteState({ data: null, errorMessage: null, key: null, status: 'idle' });
         setQuoteRefresh((value) => value + 1);
       },

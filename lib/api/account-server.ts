@@ -1,7 +1,6 @@
 import 'server-only';
 
-import axios, { type AxiosRequestConfig } from 'axios';
-import getPublicEnvConfig from '@/configs/public-env';
+import type { AxiosRequestConfig } from 'axios';
 import type {
   IAccountOrderListPage,
   IAccountProfile,
@@ -10,20 +9,13 @@ import type {
 } from '@/interfaces/account';
 import type { IBaseApiResponse } from '@/interfaces/api-response';
 import { normalizeAccountOrderDetail } from '@/lib/account-order-normalizers';
-
-const accountServerClient = axios.create({
-  baseURL: getPublicEnvConfig().apiBaseUrl.replace(/\/$/, ''),
-  headers: { Accept: 'application/json' },
-  timeout: 15_000,
-});
+import { serverApiClient } from '@/lib/api/server-client';
 
 async function readAccountData<T>(path: string, token: string, config?: AxiosRequestConfig): Promise<T> {
-  const response = await accountServerClient.get<IBaseApiResponse<T>>(path, {
+  const response = await serverApiClient.get<IBaseApiResponse<T>>(path, {
     ...config,
-    headers: {
-      ...config?.headers,
-      Authorization: `Bearer ${token}`,
-    },
+    headers: { Authorization: `Bearer ${token}` },
+    timeout: 15_000,
   });
 
   return response.data.data;

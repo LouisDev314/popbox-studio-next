@@ -3,17 +3,8 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   GoogleAnalytics,
-  OperationalAnalytics,
 } from '@/components/analytics/google-analytics';
 import { resetAnalyticsStateForTests } from '@/lib/analytics';
-
-vi.mock('@vercel/analytics/next', () => ({
-  Analytics: () => <div data-testid="vercel-analytics" />,
-}));
-
-vi.mock('@vercel/speed-insights/next', () => ({
-  SpeedInsights: () => <div data-testid="speed-insights" />,
-}));
 
 const route = vi.hoisted(() => ({ pathname: '', search: '' }));
 
@@ -198,20 +189,5 @@ describe('GoogleAnalytics', () => {
 
     expect(window.__popboxGaStorefrontActive).toBe(false);
     expect(window.__popboxGaReady).toBe(false);
-  });
-
-  it('keeps operational monitoring consent-aware without rendering another banner', () => {
-    const { rerender } = render(<OperationalAnalytics />);
-
-    expect(screen.queryByTestId('vercel-analytics')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('speed-insights')).not.toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
-    window.localStorage.setItem('popbox_analytics_consent', 'accepted');
-    fireEvent(window, new Event('popbox:analytics-consent'));
-    rerender(<OperationalAnalytics />);
-
-    expect(screen.getByTestId('vercel-analytics')).toBeInTheDocument();
-    expect(screen.getByTestId('speed-insights')).toBeInTheDocument();
   });
 });

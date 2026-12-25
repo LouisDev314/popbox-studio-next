@@ -5,12 +5,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2 } from 'lucide-react';
-import { completeCustomerSignIn, PASSWORD_RECOVERY_KEY } from '@/components/auth/auth-forms';
+import { PASSWORD_RECOVERY_KEY } from '@/components/auth/auth-forms';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
 import type { AuthConfirmType, IAuthConfirmParams } from '@/lib/auth/confirm-link';
 import { createClient } from '@/lib/supabase/client';
+import { completeCustomerSignIn, CUSTOMER_SIGN_IN_FAILURE_MESSAGES } from '@/lib/auth/complete-sign-in';
 
 // The Supabase Auth email buttons link here (see popbox-studio-node
 // src/services/notifications/auth-email-templates.ts) instead of the supabase.co verify URL.
@@ -105,9 +106,9 @@ export function AuthConfirmClient({ params }: { params: IAuthConfirmParams | nul
       return;
     }
 
-    const signInError = await completeCustomerSignIn(data.session.user, queryClient);
-    if (signInError) {
-      setError(signInError);
+    const failure = await completeCustomerSignIn(data.session.user, queryClient);
+    if (failure) {
+      setError(CUSTOMER_SIGN_IN_FAILURE_MESSAGES[failure]);
       setIsPending(false);
       return;
     }

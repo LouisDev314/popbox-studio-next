@@ -4,12 +4,9 @@ import type {
   ICustomerOrderDetail,
   ICustomerPrize,
 } from '@/interfaces/account';
+import { isRecord } from '@/utils/is-record';
 
 type UnknownRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function nullableString(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
@@ -66,44 +63,18 @@ export function normalizeAccountKujiResults(value: unknown): IAccountKujiResult[
 export function normalizeAccountKujiResultCollection(value: unknown): IAccountKujiResultCollection {
   if (!isRecord(value)) return { results: [] };
 
-  const rawResults = Array.isArray(value.results)
-    ? value.results
-    : Array.isArray(value.tickets)
-      ? value.tickets
-      : [];
-
-  return { results: normalizeAccountKujiResults(rawResults) };
+  return { results: normalizeAccountKujiResults(value.results) };
 }
 
 export function normalizeAccountOrderDetail(value: unknown): ICustomerOrderDetail {
   const detail = (isRecord(value) ? value : {}) as UnknownRecord & Partial<ICustomerOrderDetail>;
-  const legacyResultsByProductId = new Map<string, IAccountKujiResult[]>();
-
-  if (Array.isArray(detail.tickets)) {
-    detail.tickets.forEach((ticket) => {
-      if (!isRecord(ticket) || !isRecord(ticket.product) || typeof ticket.product.productId !== 'string') return;
-
-      const result = normalizeAccountKujiResult(ticket);
-      if (!result) return;
-
-      const current = legacyResultsByProductId.get(ticket.product.productId) ?? [];
-      current.push(result);
-      legacyResultsByProductId.set(ticket.product.productId, current);
-    });
-  }
-
   const items = Array.isArray(detail.items) ? detail.items.filter(isRecord).map((item) => {
-    const hasFinalResults = Array.isArray(item.kujiResults);
-    const productId = typeof item.productId === 'string' ? item.productId : '';
-
     return {
       ...item,
       variantId: nullableString(item.variantId),
       variantName: nullableString(item.variantName),
       variantSku: nullableString(item.variantSku),
-      kujiResults: hasFinalResults
-        ? normalizeAccountKujiResults(item.kujiResults)
-        : legacyResultsByProductId.get(productId) ?? [],
+      kujiResults: normalizeAccountKujiResults(item.kujiResults),
     };
   }) : [];
 

@@ -1,29 +1,21 @@
+import { http, HttpResponse } from 'msw';
+import { revalidatePath } from 'next/cache';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GET, PUT } from '@/app/api/v1/admin/collections/featured/order/route';
+import { server } from '../msw/server';
 
-const mocks = vi.hoisted(() => ({
-  axiosGet: vi.fn(),
-  axiosPut: vi.fn(),
+vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));
 
-vi.mock('axios', () => ({
-  default: {
-    get: mocks.axiosGet,
-    put: mocks.axiosPut,
-    isAxiosError: (error: unknown) => Boolean(
-      error && typeof error === 'object' && 'isAxiosError' in error,
-    ),
-  },
-}));
+const FEATURED_ORDER_PATH = '/api/v1/admin/collections/featured/order';
 
-vi.mock('next/cache', () => ({
-  revalidatePath: mocks.revalidatePath,
-}));
-
-vi.mock('@/configs/public-env', () => ({
-  resolveApiBaseUrl: () => 'http://backend.example.com',
-}));
+const createRequest = (body?: unknown) => new NextRequest(`http://frontend.test${FEATURED_ORDER_PATH}`, {
+  method: body ? 'PUT' : 'GET',
+  headers: { Authorization: 'Bearer admin-token', 'Content-Type': 'application/json' },
+  body: body ? JSON.stringify(body) : undefined,
+});
 
 describe('Featured order route handler', () => {
   beforeEach(() => {
@@ -31,45 +23,29 @@ describe('Featured order route handler', () => {
   });
 
   it('proxies authenticated GET requests to the backend', async () => {
-    mocks.axiosGet.mockResolvedValue({ status: 200, data: { success: true, data: { items: [] } } });
-    const { GET } = await import('@/app/api/v1/admin/collections/featured/order/route');
-    const response = await GET(new NextRequest('http://frontend.test/api/v1/admin/collections/featured/order', {
-      headers: { Authorization: 'Bearer admin-token' },
-    }));
+    server.use(http.get(FEATURED_ORDER_PATH, ({ request }) => HttpResponse.json({
+      authorization: request.headers.get('Authorization'),
+    })));
 
-    expect(mocks.axiosGet).toHaveBeenCalledWith(
-      'http://backend.example.com/api/v1/admin/collections/featured/order',
-      {
-        headers: { Authorization: 'Bearer admin-token' },
-        timeout: 15_000,
-      },
-    );
+    const response = await GET(createRequest());
+
     expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ authorization: 'Bearer admin-token' });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('revalidates storefront paths only after a successful PUT', async () => {
     const body = { productIds: ['00000000-0000-4000-8000-000000000001'] };
-    mocks.axiosPut.mockResolvedValue({ status: 200, data: { success: true, data: { items: [] } } });
-    const { PUT } = await import('@/app/api/v1/admin/collections/featured/order/route');
-    const response = await PUT(new NextRequest('http://frontend.test/api/v1/admin/collections/featured/order', {
-      method: 'PUT',
-      headers: {
-        Authorization: 'Bearer admin-token',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    }));
+    server.use(http.put(FEATURED_ORDER_PATH, async ({ request }) => HttpResponse.json({
+      authorization: request.headers.get('Authorization'),
+      body: await request.json(),
+    })));
 
-    expect(mocks.axiosPut).toHaveBeenCalledWith(
-      'http://backend.example.com/api/v1/admin/collections/featured/order',
-      body,
-      {
-        headers: { Authorization: 'Bearer admin-token' },
-        timeout: 15_000,
-      },
-    );
-    expect(mocks.revalidatePath.mock.calls).toEqual([['/'], ['/collections/featured']]);
+    const response = await PUT(createRequest(body));
+
     expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ authorization: 'Bearer admin-token', body });
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([['/'], ['/collections/featured']]);
   });
 
   it('preserves an upstream membership conflict and does not revalidate', async () => {
@@ -79,19 +55,12 @@ describe('Featured order route handler', () => {
       message: 'Featured membership changed',
       errors: { code: 'FEATURED_MEMBERSHIP_CHANGED' },
     };
-    mocks.axiosPut.mockRejectedValue({
-      isAxiosError: true,
-      response: { status: 409, data: upstreamBody },
-    });
-    const { PUT } = await import('@/app/api/v1/admin/collections/featured/order/route');
-    const response = await PUT(new NextRequest('http://frontend.test/api/v1/admin/collections/featured/order', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ productIds: [] }),
-    }));
+    server.use(http.put(FEATURED_ORDER_PATH, () => HttpResponse.json(upstreamBody, { status: 409 })));
+
+    const response = await PUT(createRequest({ productIds: [] }));
 
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual(upstreamBody);
-    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

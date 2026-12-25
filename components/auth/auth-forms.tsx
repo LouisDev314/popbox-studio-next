@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type QueryClient, useQueryClient } from '@tanstack/react-query';
-import type { User } from '@supabase/supabase-js';
+import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Mail } from 'lucide-react';
@@ -17,13 +16,14 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import MutationConfigs from '@/configs/api/mutation-config';
 import { getAccountProfileQueryOptions } from '@/lib/auth/account-profile-query';
-import { buildMissingGoogleNamePatch, getGoogleProfileName } from '@/lib/auth/google-profile';
+import { completeCustomerSignIn, CUSTOMER_SIGN_IN_FAILURE_MESSAGES } from '@/lib/auth/complete-sign-in';
 import {
   credentialsAuthFormSchema,
   emailAuthFormSchema,
   getCustomerAuthErrorMessage,
+  isAuthServiceFailure,
+  PASSWORD_RESET_AVAILABILITY_ERROR_MESSAGE,
   passwordAuthFormSchema,
   SIGN_IN_AVAILABILITY_ERROR_MESSAGE,
   SIGN_IN_CREDENTIAL_ERROR_MESSAGE,
@@ -40,7 +40,6 @@ import {
   RESEND_COOLDOWN_KEY,
 } from '@/lib/auth/pending-confirmation';
 import { createClient } from '@/lib/supabase/client';
-import { getAccountApiErrorCode } from '@/utils/api-errors';
 
 export const PASSWORD_RECOVERY_KEY = 'popbox:password-recovery';
 
@@ -147,24 +146,16 @@ export function SignInForm({ next, showResetSuccess = false }: { next: string; s
       return;
     }
 
-    try {
-      await queryClient.fetchQuery(getAccountProfileQueryOptions(signInData.session.user.id));
-      router.replace(validateInternalNext(next));
-      router.refresh();
-    } catch (accountError) {
-      const accountErrorCode = getAccountApiErrorCode(accountError);
-      if (
-        accountErrorCode === 'CUSTOMER_ACCOUNT_REQUIRED'
-        || accountErrorCode === 'EMAIL_NOT_VERIFIED'
-        || accountErrorCode === 'ACCOUNT_OWNERSHIP_CONFLICT'
-      ) {
-        await supabase.auth.signOut({ scope: 'local' });
-        form.setError('root', { message: SIGN_IN_CREDENTIAL_ERROR_MESSAGE });
-        return;
-      }
-
-      form.setError('root', { message: SIGN_IN_AVAILABILITY_ERROR_MESSAGE });
+    const failure = await completeCustomerSignIn(signInData.session.user, queryClient);
+    if (failure) {
+      form.setError('root', {
+        message: failure === 'rejected' ? SIGN_IN_CREDENTIAL_ERROR_MESSAGE : SIGN_IN_AVAILABILITY_ERROR_MESSAGE,
+      });
+      return;
     }
+
+    router.replace(validateInternalNext(next));
+    router.refresh();
   };
 
   // Only empty fields fail client validation; say which, instead of a misleading "incorrect" message.
@@ -498,9 +489,14 @@ export function ForgotPasswordForm() {
   });
 
   const handleSubmit = async (values: EmailAuthFormValues) => {
-    await createClient().auth.resetPasswordForEmail(values.email.trim(), {
+    const { error } = await createClient().auth.resetPasswordForEmail(values.email.trim(), {
       redirectTo: buildCallbackUrl('/account/reset-password'),
     });
+    // Any other error stays hidden, or it would show which emails have an account.
+    if (isAuthServiceFailure(error)) {
+      form.setError('root', { message: PASSWORD_RESET_AVAILABILITY_ERROR_MESSAGE });
+      return;
+    }
     setIsComplete(true);
   };
 
@@ -544,6 +540,7 @@ export function ForgotPasswordForm() {
           </Field>
         )}
       />
+      <FieldError id="forgot-password-form-error" errors={[form.formState.errors.root]} />
       <AuthSubmitButton isPending={form.formState.isSubmitting}>Send Reset Link</AuthSubmitButton>
       <Link
         href="/account/sign-in"
@@ -680,37 +677,6 @@ export function ResetPasswordForm() {
   );
 }
 
-/**
- * Finishes a customer sign-in once Supabase has a session: loads (and so reconciles) the
- * customer profile, fills a missing name from Google, and clears the pending sign-up state.
- * Returns an error message to show, or null when the caller can redirect.
- */
-export async function completeCustomerSignIn(user: User, queryClient: QueryClient): Promise<string | null> {
-  if (!user.id) {
-    return 'We could not complete sign-in. Please try again.';
-  }
-
-  try {
-    const profileResponse = await queryClient.fetchQuery(getAccountProfileQueryOptions(user.id));
-    const patch = buildMissingGoogleNamePatch(profileResponse.data.data, getGoogleProfileName(user));
-    if (Object.keys(patch).length > 0) {
-      try {
-        await MutationConfigs.patchAccountProfile(patch);
-      } catch {
-        // A successful login is not blocked by optional profile synchronization.
-      }
-    }
-    clearPendingConfirmationState();
-    return null;
-  } catch (accountError) {
-    if (getAccountApiErrorCode(accountError) === 'CUSTOMER_ACCOUNT_REQUIRED') {
-      await createClient().auth.signOut({ scope: 'local' });
-      return 'This sign-in is not available for customer accounts.';
-    }
-    return 'We could not open your account right now. Please try again.';
-  }
-}
-
 export function AuthCallbackClient() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -741,12 +707,7 @@ export function AuthCallbackClient() {
         session = exchange.error ? null : exchange.data.session;
       }
 
-      if (sessionResult.error || !session) {
-        setError('We could not complete sign-in. Please try again.');
-        return;
-      }
-
-      if (!session.user.id) {
+      if (sessionResult.error || !session?.user.id) {
         setError('We could not complete sign-in. Please try again.');
         return;
       }
@@ -757,9 +718,9 @@ export function AuthCallbackClient() {
         return;
       }
 
-      const signInError = await completeCustomerSignIn(session.user, queryClient);
-      if (signInError) {
-        setError(signInError);
+      const failure = await completeCustomerSignIn(session.user, queryClient);
+      if (failure) {
+        setError(CUSTOMER_SIGN_IN_FAILURE_MESSAGES[failure]);
         return;
       }
       router.replace(next);

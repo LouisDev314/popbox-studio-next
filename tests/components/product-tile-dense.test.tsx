@@ -198,7 +198,7 @@ describe('ProductTileDense', () => {
     expect(screen.getByAltText('Only kuji image')).toHaveAttribute('src', 'https://example.com/products/kuji-only.jpg');
   });
 
-  it('uses derived product artwork for kuji cards when the list payload only includes cover-webp', () => {
+  it('shows the product artwork of a kuji card instead of its campaign banner', () => {
     renderWithProviders(
       <ProductTileDense
         product={createProductCard({
@@ -214,12 +214,19 @@ describe('ProductTileDense', () => {
               sortOrder: 0,
               url: 'https://example.com/products/kuji-product-cover-webp',
             },
+            {
+              id: 'product-image',
+              storageKey: 'products/kuji-product-product-webp',
+              altText: 'Kuji product artwork',
+              sortOrder: 1,
+              url: 'https://example.com/products/kuji-product-product-webp',
+            },
           ],
         })}
       />,
     );
 
-    expect(screen.getByAltText('Kuji product cover')).toHaveAttribute('src', 'https://example.com/products/kuji-product-product-webp');
+    expect(screen.getByAltText('Kuji product artwork')).toHaveAttribute('src', 'https://example.com/products/kuji-product-product-webp');
   });
 
   it('keeps the first sorted image for standard product covers', () => {

@@ -89,8 +89,8 @@ export interface CheckoutQuoteData {
   addressValidationStatus?: 'verified' | 'unverified';
   addressProof?: string;
   expiresAt?: string;
-  shippingRegion?: ShippingRegion;
-  appliedFreeShippingThresholdCents?: number;
+  shippingRegion: ShippingRegion;
+  appliedFreeShippingThresholdCents: number;
 }
 
 export interface CheckoutSessionData {

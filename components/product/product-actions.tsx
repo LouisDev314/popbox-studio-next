@@ -26,7 +26,6 @@ import {
   getProductInventoryStatusLabel,
   getProductSoldOutMessage,
   getRemainingQuantityMessage,
-  getProductInventoryState,
   isKujiProduct,
   isOrderLineLimitBinding,
   isProductSoldOut,
@@ -63,8 +62,7 @@ function getProductQuantityState(
   currentCartQuantity: number,
   selectedVariant?: IStorefrontProductVariant | null,
 ): IProductQuantityState {
-  const isKuji = isKujiProduct(product);
-  if (!isKuji) {
+  if (!isKujiProduct(product)) {
     const sellableQuantity = selectedVariant?.isAvailable ? 20 : 0;
     const maxAddableQuantity = Math.max(0, sellableQuantity - currentCartQuantity);
 
@@ -80,20 +78,14 @@ function getProductQuantityState(
     };
   }
 
-  const inventoryState = getProductInventoryState(product);
   const sellableQuantity = getProductSellableQuantity(product);
   const maxAddableQuantity = Math.max(0, getProductCartQuantityLimit(product) - currentCartQuantity);
   const isSoldOut = sellableQuantity <= 0;
   const availabilityLabel = getProductInventoryStatusLabel(product);
 
   return {
-    availabilityLabel: availabilityLabel ?? (
-      isSoldOut
-        ? isKuji ? 'Sold Out' : 'Currently unavailable'
-        : inventoryState.isKuji
-          ? getRemainingQuantityMessage(product, sellableQuantity)
-          : 'Stock Available'
-    ),
+    availabilityLabel: availabilityLabel
+      ?? (isSoldOut ? 'Sold Out' : getRemainingQuantityMessage(product, sellableQuantity)),
     isAddDisabled: isSoldOut || maxAddableQuantity <= 0,
     isOrderLimitBinding: isOrderLineLimitBinding(product),
     isSoldOut,

@@ -19,24 +19,6 @@ function SkeletonTextBlock(props: { lines?: string[]; className?: string }) {
   );
 }
 
-function SectionHeadingSkeleton(props: { alignEnd?: boolean; className?: string }) {
-  return (
-    <div
-      className={cn(
-        'mb-4 flex items-end justify-between gap-4 sm:mb-6',
-        props.alignEnd ? 'lg:items-end' : '',
-        props.className,
-      )}
-    >
-      <div className="space-y-3">
-        <Skeleton className="h-8 w-36 rounded-full sm:h-10 sm:w-48" />
-        <Skeleton className="h-4 w-44 rounded-full sm:w-56" />
-      </div>
-      <Skeleton className="h-5 w-18 rounded-full" />
-    </div>
-  );
-}
-
 function ListingSidebarSkeleton() {
   return (
     <div className="rounded-[1.75rem] border border-border/60 bg-card p-6 shadow-sm">
@@ -76,84 +58,6 @@ function CartItemSkeleton() {
             <Skeleton className="h-5 w-16 rounded-full" />
           </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-export function HomePageSkeleton() {
-  return (
-    <div className="w-full">
-      <section className="group relative overflow-hidden bg-background">
-        <div className="relative aspect-[1.85/1] w-full overflow-hidden sm:aspect-[2/1]">
-          <Skeleton className="absolute inset-0 rounded-none" />
-          <div className="absolute inset-x-0 bottom-0 px-4 pb-4 pt-16 sm:px-7 sm:pb-6 sm:pt-20 lg:px-10 lg:pb-9 lg:pt-20 xl:px-12 xl:pb-10">
-            <div className="min-w-0">
-              <Skeleton className="mb-3 h-3 w-28 rounded-full sm:h-4 sm:w-32" />
-              <div className="space-y-3">
-                <Skeleton className="h-10 w-4/5 rounded-2xl sm:h-12 md:h-14" />
-                <Skeleton className="h-10 w-3/5 rounded-2xl sm:h-12 md:h-14" />
-              </div>
-              <Skeleton className="mt-3 h-5 w-24 rounded-full sm:mt-4 sm:h-6 sm:w-28" />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="mt-3 flex items-center justify-center gap-2 md:mt-4">
-        <Skeleton className="h-2 w-8 rounded-full" />
-        <Skeleton className="h-2 w-2 rounded-full" />
-        <Skeleton className="h-2 w-2 rounded-full" />
-      </div>
-
-      <section className="container mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-        <div className="mx-auto w-full max-w-3xl">
-          <Skeleton className="aspect-[20/7] w-full rounded-[1.25rem] border border-border/60" />
-        </div>
-      </section>
-
-      <div className="container mx-auto w-full px-4 pt-0 md:px-6 lg:px-8">
-        <section className="mb-16">
-          <SectionHeadingSkeleton />
-          <ProductGridDenseSkeleton count={6} className="px-0.5" />
-        </section>
-
-        <section className="mb-14 md:mb-16">
-          <SectionHeadingSkeleton />
-          <ProductGridDenseSkeleton count={9} className="px-0.5" />
-        </section>
-
-        <section className="mb-14 md:mb-16">
-          <SectionHeadingSkeleton />
-          <ProductGridDenseSkeleton count={10} className="px-0.5" />
-        </section>
-
-        <section className="mx-auto w-full pt-2 text-center">
-          <div className="border border-border/70 bg-card px-6 py-18 sm:px-10 sm:py-14 lg:px-16 lg:py-16">
-            <div className="mx-auto max-w-2xl">
-              <Skeleton className="mx-auto h-10 w-3/4 rounded-2xl sm:h-11" />
-              <div className="mt-4 space-y-3">
-                <Skeleton className="mx-auto h-4 w-full rounded-full" />
-                <Skeleton className="mx-auto h-4 w-4/5 rounded-full" />
-              </div>
-            </div>
-
-            <div className="mt-8 flex items-center justify-center gap-3 sm:flex-row">
-              <Skeleton className="h-12 w-36 rounded-2xl sm:min-w-44" />
-              <Skeleton className="h-12 w-40 rounded-2xl sm:min-w-44" />
-            </div>
-          </div>
-
-          <div className="relative overflow-hidden border border-border/60 bg-card text-left">
-            <Skeleton className="min-h-48 rounded-none sm:min-h-58 lg:min-h-68" />
-            <div className="absolute inset-0 flex min-h-48 items-end px-6 py-6 sm:min-h-58 sm:px-8 sm:py-8 lg:min-h-68 lg:px-10 lg:py-10">
-              <div className="space-y-3">
-                <Skeleton className="h-10 w-64 rounded-2xl sm:h-11 sm:w-80" />
-                <Skeleton className="h-10 w-56 rounded-2xl sm:h-11 sm:w-72" />
-              </div>
-            </div>
-          </div>
-        </section>
       </div>
     </div>
   );

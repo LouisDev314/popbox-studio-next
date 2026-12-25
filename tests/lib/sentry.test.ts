@@ -115,6 +115,22 @@ describe('filterAndSanitizeSentryEvent', () => {
     expect(filterAndSanitizeSentryEvent(event, { originalException: imageError })).toBe(event);
   });
 
+  it('masks credentials in request headers', () => {
+    const headers = {
+      'user-agent': 'browser',
+      'x-storefront-proxy-secret': 'gateway-secret',
+      'Idempotency-Key': 'checkout-key',
+      Referer: 'https://www.popboxstudio.com/checkout/success?session_id=cs_1',
+    };
+
+    expect(sanitizeSentryEvent({ request: { headers } }).request?.headers).toEqual({
+      'user-agent': 'browser',
+      'x-storefront-proxy-secret': '[REDACTED]',
+      'Idempotency-Key': '[REDACTED]',
+      Referer: 'https://www.popboxstudio.com/checkout/success?session_id=%5BREDACTED%5D',
+    });
+  });
+
   it('drops checkout bodies and strips Google resource query strings', () => {
     const sensitive = '123 Synthetic Avenue';
     const sample = sanitizeSentryEvent({

@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn, formatPrice } from '@/lib/utils';
-import { resolveAdminImageSrc } from '@/utils/admin';
+import { formatProductType, resolveAdminImageSrc } from '@/utils/admin';
 import { Skeleton } from '@/components/ui/skeleton';
 import type {
   IAdminProductListItem,
@@ -22,15 +22,13 @@ import type {
   ITag,
   productStatus,
 } from '@/interfaces/product';
+import { isRecord } from '@/utils/is-record';
+import { formatLocalDate } from '@/utils/store-date';
 
 const hasOwn = <Key extends PropertyKey>(
   value: object,
   key: Key,
 ): value is Record<Key, unknown> => Object.prototype.hasOwnProperty.call(value, key);
-
-const isRecord = (value: unknown): value is Record<string, unknown> => (
-  typeof value === 'object' && value !== null
-);
 
 function getProductInitials(name: string): string {
   return name
@@ -38,24 +36,6 @@ function getProductInitials(name: string): string {
     .slice(0, 2)
     .map((word) => word.charAt(0).toUpperCase())
     .join('');
-}
-
-function formatRelativeDate(dateString: string): string {
-  try {
-    const date = new Date(dateString);
-
-    if (Number.isNaN(date.getTime())) {
-      return '—';
-    }
-
-    return date.toLocaleDateString('en-CA', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  } catch {
-    return '—';
-  }
 }
 
 type ContractState<T> = (
@@ -339,7 +319,7 @@ function ProductInfoBlock({
     <dl className="grid gap-3 text-sm text-[#6b7280] sm:grid-cols-2">
       <div>
         <dt className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8f8577]">Type</dt>
-        <dd className="mt-1 text-[#111827]">{product.productType === 'kuji' ? 'Kuji' : 'Standard'}</dd>
+        <dd className="mt-1 text-[#111827]">{formatProductType(product.productType)}</dd>
       </div>
       <div>
         <dt className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8f8577]">Price</dt>
@@ -492,7 +472,7 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="line-clamp-2 text-[15px] font-semibold text-[#111827]">{product.name}</p>
-                      <p className="mt-1 text-xs text-[#6b7280]">Updated {formatRelativeDate(product.updatedAt)}</p>
+                      <p className="mt-1 text-xs text-[#6b7280]">Updated {formatLocalDate(product.updatedAt)}</p>
                     </div>
                     <div onClick={(event) => event.stopPropagation()}>
                       <RowActions
@@ -563,7 +543,7 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
 
                   <td className="hidden px-3.5 py-3 text-[#6b7280] 2xl:table-cell">
                     <span className="inline-flex items-center gap-1 text-sm">
-                      {product.productType === 'kuji' ? 'Kuji' : 'Standard'}
+                      {formatProductType(product.productType)}
                     </span>
                   </td>
 
@@ -602,7 +582,7 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
                   </td>
 
                   <td className="hidden px-3.5 py-3 text-sm text-[#6b7280] 2xl:table-cell">
-                    {formatRelativeDate(product.updatedAt)}
+                    {formatLocalDate(product.updatedAt)}
                   </td>
 
                   <td className="px-5 py-3 text-right" onClick={(event) => event.stopPropagation()}>

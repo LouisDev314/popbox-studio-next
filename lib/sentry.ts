@@ -1,4 +1,5 @@
 import type { Breadcrumb, Event, EventHint } from '@sentry/nextjs';
+import { isRecord } from '@/utils/is-record';
 
 const REDACTED_VALUE = '[REDACTED]';
 const BROWSER_EXTENSION_OBJECT_NOT_FOUND_PATTERN =
@@ -15,7 +16,14 @@ const SENSITIVE_QUERY_KEYS = new Set([
   'error_code',
   'error_description',
 ]);
-const SENSITIVE_HEADER_KEYS = new Set(['authorization', 'cookie', 'set-cookie', 'x-goog-api-key']);
+const SENSITIVE_HEADER_KEYS = new Set([
+  'authorization',
+  'cookie',
+  'set-cookie',
+  'x-goog-api-key',
+  'idempotency-key',
+  'x-storefront-proxy-secret',
+]);
 const URL_SCHEME_PATTERN = /^[a-zA-Z][a-zA-Z\d+\-.]*:/;
 
 export const sentryEnabled = process.env.NODE_ENV === 'production';
@@ -217,8 +225,13 @@ function sanitizeHeaders(headers: Record<string, string>): Record<string, string
   const nextHeaders: Record<string, string> = { ...headers };
 
   for (const [key, value] of Object.entries(nextHeaders)) {
-    if (SENSITIVE_HEADER_KEYS.has(key.toLowerCase()) && value !== REDACTED_VALUE) {
-      nextHeaders[key] = REDACTED_VALUE;
+    const name = key.toLowerCase();
+    const sanitizedValue = SENSITIVE_HEADER_KEYS.has(name)
+      ? REDACTED_VALUE
+      : name === 'referer' ? sanitizeUrlValue(value) ?? value : value;
+
+    if (sanitizedValue !== value) {
+      nextHeaders[key] = sanitizedValue;
       hasChanges = true;
     }
   }
@@ -268,10 +281,6 @@ function sanitizeUrlValue(value: string | undefined): string | undefined {
   } catch {
     return value;
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }
 
 function isStringRecord(value: unknown): value is Record<string, string> {

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type ComponentProps,
   type ReactNode,
   useEffect,
   useMemo,
@@ -15,9 +16,12 @@ import QueryConfigs from '@/configs/api/query-config';
 import { CheckoutSuccessSkeleton } from '@/components/store/storefront-page-skeletons';
 import { useCartStore } from '@/hooks/use-cart';
 import { useCheckoutUiStore } from '@/hooks/use-checkout-ui';
+import useCustomizeQuery from '@/hooks/use-customize-query';
 import { useWishlistStore } from '@/hooks/use-wishlist';
 import type { IOrderDetail } from '@/interfaces/order';
+import { cn } from '@/lib/utils';
 import {
+  clearSavedCheckoutAttempt,
   getPurchasedLineIdentitiesFromOrder,
   getPurchasedProductIdsFromOrder,
   isFinalizedCheckoutOrder,
@@ -67,9 +71,9 @@ export function CheckoutSuccessFinalizing(props: { message: string; sessionId: s
         const response = await QueryConfigs.fetchCheckoutSuccess(props.sessionId);
         const successData = response.data.data;
 
-        if (!successData.pending && successData.order) {
+        // The refreshed page replaces this one. Keep polling in case it couldn't load the order.
+        if (!isCancelled && !successData.pending) {
           router.refresh();
-          return;
         }
       } catch {
         // A webhook may still be committing the order. Continue the bounded retry below.
@@ -129,7 +133,30 @@ export function CheckoutSuccessFinalizing(props: { message: string; sessionId: s
   );
 }
 
+/** Only a request from the browser can store the cookie that opens this order's pages. */
+function useOrderAccess(sessionId: string) {
+  return useCustomizeQuery({
+    queryKey: ['checkout-success', sessionId],
+    queryFn: () => QueryConfigs.fetchCheckoutSuccess(sessionId),
+    retry: 1,
+    staleTime: Infinity,
+  });
+}
+
+/** A link to one of the order's pages. It waits for access, so pressing it early can't fail. */
+export function OrderAccessLink({ sessionId, ...linkProps }: ComponentProps<typeof Link> & { sessionId: string }) {
+  const { isPending } = useOrderAccess(sessionId);
+
+  if (isPending) {
+    const { children, className } = linkProps;
+    return <a role="link" aria-disabled="true" className={cn(className, 'cursor-wait opacity-60')}>{children}</a>;
+  }
+
+  return <Link {...linkProps} />;
+}
+
 export function CheckoutSuccessEffects(props: ICheckoutSuccessEffectsProps) {
+  useOrderAccess(props.sessionId);
   const isAnalyticsReady = useAnalyticsReady();
   const purchasedProductIds = useMemo(() => getPurchasedProductIdsFromOrder(props.order), [props.order]);
   const purchasedLineIdentities = useMemo(
@@ -157,7 +184,6 @@ export function CheckoutSuccessEffects(props: ICheckoutSuccessEffectsProps) {
     state.markCheckoutSuccessCleanupComplete
   ));
 
-  const hasRequestedAccess = useRef(false);
   const hasCleanedUp = useRef(false);
   const hasTrackedPurchase = useRef(false);
 
@@ -172,15 +198,6 @@ export function CheckoutSuccessEffects(props: ICheckoutSuccessEffectsProps) {
   }, [isAnalyticsReady, props.order]);
 
   useEffect(() => {
-    if (hasRequestedAccess.current) {
-      return;
-    }
-
-    hasRequestedAccess.current = true;
-    void QueryConfigs.fetchCheckoutSuccess(props.sessionId).catch(() => undefined);
-  }, [props.sessionId]);
-
-  useEffect(() => {
     if (
       hasCleanedUp.current ||
       !hasCartHydrated ||
@@ -189,6 +206,8 @@ export function CheckoutSuccessEffects(props: ICheckoutSuccessEffectsProps) {
     ) {
       return;
     }
+
+    clearSavedCheckoutAttempt();
 
     if (purchasedProductIds.length === 0) {
       hasCleanedUp.current = true;

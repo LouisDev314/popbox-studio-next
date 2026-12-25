@@ -36,6 +36,8 @@ import {
 import { adminOrderKeys } from '@/lib/admin-query-keys';
 import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminDetailSkeleton } from '@/components/admin/admin-skeletons';
+import { ADMIN_TEXT_LIMITS } from '@/utils/admin';
+import { formatLocalDate } from '@/utils/store-date';
 
 const REVIEW_REASONS: Record<ShippingAddressReviewReason, string> = {
   customer_confirmed: 'Customer confirmed the exact address',
@@ -60,10 +62,6 @@ const DELIVERABLE_ORDER_STATUSES = new Set<IOrderStatus>(['paid', 'packed', 'shi
 const SHIPMENT_EDITABLE_STATUSES = new Set<IOrderStatus>(['shipped', 'delivered']);
 // Same list as the backend: other orders have no payment to confirm.
 const CONFIRMATION_EMAIL_STATUSES = new Set<IOrderStatus>(['paid', 'packed', 'shipped', 'delivered', 'refunded']);
-
-function formatDeliveredDate(value: string) {
-  return new Date(value).toLocaleDateString('en-CA', { dateStyle: 'medium' });
-}
 
 function createShipmentForm(shipment: IShipment | null): IShipmentFormValues {
   return {
@@ -599,7 +597,7 @@ function ShipmentDetailsCard({ shipment }: { shipment: IShipment | null }) {
       {shipment?.deliveredAt ? (
         <div className="mb-3 space-y-0.5 text-sm">
           <span className="block text-xs text-muted-foreground">Delivered</span>
-          <span className="font-medium text-foreground">{formatDeliveredDate(shipment.deliveredAt)}</span>
+          <span className="font-medium text-foreground">{formatLocalDate(shipment.deliveredAt)}</span>
         </div>
       ) : null}
       {shipment?.carrierName || trackingLabel ? (
@@ -734,6 +732,7 @@ function ShipmentDialog({
             <label htmlFor="shipment-carrier" className="mb-1.5 block text-sm font-medium text-foreground">Carrier</label>
             <Input
               id="shipment-carrier"
+              maxLength={ADMIN_TEXT_LIMITS.carrierName}
               placeholder="e.g. UPS, FedEx, Canada Post"
               value={shipmentForm.carrierName}
               onChange={(e) => onShipmentFormChange({ ...shipmentForm, carrierName: e.target.value })}
@@ -743,6 +742,7 @@ function ShipmentDialog({
             <label htmlFor="shipment-tracking-number" className="mb-1.5 block text-sm font-medium text-foreground">Tracking Number</label>
             <Input
               id="shipment-tracking-number"
+              maxLength={ADMIN_TEXT_LIMITS.trackingNumber}
               placeholder="e.g. 1Z9999999999999999"
               value={shipmentForm.trackingNumber}
               onChange={(e) => onShipmentFormChange({ ...shipmentForm, trackingNumber: e.target.value })}
@@ -752,6 +752,7 @@ function ShipmentDialog({
             <label htmlFor="shipment-tracking-url" className="mb-1.5 block text-sm font-medium text-foreground">Tracking URL (Optional)</label>
             <Input
               id="shipment-tracking-url"
+              maxLength={ADMIN_TEXT_LIMITS.trackingUrl}
               type="url"
               placeholder="https://..."
               aria-invalid={Boolean(errors.trackingUrl)}
@@ -869,6 +870,7 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
         type: 'error',
         message: getAdminOrderActionErrorMessage(error, 'Failed to mark the order delivered.'),
       });
+      void refreshOrderQueries();
     },
   });
 

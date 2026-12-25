@@ -6,14 +6,6 @@ function normalizeRequiredUrl(value: string, variableName: string): string {
   }
 }
 
-function normalizeSiteUrlCandidate(value: string, variableName: string): string {
-  const normalizedValue = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(value)
-    ? value
-    : `https://${value}`;
-
-  return normalizeRequiredUrl(normalizedValue, variableName);
-}
-
 export function resolveApiBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const configuredValue = env.NEXT_PUBLIC_API_BASE_URL?.trim();
 
@@ -33,18 +25,6 @@ export function resolveSiteUrl(env: NodeJS.ProcessEnv = process.env): string {
 
   if (configuredValue) {
     return normalizeRequiredUrl(configuredValue, 'NEXT_PUBLIC_SITE_URL');
-  }
-
-  const productionUrl = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-
-  if (productionUrl) {
-    return normalizeSiteUrlCandidate(productionUrl, 'VERCEL_PROJECT_PRODUCTION_URL');
-  }
-
-  const deploymentUrl = env.VERCEL_URL?.trim();
-
-  if (deploymentUrl) {
-    return normalizeSiteUrlCandidate(deploymentUrl, 'VERCEL_URL');
   }
 
   return 'http://localhost:3001';

@@ -2,12 +2,9 @@ import type {
   IAdminProductListResponse,
   IProductCollection,
 } from '@/interfaces/product';
+import { isRecord } from '@/utils/is-record';
 
 type EntityWithId = { id: string };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function hasCollections(value: unknown): value is {
   id: string;

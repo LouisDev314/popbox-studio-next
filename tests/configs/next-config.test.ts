@@ -32,9 +32,8 @@ describe('Cloudflare production build configuration', () => {
     );
   });
 
-  it('requires an explicit production site URL even when a Vercel fallback exists', async () => {
+  it('requires an explicit production site URL', async () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', ' ');
-    vi.stubEnv('VERCEL_PROJECT_PRODUCTION_URL', 'preview.example.vercel.app');
 
     await expect(import('@/next.config')).rejects.toThrow(
       'Cloudflare production builds require NEXT_PUBLIC_SITE_URL in Workers Builds variables.',

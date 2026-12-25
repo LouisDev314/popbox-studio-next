@@ -11,7 +11,7 @@ import { ICollection, ITag,
 } from '@/interfaces/product';
 import { IAdminOrderDetail, IGuestTicketView, IAdminOrderListResponse } from '@/interfaces/order';
 import { ICheckoutSuccess } from '@/interfaces/checkout';
-import { IFaqListResponse, IAdminFaqItem, IAdminFaqListResponse, IAdminLegalListResponse } from '@/interfaces/legal';
+import { IAdminFaqListResponse, IAdminLegalListResponse } from '@/interfaces/legal';
 import { IShippingSettings } from '@/interfaces/shipping';
 import { IStoreBannerSettings } from '@/interfaces/settings';
 import type {
@@ -22,20 +22,6 @@ import type {
 } from '@/interfaces/account';
 import { customerGet } from '@/lib/api/customer-client';
 import { AUTOCOMPLETE_SUGGESTION_LIMIT } from '@/utils/search';
-
-function normalizeAdminFaqItems(
-  payload: IAdminFaqItem[] | IFaqListResponse<IAdminFaqItem> | null | undefined,
-): IAdminFaqItem[] {
-  if (Array.isArray(payload)) {
-    return payload;
-  }
-
-  if (payload && Array.isArray(payload.items)) {
-    return payload.items;
-  }
-
-  return [];
-}
 
 const QueryConfigs = {
   fetchEventCatalog: (): Promise<AxiosResponse<IBaseApiResponse<EventCatalog>>> =>
@@ -120,19 +106,7 @@ const QueryConfigs = {
     return httpClient.get('/api/v1/admin/legal', await withAdminAuth());
   },
   fetchAdminFaqItems: async (): Promise<AxiosResponse<IBaseApiResponse<IAdminFaqListResponse>>> => {
-    const response = await httpClient.get<
-      IBaseApiResponse<IAdminFaqItem[] | IFaqListResponse<IAdminFaqItem>>
-    >('/api/v1/admin/legal/faq', await withAdminAuth());
-
-    return {
-      ...response,
-      data: {
-        ...response.data,
-        data: {
-          items: normalizeAdminFaqItems(response.data.data),
-        },
-      },
-    };
+    return httpClient.get('/api/v1/admin/legal/faq', await withAdminAuth());
   },
   fetchAdminShippingSettings: async (): Promise<AxiosResponse<IBaseApiResponse<IShippingSettings>>> => {
     return httpClient.get('/api/v1/admin/settings/shipping', await withAdminAuth());

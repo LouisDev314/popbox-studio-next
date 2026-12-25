@@ -1,4 +1,3 @@
-import { ReadonlyURLSearchParams } from 'next/navigation';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import {
@@ -9,46 +8,6 @@ import {
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
-}
-
-export function isActiveLink(
-  href: string,
-  pathname: string,
-  currentSearchParams?: URLSearchParams | ReadonlyURLSearchParams,
-): boolean {
-  if (!href) return false;
-
-  const [targetPath, targetQuery = ''] = href.split('?');
-
-  if (pathname !== targetPath) {
-    return false;
-  }
-
-  const targetSearchParams = new URLSearchParams(targetQuery);
-
-  for (const [key, value] of targetSearchParams) {
-    if (currentSearchParams?.get(key) !== value) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
-export function getPrizeStockLabel(count: number, total: number): string {
-  if (count <= 0) {
-    return 'Sold out';
-  }
-
-  if (count === 1) {
-    return 'Last one left';
-  }
-
-  if (total <= 0) {
-    return `${count} left`;
-  }
-
-  return `${count} / ${total} left`;
 }
 
 /** Prize count badges share one neutral style; only sold-out prizes look different. */

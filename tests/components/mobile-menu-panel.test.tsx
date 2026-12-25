@@ -11,7 +11,6 @@ const navigationMock = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   usePathname: () => navigationMock.pathname,
-  useSearchParams: () => navigationMock.searchParams,
 }));
 
 const collectionNavItems: IStoreCollectionNavItem[] = [
@@ -40,6 +39,7 @@ describe('MobileMenuPanel', () => {
         collectionNavItems={collectionNavItems}
         isOpen={true}
         onNavigate={onNavigate}
+        searchParams={navigationMock.searchParams}
       />,
     );
 

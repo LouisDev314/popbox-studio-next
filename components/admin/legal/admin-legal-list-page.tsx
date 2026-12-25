@@ -14,28 +14,13 @@ import type {
   IAdminLegalDocument,
 } from '@/interfaces/legal';
 import { useRouter } from 'next/navigation';
+import { formatLocalDate } from '@/utils/store-date';
 
 const CANONICAL_TYPES: { type: LegalDocumentType; label: string; }[] = [
   { type: 'shipping_returns', label: 'Shipping & Returns' },
   { type: 'terms', label: 'Terms of Service' },
   { type: 'privacy', label: 'Privacy Policy' },
 ];
-
-function formatRelativeDate(dateString?: string): string {
-  if (!dateString) return '—';
-  try {
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return '—';
-
-    return date.toLocaleDateString('en-CA', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  } catch {
-    return '—';
-  }
-}
 
 export function AdminLegalListPage() {
   const { data: legalData, isPending: isLegalPending, isError: isLegalError } = useCustomizeQuery<IAdminLegalListResponse>({
@@ -137,7 +122,7 @@ function DocumentCard({
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <span className="font-medium">Last Updated</span>
-            <span>{exists ? formatRelativeDate(activeDoc.updatedAt) : '—'}</span>
+            <span>{exists ? formatLocalDate(activeDoc.updatedAt) : '—'}</span>
           </div>
         </div>
       </div>
@@ -219,7 +204,7 @@ function FaqCard({ faqItems }: { faqItems: IAdminFaqItem[] }) {
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <span className="font-medium">Last Updated</span>
-            <span>{formatRelativeDate(latestUpdatedAt ?? undefined)}</span>
+            <span>{formatLocalDate(latestUpdatedAt) ?? '—'}</span>
           </div>
         </div>
       </div>

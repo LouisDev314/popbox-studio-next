@@ -30,6 +30,7 @@ import MutationConfigs from '@/configs/api/mutation-config';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
 import { useFeaturedOrderEditor } from '@/hooks/use-featured-order-editor';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import { formatProductType } from '@/utils/admin';
 import { getApiErrorCode, getFriendlyErrorMessage } from '@/utils/api-errors';
 import type { IBaseApiResponse } from '@/interfaces/api-response';
 import type {
@@ -92,10 +93,6 @@ function reportCacheSynchronizationFailure(queryClient: QueryClient, error: unkn
       },
     });
   });
-}
-
-function formatProductType(productType: IAdminFeaturedOrderItem['productType']) {
-  return productType === 'kuji' ? 'Kuji' : 'Standard';
 }
 
 interface IFeaturedOrderRowContentProps {

@@ -1,9 +1,7 @@
-import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProductVariantsForm } from '@/components/admin/product/product-variants-form';
 import type { IAdminProductEditor } from '@/interfaces/product';
-import { StorefrontAlertProvider } from '@/components/storefront/storefront-alert-provider';
 import MutationConfigs from '@/configs/api/mutation-config';
 import { createApiError } from '@/tests/api-error';
 import { renderWithProviders } from '@/tests/test-utils';
@@ -161,18 +159,12 @@ describe('ProductVariantsForm', () => {
   });
 
   it('shows new sales from the server without losing an unsaved threshold', () => {
-    const { queryClient, rerender } = renderWithProviders(<ProductVariantsForm product={product} />);
+    const { rerender } = renderWithProviders(<ProductVariantsForm product={product} />);
     fireEvent.change(screen.getByLabelText('Low-stock threshold'), { target: { value: '3' } });
 
     const variant = product.variants![0]!;
     const sold = { ...variant, inventory: { ...variant.inventory, onHand: 2, available: 1 } };
-    rerender(
-      <QueryClientProvider client={queryClient}>
-        <StorefrontAlertProvider>
-          <ProductVariantsForm product={{ ...product, variants: [sold] }} />
-        </StorefrontAlertProvider>
-      </QueryClientProvider>,
-    );
+    rerender(<ProductVariantsForm product={{ ...product, variants: [sold] }} />);
 
     expect(screen.getByLabelText('On hand')).toHaveValue('2');
     expect(screen.getByLabelText('Low-stock threshold')).toHaveValue('3');

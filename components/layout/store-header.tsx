@@ -22,7 +22,7 @@ async function getActiveCollectionNavItems() {
   }
 }
 
-// Shown while the header loads, and on static pages until the browser takes over.
+// Holds the header's space while it loads.
 export async function StoreHeaderFallback() {
   return <HeaderSpacer banner={await getPublicStoreBanner().catch(() => null)} />;
 }

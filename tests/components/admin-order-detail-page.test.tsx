@@ -381,6 +381,8 @@ describe('AdminOrderDetailPageClient', () => {
     await user.click(screen.getByRole('button', { name: 'Mark delivered' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This order has a pending Stripe refund.');
+    // The order may have changed, so the page loads it again.
+    await waitFor(() => expect(QueryConfigs.fetchAdminOrder).toHaveBeenCalledTimes(2));
   });
 
   it('asks before cancelling an unpaid order', async () => {
@@ -422,6 +424,7 @@ describe('AdminOrderDetailPageClient', () => {
     await user.click(await screen.findByRole('button', { name: 'Edit Shipment' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Shipment' }));
     const link = dialog.getByRole('textbox', { name: 'Tracking URL (Optional)' });
+    expect(link).toHaveAttribute('maxLength', '500');
     await user.type(link, 'canadapost.ca/track');
     await user.keyboard('{Enter}');
 

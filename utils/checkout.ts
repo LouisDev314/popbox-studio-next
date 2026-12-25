@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import {
   type ICartItem,
   type ICartLineIdentity,
@@ -16,6 +16,16 @@ import { IOrderDetail, IOrderStatus } from '@/interfaces/order';
 import { CANADIAN_PHONE_INVALID_MESSAGE, normalizeCanadianPhone } from '@/utils/phone';
 
 export const CHECKOUT_DRAFT_STORAGE_KEY = 'popbox-checkout-draft:v1';
+export const CHECKOUT_ATTEMPT_STORAGE_KEY = 'popbox-checkout-attempt:v1';
+
+/** Forgets the checkout this tab would otherwise reopen. */
+export function clearSavedCheckoutAttempt(): void {
+  try {
+    window.sessionStorage.removeItem(CHECKOUT_ATTEMPT_STORAGE_KEY);
+  } catch {
+    // A retained key remains safe for the backend to reconcile.
+  }
+}
 
 const FINALIZED_CHECKOUT_ORDER_STATUSES = new Set<IOrderStatus>([
   'paid',
@@ -96,11 +106,7 @@ function trimOptional(value: string | null | undefined): string | null {
   return trimmedValue || null;
 }
 
-function normalizeProvinceCode(value: string | null | undefined): string {
-  return trimRequired(value).toUpperCase();
-}
-
-function normalizeCountryCode(value: string | null | undefined): string {
+function normalizeCode(value: string | null | undefined): string {
   return trimRequired(value).toUpperCase();
 }
 
@@ -110,14 +116,6 @@ function normalizeComparableText(value: string | null | undefined): string {
     .replace(/[.,#]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-}
-
-function normalizeComparableProvince(value: string | null | undefined): string {
-  return trimRequired(value).toUpperCase();
-}
-
-function normalizeComparablePostalCode(value: string | null | undefined): string {
-  return trimRequired(value).toUpperCase().replace(/\s+/g, '');
 }
 
 type ComparableShippingAddress = Pick<
@@ -133,9 +131,9 @@ export function areShippingAddressesEquivalent(
     normalizeComparableText(firstAddress.line1) === normalizeComparableText(secondAddress.line1)
     && normalizeComparableText(firstAddress.line2) === normalizeComparableText(secondAddress.line2)
     && normalizeComparableText(firstAddress.city) === normalizeComparableText(secondAddress.city)
-    && normalizeComparableProvince(firstAddress.province) === normalizeComparableProvince(secondAddress.province)
-    && normalizeComparablePostalCode(firstAddress.postalCode) === normalizeComparablePostalCode(secondAddress.postalCode)
-    && normalizeCountryCode(firstAddress.countryCode) === normalizeCountryCode(secondAddress.countryCode)
+    && normalizeCode(firstAddress.province) === normalizeCode(secondAddress.province)
+    && compactPostalCode(firstAddress.postalCode) === compactPostalCode(secondAddress.postalCode)
+    && normalizeCode(firstAddress.countryCode) === normalizeCode(secondAddress.countryCode)
   );
 }
 
@@ -248,13 +246,13 @@ export function buildCheckoutRequest(
     })),
     shippingAddress: {
       city: trimRequired(customer.shippingAddress.city),
-      countryCode: normalizeCountryCode(customer.shippingAddress.countryCode) as 'CA',
+      countryCode: normalizeCode(customer.shippingAddress.countryCode) as 'CA',
       fullName: trimRequired(customer.shippingAddress.fullName),
       line1: trimRequired(customer.shippingAddress.line1),
       line2: shippingLine2,
       phone: shippingPhone,
       postalCode: trimRequired(customer.shippingAddress.postalCode),
-      province: normalizeProvinceCode(customer.shippingAddress.province) as CanadianProvinceCode,
+      province: normalizeCode(customer.shippingAddress.province) as CanadianProvinceCode,
     },
   };
 

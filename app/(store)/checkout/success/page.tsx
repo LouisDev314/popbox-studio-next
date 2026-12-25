@@ -2,13 +2,16 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CheckCircle2, Ticket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ORDER_STATUS_LABELS } from '@/components/account/order-status-badge';
 import { formatPrice } from '@/lib/utils';
+import type { ICheckoutSuccess } from '@/interfaces/checkout';
 import type { IOrderDetail } from '@/interfaces/order';
-import { getPublicCheckoutSuccess } from '@/lib/api/public-storefront';
+import { getPublicCheckoutSuccess, isPublicApiNotFoundError } from '@/lib/api/public-storefront';
 import {
   CheckoutSuccessChromeReady,
   CheckoutSuccessEffects,
   CheckoutSuccessFinalizing,
+  OrderAccessLink,
 } from './checkout-success-effects';
 import { createPageMetadata } from '@/lib/seo';
 
@@ -79,9 +82,7 @@ function OrderDetailsCard({ order, needsAttention }: { order: IOrderDetail; need
         <div className="text-right font-medium text-foreground">{order.publicId}</div>
 
         <div className="text-muted-foreground">Status</div>
-        <div className="text-right font-medium capitalize text-foreground">
-          {order.status.replaceAll('_', ' ')}
-        </div>
+        <div className="text-right font-medium text-foreground">{ORDER_STATUS_LABELS[order.status]}</div>
 
         <div className="text-muted-foreground">Items</div>
         <div className="text-right font-medium text-foreground">{itemCount}</div>
@@ -123,12 +124,20 @@ export default async function CheckoutSuccessPage(props: { searchParams: Promise
     );
   }
 
-  let successData = null;
+  let successData: ICheckoutSuccess | null = null;
 
   try {
     successData = await getPublicCheckoutSuccess(sessionId);
-  } catch {
-    successData = null;
+  } catch (error) {
+    // An unknown session never turns into an order. Anything else is worth trying again.
+    if (!isPublicApiNotFoundError(error)) {
+      return (
+        <CheckoutSuccessPendingState
+          message="We couldn’t load your order yet, so we’re trying again. You don’t need to pay again."
+          sessionId={sessionId}
+        />
+      );
+    }
   }
 
   if (successData?.pending) {
@@ -168,14 +177,14 @@ export default async function CheckoutSuccessPage(props: { searchParams: Promise
         <div className="flex w-full flex-col justify-center gap-4 sm:flex-row">
           {hasKujiTickets && !needsAttention ? (
             <Button asChild size="lg" className="h-14 rounded-xl px-8 text-lg font-semibold">
-              <Link href={publicTicketsUrl}>
+              <OrderAccessLink href={publicTicketsUrl} sessionId={sessionId}>
                 <Ticket className="mr-2 h-5 w-5" />
                 Reveal My Tickets!
-              </Link>
+              </OrderAccessLink>
             </Button>
           ) : (
             <Button asChild size="lg" className="h-14 rounded-xl px-8 text-lg font-semibold">
-              <Link href={publicOrderUrl}>View Order Details</Link>
+              <OrderAccessLink href={publicOrderUrl} sessionId={sessionId}>View Order Details</OrderAccessLink>
             </Button>
           )}
           <Button asChild variant="outline" size="lg" className="h-14 rounded-xl border-border px-8 text-lg font-semibold hover:bg-muted">
@@ -184,12 +193,13 @@ export default async function CheckoutSuccessPage(props: { searchParams: Promise
         </div>
 
         {hasKujiTickets && !needsAttention ? (
-          <Link
+          <OrderAccessLink
             href={publicOrderUrl}
+            sessionId={sessionId}
             className="mt-6 text-sm font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
           >
             View order details
-          </Link>
+          </OrderAccessLink>
         ) : null}
       </div>
     </CheckoutSuccessEffects>

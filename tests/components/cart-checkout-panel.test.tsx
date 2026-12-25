@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { webcrypto } from 'node:crypto';
 import {
@@ -41,7 +41,8 @@ vi.mock('@/utils/checkout', async () => {
 
 import { CartCheckoutPanel } from '@/components/cart/cart-checkout-panel';
 import { useCartStore } from '@/hooks/use-cart';
-import { getValidatedCheckoutUrl, redirectToCheckout } from '@/utils/checkout';
+import { useCheckoutUiStore } from '@/hooks/use-checkout-ui';
+import { CHECKOUT_ATTEMPT_STORAGE_KEY, getValidatedCheckoutUrl, redirectToCheckout } from '@/utils/checkout';
 import { server } from '../msw/server';
 import {
   createCartItem,
@@ -54,6 +55,7 @@ import {
 
 const QUOTE_URL = /\/api\/v1\/checkout\/quote$/;
 const SESSION_URL = /\/api\/v1\/checkout\/session$/;
+const RELEASE_URL = /\/api\/v1\/checkout\/session\/release$/;
 
 function createGooglePrediction(description: string): GoogleAutocompletePrediction {
   return {
@@ -216,6 +218,8 @@ function createQuoteResponse(overrides: Partial<{
   const data = {
     subtotalCents: 4999,
     shippingCents: 1200,
+    shippingRegion: 'canada',
+    appliedFreeShippingThresholdCents: 14900,
     taxCents: 744,
     totalCents: 6943,
     ...overrides,
@@ -1995,7 +1999,12 @@ describe('CartCheckoutPanel', () => {
   ])('uses the expected checkout key after remount for $scenario', async ({ changeAddress, definiteFailure }) => {
     vi.stubGlobal('crypto', webcrypto);
     const requests: { body: unknown; key: string | null }[] = [];
+    const releasedKeys: (string | null)[] = [];
     server.use(
+      http.post(RELEASE_URL, ({ request }) => {
+        releasedKeys.push(request.headers.get('Idempotency-Key'));
+        return HttpResponse.json({ code: 200, data: null, message: 'Checkout session released', success: true });
+      }),
       http.post(QUOTE_URL, async () => HttpResponse.json(createQuoteResponse())),
       http.post(SESSION_URL, async ({ request }) => {
         requests.push({ body: await request.json(), key: request.headers.get('Idempotency-Key') });
@@ -2049,7 +2058,229 @@ describe('CartCheckoutPanel', () => {
       // A retry sent before a fresh quote can identify its draft without changing the order or key.
       if (checkoutDraftId !== undefined) expect(checkoutDraftId).toBe(savedDraft);
     }
-    expect(window.sessionStorage.getItem('popbox-checkout-attempt:v1')).toBeNull();
+    expect(releasedKeys).toEqual(changeAddress ? [requests[0].key] : []);
+    // Kept after the redirect, so the shopper can reopen the same Stripe page.
+    expect(JSON.parse(window.sessionStorage.getItem('popbox-checkout-attempt:v1') ?? 'null')).toMatchObject({
+      key: requests[1].key,
+    });
+  });
+
+  describe('after the shopper comes back from Stripe', () => {
+    const OUT_OF_STOCK_MESSAGE = 'Not enough stock left for Ichiban Figure. Lower the quantity or remove it to continue.';
+    const failure = (status: number, code: string, message = 'Backend message') => HttpResponse.json(
+      { code: status, errors: { code }, message, success: false },
+      { status },
+    );
+
+    /** A backend with one unit left, held by the shopper's own checkout until that is released. */
+    function mockLastUnit() {
+      const backend = { heldBy: null as string | null, quotes: 0, releasedKeys: [] as string[], sessionKeys: [] as string[] };
+      const readKey = (request: Request) => request.headers.get('Idempotency-Key') ?? '';
+      server.use(
+        http.post(QUOTE_URL, () => {
+          backend.quotes += 1;
+          return backend.heldBy
+            ? failure(409, 'PRODUCT_VARIANT_OUT_OF_STOCK', OUT_OF_STOCK_MESSAGE)
+            : HttpResponse.json(createQuoteResponse());
+        }),
+        http.post(SESSION_URL, ({ request }) => {
+          const key = readKey(request);
+          if (backend.heldBy && backend.heldBy !== key) return failure(409, 'PRODUCT_VARIANT_OUT_OF_STOCK');
+          backend.heldBy = key;
+          backend.sessionKeys.push(key);
+          return HttpResponse.json(createCheckoutSessionResponse(), { status: 201 });
+        }),
+        http.post(RELEASE_URL, ({ request }) => {
+          backend.releasedKeys.push(readKey(request));
+          backend.heldBy = null;
+          return HttpResponse.json({ code: 200, data: null, message: 'Checkout session released', success: true });
+        }),
+      );
+      return backend;
+    }
+
+    function fillForm(city = 'Vancouver') {
+      const fields = {
+        Email: 'customer@example.com',
+        Phone: '+1 780 555 0100',
+        'Full name': 'Ada Lovelace',
+        'Street address': '123 Maple Street',
+        City: city,
+        Province: 'BC',
+        'Postal code': 'V6B 1A1',
+      };
+      for (const [label, value] of Object.entries(fields)) {
+        fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      }
+    }
+
+    async function pressCheckOut(redirects: number) {
+      const button = screen.getByRole('button', { name: 'Check Out' });
+      await waitFor(() => expect(button).toBeEnabled());
+      await userEvent.click(button);
+      await waitFor(() => expect(redirectToCheckout).toHaveBeenCalledTimes(redirects));
+    }
+
+    async function goToStripe() {
+      vi.stubGlobal('crypto', webcrypto);
+      act(() => useCartStore.setState({ hasHydrated: true, invalidItems: [], items: [createCartItem()] }));
+      const cartPage = renderWithProviders(<CartCheckoutPanel />);
+      fillForm();
+      await pressCheckOut(1);
+      return cartPage;
+    }
+
+    /** Stripe's own back link loads the cart page again, with an empty form. */
+    async function goToStripeAndReload(city?: string) {
+      const cartPage = await goToStripe();
+      cartPage.unmount();
+      act(() => useCheckoutUiStore.getState().endCheckout());
+      renderWithProviders(<CartCheckoutPanel />);
+      fillForm(city);
+    }
+
+    /** The browser's Back button brings the page back as it was left. */
+    async function goToStripeAndRestore() {
+      await goToStripe();
+      act(() => useCheckoutUiStore.getState().endCheckout());
+    }
+
+    it('reopens the same Stripe page, without calling their own items sold out', async () => {
+      const backend = mockLastUnit();
+      await goToStripeAndReload();
+      await waitFor(() => expect(backend.quotes).toBe(2));
+      await pressCheckOut(2);
+
+      expect(screen.queryByText(OUT_OF_STOCK_MESSAGE)).not.toBeInTheDocument();
+      expect(backend.sessionKeys).toEqual([backend.sessionKeys[0], backend.sessionKeys[0]]);
+      expect(backend.releasedKeys).toEqual([]);
+    });
+
+    it('frees the old hold when an order note is added to an order that could have been reopened', async () => {
+      const backend = mockLastUnit();
+      await goToStripeAndReload();
+      await waitFor(() => expect(backend.quotes).toBe(2));
+      fireEvent.change(screen.getByLabelText('Order Note (optional)'), { target: { value: 'Leave at the door' } });
+      await pressCheckOut(2);
+
+      expect(backend.releasedKeys).toEqual([backend.sessionKeys[0]]);
+      expect(backend.sessionKeys[1]).not.toBe(backend.sessionKeys[0]);
+    });
+
+    it('frees the old hold before quoting a changed address', async () => {
+      const backend = mockLastUnit();
+      await goToStripeAndReload('Burnaby');
+      await pressCheckOut(2);
+
+      expect(backend.quotes).toBe(2);
+      expect(backend.releasedKeys).toEqual([backend.sessionKeys[0]]);
+      expect(backend.sessionKeys[1]).not.toBe(backend.sessionKeys[0]);
+    });
+
+    it('frees the old hold before checking out with a new order note on a restored page', async () => {
+      const backend = mockLastUnit();
+      await goToStripeAndRestore();
+      fireEvent.change(screen.getByLabelText('Order Note (optional)'), { target: { value: 'Leave at the door' } });
+      await pressCheckOut(2);
+
+      expect(backend.releasedKeys).toEqual([backend.sessionKeys[0]]);
+      expect(backend.sessionKeys[1]).not.toBe(backend.sessionKeys[0]);
+    });
+
+    it('quotes a cart that changed on a restored page', async () => {
+      const backend = mockLastUnit();
+      await goToStripeAndRestore();
+      act(() => useCartStore.setState({ items: [createCartItem({ quantity: 2 })] }));
+      await waitFor(() => expect(backend.quotes).toBe(2));
+      await pressCheckOut(2);
+
+      expect(backend.releasedKeys).toEqual([backend.sessionKeys[0]]);
+    });
+
+    it('does not start another payment while the first one is being confirmed', async () => {
+      const backend = mockLastUnit();
+      server.use(http.post(RELEASE_URL, () => failure(409, 'CHECKOUT_PAYMENT_PENDING')));
+      await goToStripeAndReload('Burnaby');
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Payment in progress');
+      expect(alert).toHaveTextContent('Your payment is being confirmed.');
+      expect(screen.getByRole('button', { name: 'Check Out' })).toBeDisabled();
+      expect(backend.quotes).toBe(1);
+    });
+
+    it('tells the shopper about an order they already paid before letting them place another', async () => {
+      const backend = mockLastUnit();
+      server.use(http.post(RELEASE_URL, () => {
+        backend.heldBy = null;
+        return failure(409, 'CHECKOUT_NOT_PAYABLE');
+      }));
+      await goToStripeAndReload('Burnaby');
+
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('You already placed an order');
+      expect(redirectToCheckout).toHaveBeenCalledTimes(1);
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Okay' }));
+      await screen.findByRole('button', { name: 'Check Out' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await pressCheckOut(2);
+      expect(backend.sessionKeys[1]).not.toBe(backend.sessionKeys[0]);
+    });
+
+    it('keeps a new checkout when a slow answer about the old one arrives', async () => {
+      const backend = mockLastUnit();
+      let answerFirstRelease = () => {};
+      const firstRelease = new Promise<void>((resolve) => { answerFirstRelease = resolve; });
+      let releases = 0;
+      server.use(http.post(RELEASE_URL, async () => {
+        releases += 1;
+        backend.heldBy = null;
+        if (releases === 1) await firstRelease;
+        return HttpResponse.json({ code: 200, success: true, message: 'Released', data: null });
+      }));
+      await goToStripeAndReload('Burnaby');
+      await waitFor(() => expect(releases).toBe(1));
+      fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Richmond' } });
+      await waitFor(() => expect(releases).toBe(2));
+      await pressCheckOut(2);
+      const saved = window.sessionStorage.getItem(CHECKOUT_ATTEMPT_STORAGE_KEY);
+      expect(saved).toContain(backend.sessionKeys[1]);
+
+      await act(async () => {
+        answerFirstRelease();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(window.sessionStorage.getItem(CHECKOUT_ATTEMPT_STORAGE_KEY)).toBe(saved);
+    });
+
+    it('names the short item when the old hold could not be released', async () => {
+      mockLastUnit();
+      server.use(http.post(RELEASE_URL, () => failure(502, 'CHECKOUT_RESUME_UNAVAILABLE')));
+      await goToStripeAndReload('Burnaby');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(OUT_OF_STOCK_MESSAGE);
+    });
+
+    it('starts a new checkout after the old one expired', async () => {
+      const backend = mockLastUnit();
+      await goToStripeAndReload();
+      const expiredKey = backend.sessionKeys[0];
+      server.use(http.post(SESSION_URL, () => {
+        backend.heldBy = null;
+        return failure(409, 'CHECKOUT_EXPIRED');
+      }, { once: true }));
+
+      const button = screen.getByRole('button', { name: 'Check Out' });
+      await waitFor(() => expect(button).toBeEnabled());
+      await userEvent.click(button);
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Checkout expired');
+      expect(alert).toHaveTextContent('you weren’t charged. Press Check Out again');
+
+      await pressCheckOut(2);
+      expect(backend.sessionKeys).toEqual([expiredKey, expect.not.stringContaining(expiredKey)]);
+    });
   });
 
   it('keeps a completed checkout on its original key while payment is finalized', async () => {

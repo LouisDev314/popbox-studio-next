@@ -3,15 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CheckoutSuccessPage from '@/app/(store)/checkout/success/page';
 import type { IOrderDetail } from '@/interfaces/order';
 import { getPublicCheckoutSuccess } from '@/lib/api/public-storefront';
+import { createApiError } from '../api-error';
 
 vi.mock('@/lib/api/public-storefront', () => ({
   getPublicCheckoutSuccess: vi.fn(),
+  isPublicApiNotFoundError: (error: { response?: { status: number } }) => error.response?.status === 404,
 }));
 
 vi.mock('@/app/(store)/checkout/success/checkout-success-effects', () => ({
   CheckoutSuccessChromeReady: () => null,
   CheckoutSuccessEffects: (props: { children: React.ReactNode }) => props.children,
   CheckoutSuccessFinalizing: (props: { message: string }) => <div>{props.message}</div>,
+  OrderAccessLink: (props: { children: React.ReactNode; href: string }) => <a href={props.href}>{props.children}</a>,
 }));
 
 function createOrder(overrides: Partial<IOrderDetail> = {}): IOrderDetail {
@@ -135,7 +138,7 @@ describe('CheckoutSuccessPage', () => {
     await renderPage();
 
     expect(screen.getByRole('heading', { name: 'Payment Received' })).toBeInTheDocument();
-    expect(screen.getByText('paid needs attention')).toBeInTheDocument();
+    expect(screen.getByText('Payment review')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Contact Support' })).toHaveAttribute('href', '/contact');
   });
 
@@ -174,12 +177,21 @@ describe('CheckoutSuccessPage', () => {
     expect(screen.getByText('We couldn’t confirm your checkout status yet. Please refresh this page or contact support before trying to pay again.')).toBeInTheDocument();
   });
 
-  it('renders payment recovery when the success request fails', async () => {
+  it('keeps trying when the success request fails', async () => {
     vi.mocked(getPublicCheckoutSuccess).mockRejectedValue(new Error('upstream unavailable'));
 
     await renderPage();
 
-    expect(screen.getByText('We couldn’t confirm your checkout status yet. Please refresh this page or contact support before trying to pay again.')).toBeInTheDocument();
+    expect(screen.getByText(/we’re trying again. You don’t need to pay again/)).toBeInTheDocument();
+    expect(screen.queryByText('Order Details Unavailable')).not.toBeInTheDocument();
+  });
+
+  it('renders payment recovery for an unknown checkout session', async () => {
+    vi.mocked(getPublicCheckoutSuccess).mockRejectedValue(createApiError(404, null, 'Checkout session not found'));
+
+    await renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Order Details Unavailable' })).toBeInTheDocument();
   });
 
   it('does not call performance.measure while rendering recovery', async () => {

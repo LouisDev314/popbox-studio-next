@@ -128,10 +128,14 @@ describe('AuthConfirmClient', () => {
     expect(navigationMocks.replace).not.toHaveBeenCalled();
   });
 
-  it('signs a non-customer account back out', async () => {
+  it.each([
+    'CUSTOMER_ACCOUNT_REQUIRED',
+    'EMAIL_NOT_VERIFIED',
+    'ACCOUNT_OWNERSHIP_CONFLICT',
+  ])('signs back out when the account is refused with %s', async (code) => {
     const user = userEvent.setup();
     queryMocks.fetchQuery.mockRejectedValue(new AxiosError('Forbidden', '403', undefined, undefined, {
-      data: { code: 403, success: false, message: 'Forbidden', errors: { code: 'CUSTOMER_ACCOUNT_REQUIRED' } },
+      data: { code: 403, success: false, message: 'Forbidden', errors: { code } },
       status: 403,
       statusText: 'Forbidden',
       headers: {},

@@ -39,11 +39,12 @@ function withBearer(config: AxiosRequestConfig | undefined, token: string): Axio
 
 export async function customerRequest<T>(
   request: (config: AxiosRequestConfig) => Promise<AxiosResponse<IBaseApiResponse<T>>>,
+  config?: AxiosRequestConfig,
 ): Promise<AxiosResponse<IBaseApiResponse<T>>> {
   const token = await getAccessToken();
 
   try {
-    return await request(withBearer(undefined, token));
+    return await request(withBearer(config, token));
   } catch (error) {
     if (
       !axios.isAxiosError(error)
@@ -54,36 +55,18 @@ export async function customerRequest<T>(
     }
 
     const refreshedToken = await getAccessToken(true);
-    return request(withBearer(undefined, refreshedToken));
+    return request(withBearer(config, refreshedToken));
   }
 }
 
 export function customerGet<T>(path: string, config?: AxiosRequestConfig) {
-  return customerRequest<T>((authConfig) => httpClient.get(path, {
-    ...config,
-    headers: {
-      ...config?.headers,
-      ...authConfig.headers,
-    },
-  }));
+  return customerRequest<T>((authConfig) => httpClient.get(path, authConfig), config);
 }
 
 export function customerPost<T>(path: string, data?: unknown, config?: AxiosRequestConfig) {
-  return customerRequest<T>((authConfig) => httpClient.post(path, data, {
-    ...config,
-    headers: {
-      ...config?.headers,
-      ...authConfig.headers,
-    },
-  }));
+  return customerRequest<T>((authConfig) => httpClient.post(path, data, authConfig), config);
 }
 
 export function customerPatch<T>(path: string, data: unknown, config?: AxiosRequestConfig) {
-  return customerRequest<T>((authConfig) => httpClient.patch(path, data, {
-    ...config,
-    headers: {
-      ...config?.headers,
-      ...authConfig.headers,
-    },
-  }));
+  return customerRequest<T>((authConfig) => httpClient.patch(path, data, authConfig), config);
 }

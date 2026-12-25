@@ -117,31 +117,6 @@ describe('StorefrontImage', () => {
     expect(screen.getByAltText('Cached figure')).toHaveClass('opacity-100');
   });
 
-  it('falls back to a secondary image source before showing the text fallback', () => {
-    render(
-      <StorefrontImage
-        src="https://example.com/products/kuji-product-product-webp"
-        fallbackSrc="https://example.com/products/kuji-product-cover-webp"
-        alt="Kuji product"
-        sizes="20rem"
-      />,
-    );
-
-    const image = screen.getByAltText('Kuji product');
-
-    expect(image).toHaveAttribute('src', 'https://example.com/products/kuji-product-product-webp');
-
-    // First failure retries the same file without the optimizer.
-    fireEvent.error(image);
-
-    expect(screen.getByAltText('Kuji product')).toHaveAttribute('src', 'https://example.com/products/kuji-product-product-webp');
-    expect(screen.getByAltText('Kuji product')).toHaveAttribute('data-unoptimized', 'true');
-
-    fireEvent.error(screen.getByAltText('Kuji product'));
-
-    expect(screen.getByAltText('Kuji product')).toHaveAttribute('src', 'https://example.com/products/kuji-product-cover-webp');
-  });
-
   it('retries the original file once before showing the text fallback', () => {
     render(
       <StorefrontImage

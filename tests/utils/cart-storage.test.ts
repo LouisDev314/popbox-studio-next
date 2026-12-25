@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CART_STORAGE_VERSION_NUMBER,
+  CART_STORAGE_VERSION,
   hydrateCartItems,
   parseCartStorageValue,
 } from '@/utils/cart-storage';
@@ -55,7 +55,7 @@ describe('cart storage v3', () => {
 
     const hydrated = hydrateCartItems(
       [first, duplicate, other],
-      CART_STORAGE_VERSION_NUMBER,
+      CART_STORAGE_VERSION,
     );
 
     expect(hydrated.items).toHaveLength(2);

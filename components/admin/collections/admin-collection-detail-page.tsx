@@ -20,6 +20,7 @@ import {
   adminProductKeys,
 } from '@/lib/admin-query-keys';
 import { cn } from '@/lib/utils';
+import { formatProductType } from '@/utils/admin';
 import { getFriendlyErrorMessage } from '@/utils/api-errors';
 import type {
   IAdminFeaturedOrderItem,
@@ -48,10 +49,6 @@ function formatPrice(product: Pick<IAdminProductListItem, 'currency' | 'priceCen
     currency: product.currency || 'CAD',
     style: 'currency',
   }).format(product.priceCents / 100);
-}
-
-function formatProductType(productType: IAdminProductListItem['productType']) {
-  return productType === 'kuji' ? 'Kuji' : 'Standard';
 }
 
 function getProductImageSrc(product: IAdminProductListItem) {

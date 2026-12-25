@@ -2,7 +2,7 @@
 
 import { type CSSProperties } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
 import { useCustomerAuth } from '@/components/auth/customer-auth-provider';
 import { Button } from '@/components/ui/button';
@@ -22,11 +22,12 @@ interface IMobileMenuPanelProps {
   collectionNavItems: IStoreCollectionNavItem[];
   isOpen: boolean;
   onNavigate: () => void;
+  searchParams: URLSearchParams;
 }
 
 export function MobileMenuPanel(props: IMobileMenuPanelProps) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { searchParams } = props;
   const auth = useCustomerAuth();
   const hasHydrated = useHasHydrated();
   const activeTopLevelNavKey = getActiveTopLevelNavKey(pathname, searchParams);

@@ -198,6 +198,8 @@ export function CartSummary(props: ICartSummaryProps) {
             settings={shippingSettings.settings}
             className="rounded-2xl bg-accent/45 px-4 py-3 text-sm"
           />
+        ) : isQuoteLoading ? (
+          <Skeleton className="h-11 rounded-2xl" />
         ) : (
           <FreeShippingStatus
             mode="generic"

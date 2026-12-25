@@ -52,6 +52,7 @@ interface IProductsResultsProps {
   listName: string;
   /** Offered in the empty state when filters caused it. */
   onClearFilters?: () => void;
+  onRetry: () => void;
   products: IProductListPage['items'];
 }
 
@@ -134,7 +135,10 @@ function ProductsResults(props: IProductsResultsProps) {
   if (props.isInitialError) {
     return (
       <div className="rounded-[28px] border border-destructive/20 bg-destructive/5 py-20 text-center">
-        <p className="font-medium text-destructive">Failed to load products. Please try again.</p>
+        <p className="font-medium text-destructive">We couldn’t load the products right now.</p>
+        <Button type="button" variant="outline" className="mt-5 rounded-full px-6" onClick={props.onRetry}>
+          Try Again
+        </Button>
       </div>
     );
   }
@@ -244,6 +248,7 @@ function ProductsListingSection(props: IProductsListingSectionProps) {
           listId={props.listId}
           listName={props.listName}
           onClearFilters={props.onClearFilters}
+          onRetry={props.onRetry}
           products={props.products}
         />
       )}
@@ -292,10 +297,6 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const hasActiveFilters = optimisticDesktopTags.length > 0;
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return undefined;
-    }
-
     const mediaQuery = window.matchMedia('(min-width: 640px)');
     const syncDrawerMode = () => {
       setIsDesktopFilterDrawer(mediaQuery.matches);
@@ -555,6 +556,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
           listId={listId}
           listName={pageTitle}
           onClearFilters={hasActiveFilters ? handleClearAllFilters : undefined}
+          onRetry={() => startRouteTransition(() => router.refresh())}
           onPageChange={handlePageChange}
           pendingSkeletonCount={pendingSkeletonCount}
           products={products}

@@ -784,6 +784,14 @@ release workspaces.
   canonical URL, Supabase URL and publishable key, storage bucket, storefront
   flag and Sentry DSN as Worker runtime variables where used by server-side
   resolvers.
+- Store `STOREFRONT_PROXY_SECRET` as a Worker secret under **Settings → Variables and Secrets**,
+  with the same random value as the backend. The gateway in `worker-preview-policy.mjs`
+  removes incoming copies of its two headers, then sends the shopper's address with `/api`
+  requests, so backend rate limits count per shopper. Pages rendered by the storefront's
+  server send the secret alone and get a separate limit. While either side lacks the
+  secret, limits count by Cloudflare address as before. Deploy the backend first, then the
+  storefront, and set the Worker secret last: an older backend would write it to its logs and
+  can't answer a shopper who returns to an expired checkout.
 - Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in **Settings → Build → Build variables and secrets**
   for `popboxstudio-web`. Use the existing Google OAuth web client configured
   in Supabase Auth, with `https://www.popboxstudio.com` as an authorized
@@ -800,7 +808,7 @@ release workspaces.
   `SENTRY_RELEASE` for an authorized manual build that uploads source maps.
 - Use Workers & Pages → `popboxstudio-web` → Metrics and Observability for CPU,
   memory, status, and the deployment version. Preserve Sentry and consent-gated
-  GA4. Vercel Analytics and Speed Insights continue to load on Vercel only.
+  GA4.
   Cloudflare invocation query strings are redacted and production invocation
   logging is disabled in the repository default.
   [Workers Builds configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) ·

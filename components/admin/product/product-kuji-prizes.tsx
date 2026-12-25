@@ -71,6 +71,7 @@ import {
 import { SortableHandle, useAdminSortable } from './sortable-admin-item';
 import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminListSkeleton } from '@/components/admin/admin-skeletons';
+import { ADMIN_TEXT_LIMITS } from '@/utils/admin';
 
 type KujiPrizeToast = {
   id: number;
@@ -722,6 +723,7 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
               <Input
                 required
                 value={newPrize.prizeCode}
+                maxLength={ADMIN_TEXT_LIMITS.prizeCode}
                 onChange={(event) => handleCreatePrizeCodeChange(event.target.value)}
                 onBlur={(event) => handleCreatePrizeCodeChange(event.target.value.trim().toUpperCase())}
                 className={cn('h-8 text-sm uppercase', getFieldClasses(Boolean(createErrors.prizeCode)))}
@@ -764,6 +766,7 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
               <Input
                 required
                 value={newPrize.name}
+                maxLength={ADMIN_TEXT_LIMITS.prizeName}
                 onChange={(event) => handleCreateFieldChange('name', event.target.value)}
                 className={cn('h-8 text-sm', getFieldClasses(Boolean(createErrors.name)))}
                 placeholder="e.g. Grand Figure"

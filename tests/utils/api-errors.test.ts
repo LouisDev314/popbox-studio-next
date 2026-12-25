@@ -37,14 +37,6 @@ describe('getFriendlyErrorMessage', () => {
     expect(getFriendlyErrorMessage(error, 'Fallback message.')).toBe('Please choose a valid shipping province.');
   });
 
-  it('uses a backend error field when message is unavailable', () => {
-    const error = createAxiosError({
-      error: 'This product could not be saved.',
-    }, 400);
-
-    expect(getFriendlyErrorMessage(error, 'Fallback message.')).toBe('This product could not be saved.');
-  });
-
   it('falls back instead of exposing raw Axios status messages', () => {
     const error = createAxiosError({
       code: 500,
@@ -221,6 +213,17 @@ describe('getCheckoutQuoteErrorMessage', () => {
     expect(getCheckoutQuoteErrorMessage(error)).toBe(
       'We couldn’t estimate tax for this address. Review your shipping details and try again.',
     );
+  });
+});
+
+describe('getCheckoutQuoteErrorMessage for items that cannot be bought', () => {
+  it.each([
+    ['CHECKOUT_ITEM_UNAVAILABLE', 404, 'An item in your cart is no longer available. Remove it to continue.'],
+    ['CHECKOUT_ITEM_UNAVAILABLE', 409, 'Not enough stock left for Miku Kuji Ticket. Lower the quantity or remove it to continue.'],
+    ['PRODUCT_VARIANT_OUT_OF_STOCK', 409, 'Not enough stock left for Figure — Deluxe. Lower the quantity or remove it to continue.'],
+  ])('shows the backend message for %s (%i)', (code, status, message) => {
+    expect(getCheckoutQuoteErrorMessage(createAxiosError({ code: status, errors: { code }, message, success: false }, status)))
+      .toBe(message);
   });
 });
 

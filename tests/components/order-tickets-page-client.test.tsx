@@ -736,6 +736,8 @@ describe('OrderTicketsPageClient', () => {
       />,
     );
 
+    const warmupVideo = () => document.querySelector('video[aria-hidden="true"]');
+    expect(warmupVideo()).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Reveal All' }));
 
     expect(vi.mocked(MutationConfigs.revealAllTickets)).toHaveBeenCalledWith('pbs-TICKETS');
@@ -766,6 +768,9 @@ describe('OrderTicketsPageClient', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Your Tickets' })).toHaveFocus();
     });
+    // The response already holds every ticket, and no film is left to load.
+    expect(QueryConfigs.fetchGuestTickets).not.toHaveBeenCalled();
+    expect(warmupVideo()).not.toBeInTheDocument();
   });
 
   it('returns to the stable tickets page and shows an alert on reveal error', async () => {

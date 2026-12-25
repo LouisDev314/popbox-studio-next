@@ -7,10 +7,8 @@ import { useRouter } from 'next/navigation';
 import { AuthFormDivider } from '@/components/auth/auth-form-divider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import MutationConfigs from '@/configs/api/mutation-config';
 import getPublicEnvConfig from '@/configs/public-env';
-import { getAccountProfileQueryOptions } from '@/lib/auth/account-profile-query';
-import { buildMissingGoogleNamePatch, getGoogleProfileName } from '@/lib/auth/google-profile';
+import { completeCustomerSignIn, CUSTOMER_SIGN_IN_FAILURE_MESSAGES } from '@/lib/auth/complete-sign-in';
 import {
   initializeGoogleIdentityServices,
   releaseGoogleCredentialHandler,
@@ -18,10 +16,8 @@ import {
   type IGoogleCredentialResponse,
   type IGoogleIdentityApi,
 } from '@/lib/auth/google-identity';
-import { clearPendingConfirmationState } from '@/lib/auth/pending-confirmation';
 import { validateInternalNext } from '@/lib/auth/redirects';
 import { createClient } from '@/lib/supabase/client';
-import { getAccountApiErrorCode } from '@/utils/api-errors';
 
 const GOOGLE_BUTTON_MAX_WIDTH = 400;
 const GOOGLE_AUTH_ERROR_MESSAGE = 'Google sign-in is unavailable right now. Please try again.';
@@ -118,43 +114,16 @@ export function GoogleAuthButton({
       return;
     }
 
-    try {
-      const profileResponse = await queryClient.fetchQuery(
-        getAccountProfileQueryOptions(authenticatedUser.id),
-      );
-      const patch = buildMissingGoogleNamePatch(
-        profileResponse.data.data,
-        getGoogleProfileName(authenticatedUser),
-      );
-      if (Object.keys(patch).length > 0) {
-        try {
-          await MutationConfigs.patchAccountProfile(patch);
-        } catch (error) {
-          captureGoogleAuthFailure('profile_metadata_sync', error);
-          // Optional metadata synchronization must not block a successful login.
-        }
-      }
-
-      clearPendingConfirmationState();
-      router.replace(validateInternalNext(next));
-      router.refresh();
-    } catch (accountError) {
-      captureGoogleAuthFailure('account_profile', accountError);
-      const accountErrorCode = getAccountApiErrorCode(accountError);
-      if (
-        accountErrorCode === 'CUSTOMER_ACCOUNT_REQUIRED'
-        || accountErrorCode === 'EMAIL_NOT_VERIFIED'
-        || accountErrorCode === 'ACCOUNT_OWNERSHIP_CONFLICT'
-      ) {
-        await supabase.auth.signOut({ scope: 'local' });
-        onErrorRef.current('This sign-in is not available for customer accounts.');
-      } else {
-        onErrorRef.current('We could not open your account right now. Please try again.');
-      }
-
+    const failure = await completeCustomerSignIn(authenticatedUser, queryClient, captureGoogleAuthFailure);
+    if (failure) {
       isPendingRef.current = false;
       setIsPending(false);
+      onErrorRef.current(CUSTOMER_SIGN_IN_FAILURE_MESSAGES[failure]);
+      return;
     }
+
+    router.replace(validateInternalNext(next));
+    router.refresh();
   }, [next, queryClient, router]);
 
   useEffect(() => {
