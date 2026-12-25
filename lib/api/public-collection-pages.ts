@@ -1,0 +1,95 @@
+import 'server-only';
+
+import type { AxiosRequestConfig } from 'axios';
+import { cache } from 'react';
+import type { ICollection } from '@/interfaces/product';
+import { getPublicCollections, getPublicTagFacets, getPublicTags } from '@/lib/api/public-storefront';
+import type { TCollectionPage, TTagPageGroups } from '@/lib/collection-pages';
+import { TagType } from '@/lib/tag-types';
+
+type TRequestOptions = Pick<AxiosRequestConfig, 'signal' | 'timeout'>;
+
+// A page with a single product says nothing the product page doesn't.
+const MIN_TAG_PAGE_PRODUCTS = 2;
+
+const TAG_PAGE_GROUPS: Record<string, keyof TTagPageGroups | undefined> = {
+  [TagType.BRAND]: 'brands',
+  [TagType.CHARACTER]: 'characters',
+  [TagType.SERIES]: 'series',
+};
+
+/** Whether a page has too few products to be linked to or listed in search engines. */
+export function isThinCollectionPage(page: Pick<TCollectionPage, 'productCount'>) {
+  return page.productCount !== undefined && page.productCount < MIN_TAG_PAGE_PRODUCTS;
+}
+
+function toCollectionPage(collection: ICollection): TCollectionPage {
+  return {
+    description: collection.description,
+    kind: 'collection',
+    name: collection.name,
+    slug: collection.slug,
+  };
+}
+
+/** Active collections in the order the store set. */
+export async function getPublicCollectionPages(requestOptions?: TRequestOptions): Promise<TCollectionPage[]> {
+  const collections = await getPublicCollections(requestOptions);
+
+  return collections
+    .filter((collection) => collection.isActive)
+    .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name))
+    .map(toCollectionPage);
+}
+
+/** Tag pages worth linking to, biggest first. A tag whose slug belongs to a collection has no page of its own. */
+export async function getPublicTagPageGroups(requestOptions?: TRequestOptions): Promise<TTagPageGroups> {
+  const [collections, facets] = await Promise.all([
+    getPublicCollectionPages(requestOptions),
+    getPublicTagFacets(requestOptions),
+  ]);
+  const collectionSlugs = new Set(collections.map((collection) => collection.slug));
+  const groups: TTagPageGroups = { brands: [], characters: [], series: [] };
+
+  for (const { name, productCount, slug, tagType } of facets) {
+    const group = TAG_PAGE_GROUPS[tagType];
+    const page: TCollectionPage = { description: null, kind: 'tag', name, productCount, slug };
+
+    if (group && !collectionSlugs.has(slug) && !isThinCollectionPage(page)) {
+      groups[group].push(page);
+    }
+  }
+
+  for (const pages of Object.values(groups)) {
+    pages.sort((left, right) => (right.productCount ?? 0) - (left.productCount ?? 0) || left.name.localeCompare(right.name));
+  }
+
+  return groups;
+}
+
+/** Finds the page for an address under /collections. Null means there is none; a failed request rejects. */
+export const findPublicCollectionPage = cache(async (slug: string): Promise<TCollectionPage | null> => {
+  const collection = (await getPublicCollections()).find((item) => item.slug === slug && item.isActive);
+
+  if (collection) {
+    return toCollectionPage(collection);
+  }
+
+  // Without counts the page stays as it is, so a short outage can't take it out of search results.
+  const [tags, facets] = await Promise.all([getPublicTags(), getPublicTagFacets().catch(() => null)]);
+  const facet = facets?.find((item) => item.slug === slug);
+  // The two lists refresh separately, and a new tag may be in only one of them for a few minutes.
+  const tag = tags.find((item) => item.slug === slug) ?? facet;
+
+  if (!tag || !TAG_PAGE_GROUPS[tag.tagType]) {
+    return null;
+  }
+
+  return {
+    description: tag.description ?? null,
+    kind: 'tag',
+    name: tag.name,
+    productCount: facets ? facet?.productCount ?? 0 : undefined,
+    slug,
+  };
+});

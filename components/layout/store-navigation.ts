@@ -15,6 +15,13 @@ type TStorefrontSearchParamSerializer = Pick<URLSearchParams, 'toString'>;
 export const FEATURED_NAV_HREF = '/collections/featured';
 export const TRENDING_NAV_HREF = '/products?sort=trending';
 
+/** Last in the collections menu: the page that also lists characters, series and brands. */
+export const COLLECTIONS_HUB_NAV_ITEM: IStoreCollectionNavItem = {
+  label: 'Characters & Series',
+  href: '/collections',
+  description: 'Browse every collection, character, series and brand.',
+};
+
 // One list, so the desktop bar and the mobile menu always agree on items and order.
 export const PRIMARY_NAV_ITEMS = [
   { key: 'show-all', href: '/products', label: 'Show All' },
@@ -170,7 +177,7 @@ export function getStorefrontSortHref({
   return buildHref(normalizedPathname, nextSearchParams);
 }
 
-export function mapCollectionToNavItem(collection: ICollection): IStoreCollectionNavItem {
+export function mapCollectionToNavItem(collection: Pick<ICollection, 'name' | 'slug'>): IStoreCollectionNavItem {
   return {
     label: collection.name,
     href: `/collections/${encodeURIComponent(collection.slug)}`,

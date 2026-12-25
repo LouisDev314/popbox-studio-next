@@ -3,12 +3,12 @@ import { imageFallbackHeader } from './worker-image-cache.mjs';
 const publicPaths = new Set([
   '/', '/home', '/products', '/collections', '/search', '/search/results',
   '/about', '/contact', '/faq', '/ichiban-kuji', '/cart',
-  '/robots.txt', '/sitemap.xml', '/manifest.webmanifest',
+  '/robots.txt', '/llms.txt', '/sitemap.xml', '/manifest.webmanifest',
   '/favicon.ico', '/icon.png', '/apple-icon.png', '/opengraph-image.png',
   '/kuji-bottom-cta.webp', '/kuji-ticket-print.webp', '/kuji-prizes-abc.webp', '/kuji-box-open.webp', '/kuji-box-ticket-print.webp',
   '/kuji-reveal-desktop.mp4', '/kuji-reveal-mobile.mp4', '/kuji-reveal-poster-desktop.webp',
   '/kuji-reveal-poster-mobile.webp', '/logo-kuji.png', '/store-logo.png', '/_next/image',
-  '/api/v1/home', '/api/v1/products', '/api/v1/collections', '/api/v1/tags',
+  '/api/v1/home', '/api/v1/products', '/api/v1/collections', '/api/v1/tags', '/api/v1/tags/facets',
   '/api/v1/search', '/api/v1/search/autocomplete',
   '/api/v1/settings/shipping', '/api/v1/settings/store-banner',
 ]);

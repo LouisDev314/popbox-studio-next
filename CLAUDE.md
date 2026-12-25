@@ -20,6 +20,8 @@ The repo rules above (AGENTS.md) still apply in full. This file adds what you ne
 
 - HTTP: `api/http-client.ts` (browser Axios instance, same-origin `/api/...`) and `api/interceptors.ts`. `next.config.ts` rewrites `/api/:path*` to `NEXT_PUBLIC_API_BASE_URL` (resolved in `configs/public-env.ts`). Never use raw `fetch`.
 - Request definitions: `configs/api/query-config.ts` (`QueryConfigs`) and `configs/api/mutation-config.ts` (`MutationConfigs`). The hooks are `hooks/use-customize-query.ts` and `hooks/use-customize-mutation.ts`. Server-side data access lives in `lib/api/*` (`public-storefront.ts`, `account-server.ts`, `admin-client.ts`, `customer-client.ts`, and `server-client.ts` and `proxy-admin-request.ts`, which they share).
+- Collection, character, series and brand pages all live at `/collections/[slug]`. `lib/api/public-collection-pages.ts` finds the collection first, then a tag (`lib/tag-types.ts`). A tag page is linked and indexed only with 2 or more products.
+- IndexNow: `.github/workflows/indexnow.yml` runs `scripts/indexnow.mjs` daily and tells search engines which product pages changed (`--dry-run` lists them without sending).
 - API types: `interfaces/*`. The envelope is `IBaseApiResponse` in `interfaces/api-response.ts`:
   - Success: `{ code, success, message, data }`.
   - Error: `{ code, success: false, message, errors }`, where `errors.code` is the machine code.

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
-import { getPublicCollections } from '@/lib/api/public-storefront';
+import { findPublicCollectionPage } from '@/lib/api/public-collection-pages';
+import type { TCollectionPage } from '@/lib/collection-pages';
 
 type CollectionLayoutProps = {
   children: ReactNode;
@@ -9,19 +10,15 @@ type CollectionLayoutProps = {
 
 export default async function CollectionLayout(props: CollectionLayoutProps) {
   const { slug } = await props.params;
-  let collections: Awaited<ReturnType<typeof getPublicCollections>>;
+  let collectionPage: TCollectionPage | null;
 
   try {
-    collections = await getPublicCollections();
+    collectionPage = await findPublicCollectionPage(slug);
   } catch {
     return props.children;
   }
 
-  const hasActiveCollection = collections.some(
-    (collection) => collection.slug === slug && collection.isActive,
-  );
-
-  if (!hasActiveCollection) {
+  if (!collectionPage) {
     notFound();
   }
 

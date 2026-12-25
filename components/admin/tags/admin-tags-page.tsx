@@ -11,6 +11,7 @@ import { ITag } from '@/interfaces/product';
 import { Button } from '@/components/ui/button';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { getTagTypeLabel, isTagType, TAG_TYPE_OPTIONS, TagType } from '@/lib/tag-types';
 import { adminTagKeys } from '@/lib/admin-query-keys';
@@ -23,9 +24,10 @@ type FormState = {
   id?: string;
   name: string;
   tagType: TagType | '';
+  description: string;
 };
 
-const DEFAULT_FORM: FormState = { name: '', tagType: '' };
+const DEFAULT_FORM: FormState = { name: '', tagType: '', description: '' };
 
 export default function AdminTagsPageClient() {
   const queryClient = useQueryClient();
@@ -75,6 +77,7 @@ export default function AdminTagsPageClient() {
       id: tag.id,
       name: tag.name,
       tagType: isTagType(tag.tagType) ? tag.tagType : '',
+      description: tag.description ?? '',
     });
     setSaveError(null);
     setIsDialogOpen(true);
@@ -91,6 +94,7 @@ export default function AdminTagsPageClient() {
     const payload = {
       name: formData.name,
       tagType: formData.tagType,
+      description: formData.description.trim() || null,
     };
 
     if (formData.id) {
@@ -229,6 +233,19 @@ export default function AdminTagsPageClient() {
                 onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
                 placeholder="e.g. Holographic"
               />
+            </div>
+            <div>
+              <label htmlFor="admin-tag-description" className="mb-1.5 block text-sm font-medium text-foreground">Description (optional)</label>
+              <Textarea
+                id="admin-tag-description"
+                aria-describedby="admin-tag-description-hint"
+                rows={4}
+                value={formData.description}
+                onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
+              />
+              <p id="admin-tag-description-hint" className="mt-1 text-xs text-muted-foreground">
+                Shown at the top of the tag’s own page. Brands, series and characters get a page; categories don’t.
+              </p>
             </div>
             <ErrorAlert message={saveError} />
             <DialogFooter className="mt-6 flex-col-reverse gap-2 border-t border-border/20 pt-4 sm:flex-row">

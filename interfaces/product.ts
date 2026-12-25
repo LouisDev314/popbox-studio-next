@@ -16,6 +16,13 @@ export interface ITag {
   name: string;
   slug: string;
   tagType: string;
+  /** Intro for the tag's own page. Only the full tag lists send it. */
+  description?: string | null;
+}
+
+/** A tag in a filter list, with how many active products it has there. */
+export interface ITagFacet extends ITag {
+  productCount: number;
 }
 
 export interface IProductImage {
@@ -337,6 +344,7 @@ export interface IAdminCollectionReorderRequest {
 export interface IAdminTagCreateRequest {
   name: string;
   tagType: string;
+  description?: string | null;
 }
 
 export type IAdminTagUpdateRequest = Partial<IAdminTagCreateRequest>;

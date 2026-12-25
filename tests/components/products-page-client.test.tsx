@@ -58,6 +58,25 @@ describe('ProductsPageClient pagination', () => {
     });
   });
 
+  it('shows the intro and no filters on a page that filters can’t narrow', () => {
+    renderWithProviders(
+      <ProductsPageClient
+        availableTags={[]}
+        breadcrumbs={BREADCRUMBS}
+        hasFilters={false}
+        headingTitle="Kuromi"
+        initialPage={createListPage()}
+        initialSort="newest"
+        initialTags={[]}
+        intro="Kuromi plush and keychains."
+      />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Kuromi' })).toBeInTheDocument();
+    expect(screen.getByText('Kuromi plush and keychains.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Filters/ })).not.toBeInTheDocument();
+  });
+
   it('numbers the first block of pages and pins the last page', () => {
     renderListing(createListPage());
 

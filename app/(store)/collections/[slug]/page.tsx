@@ -5,13 +5,14 @@ import { captureException } from '@sentry/nextjs';
 import ProductsPageClient from '../../products/products-page-client';
 import { Button } from '@/components/ui/button';
 import type { ITag } from '@/interfaces/product';
+import { findPublicCollectionPage, isThinCollectionPage } from '@/lib/api/public-collection-pages';
 import {
-  getPublicCollections,
   getPublicApiErrorStatus,
   getPublicProductsPage,
   getPublicListingTags,
   isPastLastListingPage,
 } from '@/lib/api/public-storefront';
+import { buildCollectionPagePath, type TCollectionPage } from '@/lib/collection-pages';
 import {
   parsePageParam,
   parseProductSortParam,
@@ -38,6 +39,9 @@ type CollectionSlugPageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 
+// The store owner wants this page kept as it was, so its description stays in the page data only.
+const COLLECTIONS_WITHOUT_INTRO = new Set(['blind-boxes']);
+
 function getCollectionRetryHref(slug: string, searchParams: Awaited<CollectionSlugPageProps['searchParams']>) {
   const retrySearchParams = new URLSearchParams();
 
@@ -47,17 +51,21 @@ function getCollectionRetryHref(slug: string, searchParams: Awaited<CollectionSl
     }
   }
 
-  return `/collections/${encodeURIComponent(slug)}${retrySearchParams.size > 0 ? `?${retrySearchParams}` : ''}`;
+  return `${buildCollectionPagePath(slug)}${retrySearchParams.size > 0 ? `?${retrySearchParams}` : ''}`;
+}
+
+function getProductFilter(collectionPage: TCollectionPage) {
+  return collectionPage.kind === 'tag' ? { tag: collectionPage.slug } : { collection: collectionPage.slug };
 }
 
 export async function generateMetadata(props: CollectionSlugPageProps): Promise<Metadata> {
   const params = await props.params;
   const searchParams = await props.searchParams;
   const seoState = getCollectionListingSeoState(params.slug, searchParams);
-  let collections: Awaited<ReturnType<typeof getPublicCollections>>;
+  let collectionPage: TCollectionPage | null;
 
   try {
-    collections = await getPublicCollections();
+    collectionPage = await findPublicCollectionPage(params.slug);
   } catch {
     return createPageMetadata({
       title: 'Collections',
@@ -67,19 +75,20 @@ export async function generateMetadata(props: CollectionSlugPageProps): Promise<
     });
   }
 
-  const collection = collections.find((item) => item.slug === params.slug && item.isActive);
-
-  if (!collection) {
+  if (!collectionPage) {
     notFound();
   }
 
   return createPageMetadata({
-    title: buildListingPageTitle(getCollectionPageTitle(collection), seoState.page),
+    title: buildListingPageTitle(getCollectionPageTitle(collectionPage), seoState.page),
     description: truncateMetaDescription(
-      collection.description || `Shop ${collection.name} at PopBox Studio, an anime store in Canada. Ships across Canada.`,
+      collectionPage.description
+      || `Shop ${collectionPage.name} merch at PopBox Studio, an online anime store in Canada. Ships across Canada.`,
     ),
     path: seoState.canonicalPath,
-    noIndex: !seoState.shouldIndex || await isPastLastListingPage({ collection: collection.slug, page: seoState.page }),
+    noIndex: !seoState.shouldIndex
+      || isThinCollectionPage(collectionPage)
+      || await isPastLastListingPage({ ...getProductFilter(collectionPage), page: seoState.page }),
   });
 }
 
@@ -87,16 +96,13 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
   const params = await props.params;
   const searchParams = await props.searchParams;
   const page = parsePageParam(searchParams.page);
-  const type = parseProductTypeParam(searchParams.type);
   const sort = parseProductSortParam(searchParams.sort);
-  const selectedTags = parseTagSearchParam(searchParams.tag);
-  const serializedTags = serializeTagSearchParam(selectedTags);
   const seoState = getCollectionListingSeoState(params.slug, searchParams);
 
-  let collections: Awaited<ReturnType<typeof getPublicCollections>>;
+  let collectionPage: TCollectionPage | null;
 
   try {
-    collections = await getPublicCollections();
+    collectionPage = await findPublicCollectionPage(params.slug);
   } catch (error) {
     captureException(error, {
       tags: {
@@ -121,24 +127,22 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
       </div>
     );
   }
-  const collection = collections.find((item) => item.slug === params.slug && item.isActive);
 
-  if (!collection) {
+  if (!collectionPage) {
     notFound();
   }
 
+  // Ticking another tag widens a listing, so a tag's own page has no filters: they would add other products.
+  const hasFilters = collectionPage.kind === 'collection';
+  const type = hasFilters ? parseProductTypeParam(searchParams.type) : undefined;
+  const selectedTags = hasFilters ? parseTagSearchParam(searchParams.tag) : [];
+  const listingFilters = { tag: serializeTagSearchParam(selectedTags), type, ...getProductFilter(collectionPage) };
   let initialPage = null;
   let availableTags: ITag[] = [];
 
   const [productsResult, tagsResult] = await Promise.allSettled([
-    getPublicProductsPage({
-      collection: collection.slug,
-      page,
-      sort,
-      type,
-      tag: serializedTags,
-    }),
-    getPublicListingTags({ collection: collection.slug, tag: serializedTags, type }),
+    getPublicProductsPage({ ...listingFilters, page, sort }),
+    hasFilters ? getPublicListingTags(listingFilters) : [],
   ]);
 
   if (productsResult.status === 'fulfilled') {
@@ -149,14 +153,14 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
     availableTags = tagsResult.value;
   }
 
-  const storefrontSort: storefrontProductSort = collection.slug === 'featured'
+  const storefrontSort: storefrontProductSort = collectionPage.slug === 'featured'
     ? sort ?? 'featured'
     : sort ?? 'newest';
   const products = initialPage?.items ?? [];
   const breadcrumbs = [
     { name: 'Home', path: '/' },
-    { name: 'Products', path: '/products' },
-    { name: collection.name, path: seoState.canonicalPath },
+    { name: 'Collections', path: '/collections' },
+    { name: collectionPage.name, path: seoState.canonicalPath },
   ];
   const collectionJsonLd = seoState.shouldIndex && products.length > 0
     ? [
@@ -175,15 +179,17 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
       ) : null}
       <ProductsPageClient
         availableTags={availableTags}
-        basePath={`/collections/${collection.slug}`}
+        basePath={buildCollectionPagePath(collectionPage.slug)}
         breadcrumbs={breadcrumbs}
-        headingTitle={collection.name}
-        initialCollection={collection.slug}
+        hasFilters={hasFilters}
+        headingTitle={collectionPage.name}
+        initialCollection={collectionPage.slug}
         initialPage={initialPage}
         initialPageNumber={page}
         initialSort={storefrontSort}
         initialTags={selectedTags}
         initialType={type}
+        intro={page || COLLECTIONS_WITHOUT_INTRO.has(collectionPage.slug) ? null : collectionPage.description}
       />
     </>
   );

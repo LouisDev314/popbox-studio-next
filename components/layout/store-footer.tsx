@@ -71,6 +71,11 @@ export function StoreFooter() {
                   </Link>
                 </li>
                 <li>
+                  <Link href="/collections" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+                    Characters & Series
+                  </Link>
+                </li>
+                <li>
                   <Link href="/products" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
                     All Products
                   </Link>

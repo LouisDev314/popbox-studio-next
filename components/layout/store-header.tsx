@@ -1,22 +1,14 @@
-import { getPublicCollections, getPublicStoreBanner } from '@/lib/api/public-storefront';
+import { getPublicCollectionPages } from '@/lib/api/public-collection-pages';
+import { getPublicStoreBanner } from '@/lib/api/public-storefront';
 import { HeaderSpacer } from '@/components/layout/header-spacer';
-import { mapCollectionToNavItem } from '@/components/layout/store-navigation';
+import { COLLECTIONS_HUB_NAV_ITEM, mapCollectionToNavItem } from '@/components/layout/store-navigation';
 import { StoreHeaderClient } from '@/components/layout/store-header-client';
 
 async function getActiveCollectionNavItems() {
   try {
-    const collections = await getPublicCollections();
+    const collections = await getPublicCollectionPages();
 
-    return collections
-      .filter((collection) => collection.isActive)
-      .sort((left, right) => {
-        if (left.sortOrder !== right.sortOrder) {
-          return left.sortOrder - right.sortOrder;
-        }
-
-        return left.name.localeCompare(right.name);
-      })
-      .map(mapCollectionToNavItem);
+    return collections.length > 0 ? [...collections.map(mapCollectionToNavItem), COLLECTIONS_HUB_NAV_ITEM] : [];
   } catch {
     return [];
   }

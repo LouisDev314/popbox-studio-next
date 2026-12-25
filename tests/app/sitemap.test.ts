@@ -4,6 +4,7 @@ import type { IProductListPage } from '@/interfaces/product';
 import {
   getPublicCollections,
   getPublicProductsPage,
+  getPublicTagFacets,
 } from '@/lib/api/public-storefront';
 import { createProductCard } from '@/tests/fixtures';
 
@@ -21,6 +22,8 @@ vi.mock('next/cache', () => ({
 vi.mock('@/lib/api/public-storefront', () => ({
   getPublicCollections: vi.fn(),
   getPublicProductsPage: vi.fn(),
+  getPublicTagFacets: vi.fn(),
+  getPublicTags: vi.fn(),
 }));
 
 function createSitemapProduct(
@@ -33,7 +36,10 @@ describe('sitemap', () => {
   beforeEach(() => {
     vi.mocked(getPublicCollections).mockReset();
     vi.mocked(getPublicProductsPage).mockReset();
+    vi.mocked(getPublicTagFacets).mockReset();
+    vi.mocked(getPublicTagFacets).mockResolvedValue([]);
   });
+
   it('includes core pages, active collections, active products, deduped urls, and product lastModified', async () => {
     vi.mocked(getPublicCollections).mockResolvedValue([
       {
@@ -182,5 +188,39 @@ describe('sitemap', () => {
 
     expect((await sitemap()).some(({ url }) => url.endsWith('/partial'))).toBe(false);
     expect(getPublicProductsPage).toHaveBeenCalledTimes(2);
+  });
+
+  it('lists character, series and brand pages that have at least two products', async () => {
+    vi.mocked(getPublicCollections).mockResolvedValue([
+      { description: null, id: 'collection-1', isActive: true, name: 'Sanrio', slug: 'sanrio', sortOrder: 0 },
+    ]);
+    vi.mocked(getPublicTagFacets).mockResolvedValue([
+      { id: 'tag-1', name: 'Kuromi', slug: 'kuromi', tagType: 'character', productCount: 7 },
+      { id: 'tag-2', name: 'Digimon', slug: 'digimon', tagType: 'series', productCount: 2 },
+      { id: 'tag-3', name: 'Naruto', slug: 'naruto', tagType: 'series', productCount: 1 },
+      { id: 'tag-4', name: 'Sanrio', slug: 'sanrio', tagType: 'brand', productCount: 63 },
+      { id: 'tag-5', name: 'Plushies', slug: 'plushies', tagType: 'category', productCount: 9 },
+    ]);
+    vi.mocked(getPublicProductsPage).mockResolvedValue({ items: [], nextCursor: null });
+
+    const paths = (await sitemap()).map(({ url }) => new URL(url).pathname).filter((path) => path.startsWith('/collections'));
+
+    expect(paths).toEqual(['/collections', '/collections/sanrio', '/collections/kuromi', '/collections/digimon']);
+  });
+
+  it('lists each product’s photos at the store’s own image address', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    vi.mocked(getPublicCollections).mockResolvedValue([]);
+    vi.mocked(getPublicProductsPage).mockResolvedValue({
+      items: [createSitemapProduct({
+        slug: 'kuromi-plush',
+        images: [{ id: 'image-1', storageKey: `products/${id}/kuromi.webp`, altText: null, sortOrder: 0, url: 'https://example.com/kuromi.webp' }],
+      })],
+      nextCursor: null,
+    });
+
+    const entry = (await sitemap()).find(({ url }) => url.endsWith('/products/kuromi-plush'));
+
+    expect(entry?.images).toEqual([`https://www.popboxstudio.com/media/product-images/products/${id}/kuromi.webp`]);
   });
 });

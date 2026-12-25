@@ -9,11 +9,13 @@ import { ProductActions } from '@/components/product/product-actions';
 import { StandardProductPurchasePanel } from '@/components/product/standard-product-purchase-panel';
 import { ProductGallery } from '@/components/product/product-gallery';
 import { Breadcrumbs } from '@/components/storefront/breadcrumbs';
+import { CollectionPageLinks } from '@/components/storefront/collection-page-links';
 import {
   ProductRecommendations,
   ProductRecommendationsFallback,
 } from '@/components/product/product-recommendations';
 import { type IProduct } from '@/interfaces/product';
+import { getPublicTagPageGroups } from '@/lib/api/public-collection-pages';
 import {
   getPublicProductBySlug,
   getPublicProductRecommendations,
@@ -90,6 +92,16 @@ export async function generateMetadata(
   });
 }
 
+/** The character, series and brand pages this product is on. */
+async function getProductTagPages(product: IProduct) {
+  const groups = await getPublicTagPageGroups().catch(() => null);
+  const tagSlugs = new Set(product.tags.map((tag) => tag.slug));
+
+  return groups
+    ? [...groups.characters, ...groups.series, ...groups.brands].filter((page) => tagSlugs.has(page.slug))
+    : [];
+}
+
 function ProductUnavailableState() {
   return (
     <div className="container mx-auto px-4 py-24 text-center sm:px-6 lg:px-8">
@@ -126,7 +138,10 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
   const productDescription = product.description?.trim() || 'No description available.';
   // Reuse the request-memoized read in the Suspense child while shipping loads.
   void getPublicProductRecommendations(product.slug).catch(() => undefined);
-  const shippingSettings = await getPublicShippingSettings().catch(() => null);
+  const [shippingSettings, tagPages] = await Promise.all([
+    getPublicShippingSettings().catch(() => null),
+    getProductTagPages(product),
+  ]);
   const breadcrumbs = [
     { name: 'Home', path: '/' },
     { name: 'Products', path: '/products' },
@@ -240,6 +255,13 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
             </AccordionItem>
           ))}
         </Accordion>
+
+        {tagPages.length > 0 ? (
+          <nav aria-labelledby="product-tag-pages-heading" className="mt-8">
+            <h2 id="product-tag-pages-heading" className="mb-3 text-base font-semibold text-foreground">Shop more</h2>
+            <CollectionPageLinks pages={tagPages} />
+          </nav>
+        ) : null}
       </div>
 
       <Suspense fallback={<ProductRecommendationsFallback />}>

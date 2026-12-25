@@ -9,6 +9,7 @@ describe('session proxy matcher', () => {
     '/_next/static/chunks/app.js',
     '/_next/image?url=image&w=640&q=75',
     '/sitemap.xml',
+    '/llms.txt',
   ])('does not invoke auth middleware for %s', (url) => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
   });

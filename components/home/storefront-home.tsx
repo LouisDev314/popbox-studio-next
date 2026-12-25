@@ -1,12 +1,16 @@
+import Link from 'next/link';
 import { StorefrontBottomCta } from '@/components/home/storefront-bottom-cta';
 import { HomeProductSection } from '@/components/home/home-product-section';
 import { StorefrontFeaturedCarouselClient } from '@/components/home/storefront-featured-carousel-client';
 import { StorefrontHero } from '@/components/home/storefront-hero';
 import { StorefrontKujiBanner } from '@/components/home/storefront-kuji-banner';
 import { StorefrontWelcome } from '@/components/home/storefront-welcome';
+import { CollectionPageLinks } from '@/components/storefront/collection-page-links';
 import type { IHomepageData } from '@/interfaces/home';
+import type { TCollectionPage } from '@/lib/collection-pages';
 
 interface IStorefrontHomeProps {
+  characterPages: TCollectionPage[];
   homeData: IHomepageData;
 }
 
@@ -50,6 +54,23 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
           viewAllHref="/collections/featured"
           revealImmediatelyCount={4}
         />
+
+        {props.characterPages.length > 0 ? (
+          <section aria-labelledby="home-characters-heading" className="mb-16">
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 md:mb-6">
+              <h2 id="home-characters-heading" className="text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
+                Shop by Character
+              </h2>
+              <Link
+                href="/collections"
+                className="whitespace-nowrap text-sm font-medium underline underline-offset-3 transition-colors hover:text-foreground"
+              >
+                View All
+              </Link>
+            </div>
+            <CollectionPageLinks pages={props.characterPages} />
+          </section>
+        ) : null}
       </div>
 
       <StorefrontKujiBanner />

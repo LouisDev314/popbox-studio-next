@@ -1,12 +1,12 @@
 import type { MetadataRoute } from 'next';
 import { unstable_cache } from 'next/cache';
 import getPublicEnvConfig from '@/configs/public-env';
-import {
-  getPublicCollections,
-  getPublicProductsPage,
-} from '@/lib/api/public-storefront';
+import { getPublicCollectionPages, getPublicTagPageGroups } from '@/lib/api/public-collection-pages';
+import { getPublicProductsPage } from '@/lib/api/public-storefront';
 import { PUBLIC_SITEMAP_CACHE_TAG } from '@/lib/api/public-cache-tags';
+import { buildCollectionPagePath } from '@/lib/collection-pages';
 import { buildAbsoluteUrl } from '@/lib/seo';
+import { buildSeoProductImageUrl } from '@/lib/seo-product-images';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,6 +41,10 @@ function getStaticEntries(): MetadataRoute.Sitemap {
     createSitemapEntry('/products?type=standard', {
       changeFrequency: 'daily',
       priority: 0.85,
+    }),
+    createSitemapEntry('/collections', {
+      changeFrequency: 'weekly',
+      priority: 0.8,
     }),
     createSitemapEntry('/about', {
       changeFrequency: 'monthly',
@@ -88,14 +92,13 @@ async function buildCompleteSitemap(): Promise<MetadataRoute.Sitemap> {
   const seenUrls = new Set(entries.map((entry) => entry.url));
   const signal = AbortSignal.timeout(SITEMAP_TOTAL_TIMEOUT_MS);
   const requestOptions = { signal, timeout: SITEMAP_TIMEOUT_MS };
-  const collections = await getPublicCollections(requestOptions);
+  const [collections, tagPages] = await Promise.all([
+    getPublicCollectionPages(requestOptions),
+    getPublicTagPageGroups(requestOptions),
+  ]);
 
-  for (const collection of collections) {
-    if (!collection.isActive) {
-      continue;
-    }
-
-    const entry = createSitemapEntry(`/collections/${encodeURIComponent(collection.slug)}`, {
+  for (const page of [...collections, ...tagPages.characters, ...tagPages.series, ...tagPages.brands]) {
+    const entry = createSitemapEntry(buildCollectionPagePath(page.slug), {
       changeFrequency: 'weekly',
       priority: 0.75,
     });
@@ -119,9 +122,13 @@ async function buildCompleteSitemap(): Promise<MetadataRoute.Sitemap> {
       }
 
       const lastModified = parseLastModified(product.updatedAt);
+      const images = product.images
+        .map((image) => buildSeoProductImageUrl(image.storageKey))
+        .filter((url) => url !== null);
       const entry = createSitemapEntry(`/products/${product.slug}`, {
         changeFrequency: 'weekly',
         ...(lastModified ? { lastModified } : {}),
+        ...(images.length > 0 ? { images } : {}),
         priority: 0.8,
       });
 
@@ -147,7 +154,7 @@ async function buildCompleteSitemap(): Promise<MetadataRoute.Sitemap> {
 
 const getCachedSitemap = unstable_cache(
   buildCompleteSitemap,
-  ['storefront-sitemap-v1', getPublicEnvConfig().apiBaseUrl, getPublicEnvConfig().siteUrl],
+  ['storefront-sitemap-v2', getPublicEnvConfig().apiBaseUrl, getPublicEnvConfig().siteUrl],
   { revalidate: 3600, tags: [PUBLIC_SITEMAP_CACHE_TAG] },
 );
 

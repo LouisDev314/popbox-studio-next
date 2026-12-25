@@ -30,12 +30,13 @@ describe('AdminTagsPageClient', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'Create Tag' }));
     await user.selectOptions(dialog.getByRole('combobox', { name: 'Tag Type' }), 'series');
     await user.type(dialog.getByRole('textbox', { name: 'Name' }), 'Audit Series');
-    expect(dialog.getAllByRole('textbox')).toHaveLength(1);
+    await user.type(dialog.getByRole('textbox', { name: 'Description (optional)' }), ' Plush and kuji. ');
+    expect(dialog.getAllByRole('textbox')).toHaveLength(2);
     await user.click(dialog.getByRole('button', { name: 'Save Tag' }));
 
     await waitFor(() => expect(create).toHaveBeenCalledOnce());
     expect(create.mock.calls[0]?.[0]).toEqual({
-      name: 'Audit Series', tagType: 'series',
+      name: 'Audit Series', tagType: 'series', description: 'Plush and kuji.',
     });
   });
 
@@ -56,8 +57,23 @@ describe('AdminTagsPageClient', () => {
 
     await waitFor(() => expect(update).toHaveBeenCalledOnce());
     expect(update.mock.calls[0]?.[0]).toEqual({
-      id: tag.id, data: { name: 'Audit Category', tagType: 'category' },
+      id: tag.id, data: { name: 'Audit Category', tagType: 'category', description: null },
     });
+  });
+
+  it('keeps the saved description when only the name changes', async () => {
+    vi.mocked(QueryConfigs.fetchAdminTags).mockResolvedValue(response([{ ...tag, description: 'Saved intro.' }]));
+    const update = vi.spyOn(MutationConfigs, 'updateAdminTag').mockResolvedValue(response(tag));
+    const user = userEvent.setup();
+    renderWithProviders(<AdminTagsPageClient />);
+
+    await user.click(within(await screen.findByRole('row', { name: /Audit Series/ })).getByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Tag' }));
+    await user.type(dialog.getByRole('textbox', { name: 'Name' }), ' 2');
+    await user.click(dialog.getByRole('button', { name: 'Save Tag' }));
+
+    await waitFor(() => expect(update).toHaveBeenCalledOnce());
+    expect(update.mock.calls[0]?.[0].data).toEqual({ name: 'Audit Series 2', tagType: 'series', description: 'Saved intro.' });
   });
 
   it('says the tags could not be loaded instead of showing an empty list', async () => {

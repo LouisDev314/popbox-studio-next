@@ -8,6 +8,7 @@ import {
   getPublicShippingSettings,
   isPublicApiNotFoundError,
 } from '@/lib/api/public-storefront';
+import { getPublicTagPageGroups } from '@/lib/api/public-collection-pages';
 import type { IProduct } from '@/interfaces/product';
 
 const PRODUCT_ID = '11111111-1111-4111-8111-111111111111';
@@ -91,6 +92,10 @@ vi.mock('@/lib/api/public-storefront', () => ({
   isPublicApiNotFoundError: vi.fn(() => false),
 }));
 
+vi.mock('@/lib/api/public-collection-pages', () => ({
+  getPublicTagPageGroups: vi.fn(async () => ({ brands: [], characters: [], series: [] })),
+}));
+
 vi.mock('@/components/product/product-gallery', () => ({
   ProductGallery: () => <div data-testid="product-gallery" />,
 }));
@@ -141,6 +146,36 @@ describe('ProductDetailPage', () => {
 
     expect(getPublicShippingSettings).not.toHaveBeenCalled();
     expect(getPublicProductRecommendations).not.toHaveBeenCalled();
+  });
+
+  it('links to the character and brand pages the product is on', async () => {
+    const product = await getPublicProductBySlug('ichiban-figure');
+    vi.mocked(getPublicProductBySlug).mockResolvedValueOnce({
+      ...product,
+      tags: [
+        { id: 'tag-1', name: 'Kuromi', slug: 'kuromi', tagType: 'character' },
+        { id: 'tag-2', name: 'Naruto', slug: 'naruto', tagType: 'series' },
+      ],
+    });
+    vi.mocked(getPublicTagPageGroups).mockResolvedValueOnce({
+      brands: [{ description: null, kind: 'tag', name: 'SEGA', productCount: 3, slug: 'sega' }],
+      characters: [{ description: null, kind: 'tag', name: 'Kuromi', productCount: 7, slug: 'kuromi' }],
+      series: [],
+    });
+
+    render(await ProductDetailPage({ params: Promise.resolve({ slug: 'ichiban-figure' }) }));
+
+    const links = within(screen.getByRole('navigation', { name: 'Shop more' })).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/collections/kuromi']);
+  });
+
+  it('still shows the product when the tag pages can’t be loaded', async () => {
+    vi.mocked(getPublicTagPageGroups).mockRejectedValueOnce(new Error('Unavailable'));
+
+    render(await ProductDetailPage({ params: Promise.resolve({ slug: 'ichiban-figure' }) }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Ichiban Figure' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Shop more' })).not.toBeInTheDocument();
   });
 
   it('handles an early recommendation failure without failing product rendering', async () => {

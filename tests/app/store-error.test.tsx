@@ -6,6 +6,9 @@ import StoreRootPage from '@/app/(store)/page';
 const mocks = vi.hoisted(() => ({ captureException: vi.fn(), getPublicHomepageData: vi.fn() }));
 vi.mock('@sentry/nextjs', () => ({ captureException: mocks.captureException }));
 vi.mock('@/lib/api/public-storefront', () => ({ getPublicHomepageData: mocks.getPublicHomepageData }));
+vi.mock('@/lib/api/public-collection-pages', () => ({
+  getPublicTagPageGroups: async () => ({ brands: [], characters: [], series: [] }),
+}));
 
 describe('storefront origin failure', () => {
   it('rejects failed homepage generation instead of rendering a cacheable error success', async () => {

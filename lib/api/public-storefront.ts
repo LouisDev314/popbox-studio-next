@@ -18,6 +18,7 @@ import type {
   IProductRecommendationsResponse,
   ICollection,
   ITag,
+  ITagFacet,
   productSort,
   productType,
 } from '@/interfaces/product';
@@ -177,19 +178,34 @@ export const getPublicCollections = cache(async (
   return requestOptions ? readPublicCollections(requestOptions) : getCachedCollections();
 });
 
+async function readPublicTags<T extends ITag>(path: string, requestOptions?: PublicRequestOptions): Promise<T[]> {
+  const tags = await readPublicData<T[]>(path, requestOptions);
+  if (!Array.isArray(tags)) {
+    throw new Error('Invalid public tags response.');
+  }
+  return tags;
+}
+
 const getCachedTags = unstable_cache(
-  async (): Promise<ITag[]> => {
-    const tags = await readPublicData<ITag[]>('/api/v1/tags');
-    if (!Array.isArray(tags)) {
-      throw new Error('Invalid public tags response.');
-    }
-    return tags;
-  },
-  ['storefront-tags-v1', publicApiBaseUrl],
+  () => readPublicTags<ITag>('/api/v1/tags'),
+  ['storefront-tags-v2', publicApiBaseUrl],
   { revalidate: 300, tags: [PUBLIC_TAGS_CACHE_TAG] },
 );
 
-export const getPublicTags = cache(getCachedTags);
+export const getPublicTags = cache(async (requestOptions?: PublicRequestOptions): Promise<ITag[]> => (
+  requestOptions ? readPublicTags<ITag>('/api/v1/tags', requestOptions) : getCachedTags()
+));
+
+const getCachedTagFacets = unstable_cache(
+  () => readPublicTags<ITagFacet>('/api/v1/tags/facets'),
+  ['storefront-tag-facets-v1', publicApiBaseUrl],
+  { revalidate: 300, tags: [PUBLIC_TAGS_CACHE_TAG] },
+);
+
+/** Every tag with active products, and how many it has across the whole store. */
+export const getPublicTagFacets = cache(async (requestOptions?: PublicRequestOptions): Promise<ITagFacet[]> => (
+  requestOptions ? readPublicTags<ITagFacet>('/api/v1/tags/facets', requestOptions) : getCachedTagFacets()
+));
 
 /**
  * Filter options for one listing: only tags that have products there, with counts. Falls back to the

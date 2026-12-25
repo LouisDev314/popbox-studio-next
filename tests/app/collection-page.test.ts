@@ -4,7 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CollectionSlugPage, { generateMetadata } from '@/app/(store)/collections/[slug]/page';
 import CollectionLayout from '@/app/(store)/collections/[slug]/layout';
 import ProductsPageClient from '@/app/(store)/products/products-page-client';
-import { getPublicApiErrorStatus, getPublicCollections, getPublicProductsPage, getPublicListingTags, isPastLastListingPage } from '@/lib/api/public-storefront';
+import {
+  getPublicApiErrorStatus,
+  getPublicCollections,
+  getPublicListingTags,
+  getPublicProductsPage,
+  getPublicTagFacets,
+  getPublicTags,
+  isPastLastListingPage,
+} from '@/lib/api/public-storefront';
 
 const navigationMocks = vi.hoisted(() => ({
   notFound: vi.fn(() => {
@@ -21,15 +29,21 @@ vi.mock('@/lib/api/public-storefront', () => ({
   getPublicCollections: vi.fn(),
   getPublicProductsPage: vi.fn(),
   getPublicListingTags: vi.fn(),
+  getPublicTagFacets: vi.fn(),
+  getPublicTags: vi.fn(),
   isPastLastListingPage: vi.fn(),
 }));
 
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }));
 vi.mock('@/app/(store)/products/products-page-client', () => ({ default: vi.fn(() => null) }));
 
+const KUROMI = { id: 'kuromi-id', name: 'Kuromi', slug: 'kuromi', tagType: 'character', description: 'Kuromi plush and keychains.' };
+
 describe('collection page metadata', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getPublicTags).mockResolvedValue([]);
+    vi.mocked(getPublicTagFacets).mockResolvedValue([]);
   });
 
   it('terminates metadata resolution for inactive or missing collections', async () => {
@@ -133,5 +147,74 @@ describe('collection page metadata', () => {
     expect(ProductsPageClient).toHaveBeenCalledWith(expect.objectContaining({
       availableTags: [], initialPage: { items: [], nextCursor: null }, initialType: 'kuji', initialSort: 'price_asc', initialTags: ['anime'],
     }), undefined);
+  });
+
+  describe('character, series and brand pages', () => {
+    beforeEach(() => {
+      vi.mocked(getPublicCollections).mockResolvedValue([]);
+      vi.mocked(getPublicTags).mockResolvedValue([KUROMI]);
+      vi.mocked(getPublicTagFacets).mockResolvedValue([{ ...KUROMI, productCount: 7 }]);
+      vi.mocked(getPublicProductsPage).mockResolvedValue({ items: [], nextCursor: null });
+    });
+
+    const getMetadata = (searchParams = {}) => generateMetadata({
+      params: Promise.resolve({ slug: 'kuromi' }),
+      searchParams: Promise.resolve(searchParams),
+    });
+
+    it('describes the page with the tag’s own intro', async () => {
+      const metadata = await getMetadata();
+
+      expect(metadata.title).toBe('Kuromi Merch in Canada');
+      expect(metadata.description).toBe('Kuromi plush and keychains.');
+      expect(metadata.robots).toMatchObject({ index: true });
+    });
+
+    it('keeps a page with one product out of search results', async () => {
+      vi.mocked(getPublicTagFacets).mockResolvedValue([{ ...KUROMI, productCount: 1 }]);
+
+      expect((await getMetadata()).robots).toMatchObject({ index: false });
+    });
+
+    it('stays in search results while the product counts can’t be loaded', async () => {
+      vi.mocked(getPublicTagFacets).mockRejectedValue(new Error('Unavailable'));
+
+      expect((await getMetadata()).robots).toMatchObject({ index: true });
+    });
+
+    it('finds a new tag that only the product counts list so far', async () => {
+      vi.mocked(getPublicTags).mockResolvedValue([]);
+
+      expect((await getMetadata()).title).toBe('Kuromi Merch in Canada');
+    });
+
+    it('has no page for a category tag', async () => {
+      vi.mocked(getPublicTags).mockResolvedValue([{ ...KUROMI, tagType: 'category' }]);
+
+      await expect(getMetadata()).rejects.toThrow('NEXT_NOT_FOUND');
+    });
+
+    it('lists the tag’s products without filters and ignores filter params', async () => {
+      render(await CollectionSlugPage({
+        params: Promise.resolve({ slug: 'kuromi' }),
+        searchParams: Promise.resolve({ sort: 'price_asc', tag: 'anime', type: 'kuji' }),
+      }));
+
+      expect(getPublicProductsPage).toHaveBeenCalledWith(expect.objectContaining({ sort: 'price_asc', tag: 'kuromi' }));
+      expect(vi.mocked(getPublicProductsPage).mock.calls[0]?.[0]).not.toMatchObject({ type: 'kuji' });
+      expect(getPublicListingTags).not.toHaveBeenCalled();
+      expect(ProductsPageClient).toHaveBeenCalledWith(expect.objectContaining({
+        hasFilters: false, headingTitle: 'Kuromi', initialTags: [], intro: 'Kuromi plush and keychains.',
+      }), undefined);
+    });
+
+    it('shows the intro on the first page only', async () => {
+      render(await CollectionSlugPage({
+        params: Promise.resolve({ slug: 'kuromi' }),
+        searchParams: Promise.resolve({ page: '2' }),
+      }));
+
+      expect(vi.mocked(ProductsPageClient).mock.calls[0]?.[0].intro).toBeFalsy();
+    });
   });
 });

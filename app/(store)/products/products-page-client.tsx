@@ -7,7 +7,7 @@ import { IProductListPage, ITag, productType } from '@/interfaces/product';
 import { getStorefrontSortHref, isFeaturedSortAvailable } from '@/components/layout/store-navigation';
 import { Breadcrumbs } from '@/components/storefront/breadcrumbs';
 import { ProductGridDense, ProductGridDenseSkeleton } from '@/components/product/product-grid-dense';
-import { FILTERED_PRODUCT_IMAGE_SIZES } from '@/components/product/product-tile-dense';
+import { DENSE_PRODUCT_IMAGE_SIZES, FILTERED_PRODUCT_IMAGE_SIZES } from '@/components/product/product-tile-dense';
 import { FilterPanelContent } from '@/components/product/filter-panel-content';
 import { ProductFilterSidebar } from '@/components/product/product-filter-sidebar';
 import { Button } from '@/components/ui/button';
@@ -40,6 +40,8 @@ interface IProductsPageClientProps {
   availableTags: ITag[];
   basePath?: string;
   breadcrumbs: TBreadcrumbItem[];
+  /** False for a listing that filters can't narrow, such as one character's page. */
+  hasFilters?: boolean;
   headingTitle?: string;
   initialCollection?: string;
   initialPage: IProductListPage | null;
@@ -47,9 +49,11 @@ interface IProductsPageClientProps {
   initialSort: storefrontProductSort;
   initialTags: string[];
   initialType?: productType;
+  intro?: string | null;
 }
 
 interface IProductsResultsProps {
+  imageSizes: string;
   isInitialError: boolean;
   listId: string;
   listName: string;
@@ -119,6 +123,12 @@ function resolveProductsListId(props: Pick<IProductsPageClientProps, 'initialCol
   return 'catalog_all_products';
 }
 
+function getListingLayout(hasFilters = true) {
+  return hasFilters
+    ? { gridClassName: 'grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-10', hasFilters, imageSizes: FILTERED_PRODUCT_IMAGE_SIZES }
+    : { gridClassName: undefined, hasFilters, imageSizes: DENSE_PRODUCT_IMAGE_SIZES };
+}
+
 // Backend default page size (popbox-studio-node DEFAULT_LIMIT) — a full page of tiles fills any viewport.
 const LISTING_PAGE_SIZE = 20;
 
@@ -164,7 +174,7 @@ function ProductsResults(props: IProductsResultsProps) {
       products={props.products}
       priorityCount={3}
       list={{ id: props.listId, name: props.listName }}
-      sizes={FILTERED_PRODUCT_IMAGE_SIZES}
+      sizes={props.imageSizes}
     />
   );
 }
@@ -247,6 +257,7 @@ function ProductsListingSection(props: IProductsListingSectionProps) {
         </div>
       ) : (
         <ProductsResults
+          imageSizes={props.imageSizes}
           isInitialError={props.isInitialError}
           listId={props.listId}
           listName={props.listName}
@@ -266,6 +277,27 @@ function ProductsListingSection(props: IProductsListingSectionProps) {
         />
       ) : null}
     </section>
+  );
+}
+
+function ListingHeading(props: Pick<IProductsPageClientProps, 'initialCollection' | 'initialType' | 'intro'> & { title: string }) {
+  return (
+    <div className="max-w-3xl">
+      <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-[2.75rem]">
+        {props.title}
+      </h1>
+      {props.intro ? (
+        <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">{props.intro}</p>
+      ) : null}
+      {props.initialType === 'kuji' && !props.initialCollection ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          New to Kuji?{' '}
+          <Link href="/ichiban-kuji" className="font-medium text-foreground underline-offset-4 hover:underline">
+            See how it works
+          </Link>
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -470,6 +502,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const selectedSortLabel =
     sortItems.find((item) => item.value === props.initialSort)?.label ?? sortItems[0].label;
   const pageTitle = resolveProductsPageTitle(props);
+  const layout = getListingLayout(props.hasFilters);
   const listId = resolveProductsListId(props);
   const toolbarControlClassName =
     'h-11 rounded-full border-border/70 bg-background/95 px-4 text-sm font-medium text-foreground shadow-[0_10px_30px_-20px_rgba(15,23,42,0.35)]';
@@ -478,38 +511,33 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
     <div className="container mx-auto w-full px-4 pt-4 pb-8 sm:px-6 sm:pt-6 lg:px-8">
       <Breadcrumbs items={props.breadcrumbs} className="mb-4" />
       <div className="mb-6 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-        <div className="max-w-3xl">
-          <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-[2.75rem]">
-            {pageTitle}
-          </h1>
-          {props.initialType === 'kuji' && !props.initialCollection ? (
-            <p className="mt-2 text-sm text-muted-foreground">
-              New to Kuji?{' '}
-              <Link href="/ichiban-kuji" className="font-medium text-foreground underline-offset-4 hover:underline">
-                See how it works
-              </Link>
-            </p>
-          ) : null}
-        </div>
+        <ListingHeading
+          initialCollection={props.initialCollection}
+          initialType={props.initialType}
+          intro={props.intro}
+          title={pageTitle}
+        />
 
         <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
-          <Button
-            type="button"
-            variant="outline"
-            className={`lg:hidden ${toolbarControlClassName}`}
-            aria-haspopup="dialog"
-            ref={filtersButtonRef}
-            aria-expanded={isFiltersOpen}
-            onClick={handleOpenFilters}
-          >
-            <SlidersHorizontal className="mr-2 h-4 w-4" />
-            Filters
-            {appliedFilterCount > 0 ? (
-              <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-foreground">
-                {appliedFilterCount}
-              </span>
-            ) : null}
-          </Button>
+          {layout.hasFilters ? (
+            <Button
+              type="button"
+              variant="outline"
+              className={cn('lg:hidden', toolbarControlClassName)}
+              aria-haspopup="dialog"
+              ref={filtersButtonRef}
+              aria-expanded={isFiltersOpen}
+              onClick={handleOpenFilters}
+            >
+              <SlidersHorizontal className="mr-2 h-4 w-4" />
+              Filters
+              {appliedFilterCount > 0 ? (
+                <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-foreground">
+                  {appliedFilterCount}
+                </span>
+              ) : null}
+            </Button>
+          ) : null}
           <Select
             id="products-sort-select"
             value={props.initialSort}
@@ -539,22 +567,25 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
         </div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-10">
-        <div className="hidden lg:block">
-          <ProductFilterSidebar
-            availableTags={props.availableTags}
-            selectedTags={optimisticDesktopTags}
-            selectedType={optimisticDesktopType}
-            onClearAll={handleClearAllFilters}
-            onTagToggle={handleTagToggle}
-            onTypeChange={handleTypeChange}
-          />
-        </div>
+      <div className={layout.gridClassName}>
+        {layout.hasFilters ? (
+          <div className="hidden lg:block">
+            <ProductFilterSidebar
+              availableTags={props.availableTags}
+              selectedTags={optimisticDesktopTags}
+              selectedType={optimisticDesktopType}
+              onClearAll={handleClearAllFilters}
+              onTagToggle={handleTagToggle}
+              onTypeChange={handleTypeChange}
+            />
+          </div>
+        ) : null}
 
         <ProductsListingSection
           buildPageHref={buildPageHref}
           currentPage={currentPage}
           hasActiveFilters={hasActiveFilters}
+          imageSizes={layout.imageSizes}
           isInitialError={isInitialError}
           isRoutePending={isRoutePending}
           listId={listId}
