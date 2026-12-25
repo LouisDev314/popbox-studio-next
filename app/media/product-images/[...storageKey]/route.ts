@@ -1,6 +1,7 @@
 import axios from 'axios';
 import {
   buildSupabaseProductImageUrl,
+  getRenamedProductImagePath,
   validateProductImageStorageKey,
 } from '@/lib/seo-product-images';
 
@@ -12,6 +13,8 @@ const PRODUCT_IMAGE_ALLOWED_MIME_TYPES = new Set([
 ]);
 const PRODUCT_IMAGE_MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 const PRODUCT_IMAGE_REQUEST_TIMEOUT_MS = 5000;
+// Supabase Storage answers 400, not 404, when a file doesn't exist.
+const MISSING_IMAGE_STATUSES = new Set([400, 404]);
 
 type ProductImageRouteContext = {
   params: Promise<{
@@ -50,6 +53,17 @@ function buildResponseHeaders(
   return headers;
 }
 
+function buildMissingImageResponse(storageKey: string): Response {
+  const renamedPath = getRenamedProductImagePath(storageKey);
+
+  return renamedPath
+    ? new Response(null, {
+      headers: { 'Cache-Control': 'public, max-age=86400', Location: renamedPath },
+      status: 308,
+    })
+    : new Response(null, { status: 404 });
+}
+
 async function proxyProductImage(
   method: 'GET' | 'HEAD',
   context: ProductImageRouteContext,
@@ -81,6 +95,10 @@ async function proxyProductImage(
       timeout: PRODUCT_IMAGE_REQUEST_TIMEOUT_MS,
       validateStatus: () => true,
     });
+
+    if (MISSING_IMAGE_STATUSES.has(upstreamResponse.status)) {
+      return buildMissingImageResponse(storageKey);
+    }
 
     if (upstreamResponse.status !== 200) {
       return new Response(null, { status: upstreamResponse.status });

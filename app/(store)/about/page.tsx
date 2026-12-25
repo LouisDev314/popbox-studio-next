@@ -1,80 +1,67 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { createPageMetadata } from '@/lib/seo';
-
-const PAGE_TITLE = 'About the Store';
-const PAGE_DESCRIPTION =
-  'PopBox Studio is an anime store in Canada for fans shopping anime merch, anime figures, Ichiban Kuji, and fun anime gifts.';
+import { getPublicShippingSettings } from '@/lib/api/public-storefront';
+import { createPageMetadata, PROCESSING_DAYS, SUPPORT_EMAIL, TRANSIT_DAYS } from '@/lib/seo';
+import { formatPrice } from '@/lib/utils';
 
 const whatWeSell = [
   {
-    title: 'Anime figures',
-    description:
-      'From prize figures to standout favorites, we keep anime figures front and center.',
-  },
-  {
-    title: 'Plushies and gifts',
-    description:
-      'Cute plushies, small extras, and anime gifts that are easy to grab for yourself or someone else.',
-  },
-  {
     title: 'Ichiban Kuji',
+    href: '/products?type=kuji',
+    linkLabel: 'Shop Ichiban Kuji',
     description:
-      'Ichiban Kuji is a big part of the shop, with prize items and drops that bring a little hype to every browse.',
+      'Prize draws from Japan where every ticket wins. Prizes range from figures and plush to towels and acrylic stands, and each page shows what is left.',
+  },
+  {
+    title: 'Plush',
+    href: '/collections/plush',
+    linkLabel: 'Shop plush',
+    description:
+      'Plush of characters from Sanrio, Chiikawa, Honkai: Star Rail and other series, from palm-sized mascots to bigger sitting plush.',
+  },
+  {
+    title: 'Keychains and charms',
+    href: '/collections/keychains-charms',
+    linkLabel: 'Shop keychains',
+    description:
+      'Mascot keychains, bag charms and mascot holders, with a lot of Hello Kitty, My Melody and Kuromi.',
   },
 ];
 
-const reasonsToShop = [
-  'The shop stays focused, so you are not digging through a giant wall of random stuff.',
-  'Products, types, collections, and search are easy to use whether you know what you want or are just browsing.',
-  'It feels like an anime store made by people who actually like anime merch.',
-];
-
-const trustPoints = [
-  {
-    title: 'Easy to browse',
-    description:
-      'The goal is simple: make it easy to spot the good stuff fast, without the page feeling packed or messy.',
-  },
-  {
-    title: 'Help is clear',
-    description:
-      'If you need shipping info, order help, or a quick answer, the support and policy pages are easy to find.',
-  },
-  {
-    title: 'Built for fans',
-    description:
-      'This anime store is for fans, gift shoppers, and anyone chasing a fun find from their favorite series.',
-  },
-];
+const linkClassName = 'font-medium text-foreground underline-offset-4 hover:underline';
 
 export const metadata: Metadata = createPageMetadata({
-  title: PAGE_TITLE,
-  description: PAGE_DESCRIPTION,
+  absoluteTitle: 'About PopBox Studio | Anime Store in Calgary, Canada',
+  description:
+    'PopBox Studio is an online anime store in Calgary, Alberta. We sell authentic Ichiban Kuji, plush, keychains and Sanrio merch, and ship across Canada.',
   path: '/about',
 });
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const shipping = await getPublicShippingSettings().catch(() => null);
+  const facts = [
+    { label: 'Based in', value: 'Calgary, Alberta' },
+    { label: 'Ships to', value: 'Every province and territory in Canada' },
+    { label: 'Sells', value: 'Ichiban Kuji, plush, keychains and anime merch' },
+    { label: 'Email', value: SUPPORT_EMAIL },
+  ];
+
   return (
     <div className="bg-background">
-      <section className="relative border-b border-border/60">
-        <div className="container relative z-10 mx-auto px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+      <section className="border-b border-border/60">
+        <div className="container mx-auto px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
           <div className="grid gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)] lg:items-end">
             <div className="max-w-3xl">
-              <p className="inline-flex rounded-full border border-border/70 bg-background/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground backdrop-blur-sm">
+              <p className="text-sm font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                 About PopBox Studio
               </p>
-              <h1 className="mt-5 text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-                An anime store built for fun finds, good picks, and Ichiban Kuji hype.
+              <h1 className="mt-5 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
+                Anime merch and Ichiban Kuji, shipped from Calgary to all of Canada
               </h1>
               <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-                PopBox Studio is an anime store for people who want cool anime merch without
-                digging through endless clutter.
-              </p>
-              <p className="mt-3 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-                You will find anime figures, plushies, anime gifts, and Ichiban Kuji picks in
-                one clean place.
+                PopBox Studio is a small online store for anime fans in Canada. We sell authentic Ichiban Kuji,
+                plush, keychains and character goods from Sanrio, Chiikawa, Honkai: Star Rail and more.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="lg" className="rounded-full px-8">
@@ -86,86 +73,36 @@ export default function AboutPage() {
               </div>
             </div>
 
-            <aside className="rounded-4xl border border-border/70 bg-background p-6 shadow-sm sm:p-7">
-              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                Why people shop here
-              </p>
-              <ul className="mt-5 space-y-4">
-                <li className="border-b border-border/60 pb-4">
-                  <p className="text-base font-semibold text-foreground">Good stuff, less noise</p>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    The shop stays focused so browsing feels quick and easy.
-                  </p>
-                </li>
-                <li className="border-b border-border/60 pb-4">
-                  <p className="text-base font-semibold text-foreground">Anime first</p>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    Anime figures, merch, and Ichiban Kuji are the heart of the store.
-                  </p>
-                </li>
-                <li>
-                  <p className="text-base font-semibold text-foreground">Simple help</p>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    When you need answers, the support pages are easy to reach.
-                  </p>
-                </li>
-              </ul>
-            </aside>
+            <dl className="rounded-4xl border border-border/70 bg-background p-6 shadow-sm sm:p-7">
+              {facts.map((fact) => (
+                <div key={fact.label} className="border-b border-border/60 py-4 first:pt-0 last:border-b-0 last:pb-0">
+                  <dt className="text-sm text-muted-foreground">{fact.label}</dt>
+                  <dd className="mt-1 text-base font-semibold wrap-anywhere text-foreground">
+                    {fact.value === SUPPORT_EMAIL ? (
+                      <a href={`mailto:${SUPPORT_EMAIL}`} className="underline-offset-4 hover:underline">{SUPPORT_EMAIL}</a>
+                    ) : fact.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </div>
       </section>
 
-      <section className="container mx-auto px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-16">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-              Who we are
-            </p>
-            <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              A small anime store with a clear vibe.
-            </h2>
-          </div>
-          <div className="max-w-2xl space-y-4 text-base leading-7 text-muted-foreground">
-            <p>
-              PopBox Studio is for anime fans, casual buyers, and anyone looking for a fun gift
-              that does not feel random.
-            </p>
-            <p>
-              We keep the mix simple: anime merch, anime figures, plushies, and Ichiban Kuji in
-              one place that feels easy to shop.
-            </p>
-            <p>
-              It is the kind of anime store where you can scroll for five minutes and actually
-              find something you want.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="border-y border-border/60 bg-muted/20">
+      <section className="border-b border-border/60 bg-muted/20">
         <div className="container mx-auto px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-          <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-              What we sell
-            </p>
-            <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              The stuff people actually come for.
-            </h2>
-            <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground">
-              The lineup stays tight so the page feels fun to browse, not like homework.
-            </p>
-          </div>
-
-          <div className="mt-10 grid gap-6 lg:grid-cols-3">
+          <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">What we sell</h2>
+          <div className="mt-8 grid gap-6 lg:grid-cols-3">
             {whatWeSell.map((item) => (
               <section
                 key={item.title}
-                className="rounded-[1.75rem] border border-border/70 bg-background/85 p-6 shadow-sm"
+                className="flex flex-col rounded-[1.75rem] border border-border/70 bg-background p-6 shadow-sm"
               >
-                <h3 className="text-xl font-semibold tracking-tight text-foreground">
-                  {item.title}
-                </h3>
-                <p className="mt-3 text-sm leading-7 text-muted-foreground">{item.description}</p>
+                <h3 className="text-xl font-semibold tracking-tight text-foreground">{item.title}</h3>
+                <p className="mt-3 flex-1 text-sm leading-7 text-muted-foreground">{item.description}</p>
+                <p className="mt-4 text-sm">
+                  <Link href={item.href} className={linkClassName}>{item.linkLabel}</Link>
+                </p>
               </section>
             ))}
           </div>
@@ -173,106 +110,42 @@ export default function AboutPage() {
       </section>
 
       <section className="container mx-auto px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
+        <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-              Why shop with us
-            </p>
-            <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              Easy to shop from the first click.
-            </h2>
-          </div>
-          <div className="space-y-5">
-            {reasonsToShop.map((reason) => (
-              <div
-                key={reason}
-                className="rounded-3xl border border-border/70 bg-background px-5 py-5 shadow-sm"
-              >
-                <p className="text-base leading-7 text-foreground">{reason}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="border-y border-border/60 bg-muted/20">
-        <div className="container mx-auto px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:items-center">
-            <div className="max-w-2xl">
-              <p className="text-sm font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                Ichiban Kuji
-              </p>
-              <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                Ichiban Kuji is not tucked away here.
-              </h2>
-            </div>
-            <div className="max-w-2xl space-y-4 text-base leading-7 text-muted-foreground">
+            <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">How shipping works</h2>
+            <div className="mt-4 space-y-4 text-base leading-7 text-muted-foreground">
               <p>
-                Ichiban Kuji has its own kind of energy. Part of the fun is the prize format, the
-                surprise, and the rush of seeing what is in a set.
+                We only ship within Canada. Orders usually leave within {PROCESSING_DAYS.min}–{PROCESSING_DAYS.max} business
+                days, and most arrive {TRANSIT_DAYS.min}–{TRANSIT_DAYS.max} business days after that.
               </p>
+              {shipping ? (
+                <p>
+                  Shipping is a flat {formatPrice(shipping.flatShippingCents, shipping.currency)}. It is free from{' '}
+                  {formatPrice(shipping.calgaryFreeShippingThresholdCents, shipping.currency)} in Calgary,{' '}
+                  {formatPrice(shipping.albertaFreeShippingThresholdCents, shipping.currency)} in the rest of Alberta and{' '}
+                  {formatPrice(shipping.freeShippingThresholdCents, shipping.currency)} everywhere else in Canada.
+                </p>
+              ) : null}
               <p>
-                That is why it has a real place in the shop, right alongside anime figures and the
-                rest of our anime merch.
+                All sales are final, unless we send you the wrong item. The{' '}
+                <Link href="/legal/shipping-returns" className={linkClassName}>Shipping &amp; Returns</Link> page has the details.
               </p>
             </div>
           </div>
-        </div>
-      </section>
 
-      <section className="container mx-auto px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-        <div className="grid gap-6 lg:grid-cols-3">
-          {trustPoints.map((item) => (
-            <section
-              key={item.title}
-              className="rounded-[1.75rem] border border-border/70 bg-background p-6 shadow-sm"
-            >
-              <h2 className="text-xl font-semibold tracking-tight text-foreground">{item.title}</h2>
-              <p className="mt-3 text-sm leading-7 text-muted-foreground">{item.description}</p>
-            </section>
-          ))}
-        </div>
-
-        <div className="mt-12 rounded-4xl border border-border/70 bg-muted/20 p-7 sm:p-8">
-          <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Questions before you order?
-          </h2>
-          <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground">
-            If you want a quick answer before buying, check the{' '}
-            <Link href="/faq" className="font-medium text-foreground underline-offset-4 hover:underline">
-              FAQ
-            </Link>{' '}
-            or send us a message through the{' '}
-            <Link href="/contact" className="font-medium text-foreground underline-offset-4 hover:underline">
-              contact page
-            </Link>
-            .
-          </p>
-        </div>
-      </section>
-
-      <section className="pb-16 sm:pb-20">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-[2.25rem] border border-border/70 bg-card px-6 py-10 shadow-sm sm:px-8 sm:py-12 lg:px-12">
-            <div className="max-w-3xl">
-              <p className="text-sm font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                Keep exploring
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">New to Ichiban Kuji?</h2>
+            <div className="mt-4 space-y-4 text-base leading-7 text-muted-foreground">
+              <p>
+                You buy a ticket, reveal it online, and we ship the prize you won. Our{' '}
+                <Link href="/ichiban-kuji" className={linkClassName}>Ichiban Kuji guide</Link> explains prize tiers and the
+                Last One Prize.
               </p>
-              <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                Find your next favorite anime pick.
-              </h2>
-              <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
-                Browse anime merch, anime figures, anime gifts, and Ichiban Kuji without the usual
-                mess.
+              <p>
+                For anything else, check the <Link href="/faq" className={linkClassName}>FAQ</Link> or{' '}
+                <Link href="/contact" className={linkClassName}>send us a message</Link>. You can also ask us to stock a
+                series you like.
               </p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Button asChild size="lg" className="rounded-full px-8">
-                  <Link href="/products">Browse the anime store</Link>
-                </Button>
-                <Button asChild variant="outline" size="lg" className="rounded-full px-8">
-                  <Link href="/collections/featured">See featured picks</Link>
-                </Button>
-              </div>
             </div>
           </div>
         </div>

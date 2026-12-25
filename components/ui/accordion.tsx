@@ -54,6 +54,7 @@ function AccordionTrigger({
   );
 }
 
+// Closed panels stay in the page, hidden by CSS, so search engines and AI crawlers can read them without clicking.
 function AccordionContent({
                             className,
                             children,
@@ -62,16 +63,20 @@ function AccordionContent({
   return (
     <AccordionPrimitive.Panel
       data-slot="accordion-content"
-      className="overflow-hidden data-open:animate-accordion-down data-closed:animate-accordion-up"
+      keepMounted
+      hidden={false}
+      className="invisible grid grid-rows-[0fr] transition-[grid-template-rows,visibility] duration-200 ease-out data-open:visible data-open:grid-rows-[1fr] motion-reduce:transition-none"
       {...props}
     >
-      <div
-        className={cn(
-          'px-6 pb-6 text-base leading-8 text-muted-foreground',
-          className,
-        )}
-      >
-        {children}
+      <div className="min-h-0 overflow-hidden">
+        <div
+          className={cn(
+            'px-6 pb-6 text-base leading-8 text-muted-foreground',
+            className,
+          )}
+        >
+          {children}
+        </div>
       </div>
     </AccordionPrimitive.Panel>
   );

@@ -73,7 +73,7 @@ export function ProductGallery(props: IProductGalleryProps) {
                   {loadedSlides.has(index) || index === activeIndex ? (
                     <StorefrontImage
                       src={image.url}
-                      alt={getProductImageAltText(props.product.name, image.altText)}
+                      alt={getProductImageAltText(props.product.name, image.altText, index + 1)}
                       label={props.product.name}
                       priority={props.priority && index === initialIndex}
                       sizes={MAIN_IMAGE_SIZES}
@@ -121,7 +121,7 @@ export function ProductGallery(props: IProductGalleryProps) {
                 <span className="hidden h-full w-full md:block">
                   <StorefrontImage
                     src={image.url}
-                    alt={getProductImageAltText(props.product.name, image.altText)}
+                    alt={getProductImageAltText(props.product.name, image.altText, index + 1)}
                     label={props.product.name}
                     sizes="96px"
                   />

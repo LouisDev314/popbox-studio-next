@@ -13,7 +13,7 @@ import {
 export const metadata: Metadata = {
   metadataBase: new URL(getPublicEnvConfig().siteUrl),
   title: {
-    default: 'PopBox Studio | Anime Merchandise, Collectibles & Ichiban Kuji',
+    default: 'PopBox Studio | Anime Merch & Ichiban Kuji in Canada',
     template: '%s | PopBox Studio',
   },
   description: DEFAULT_SITE_DESCRIPTION,

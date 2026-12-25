@@ -1,12 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { KujiPrizeTrio } from '@/components/kuji/kuji-prize-trio';
+import { ProductGridDense } from '@/components/product/product-grid-dense';
 import { Button } from '@/components/ui/button';
+import { getPublicProductsPage } from '@/lib/api/public-storefront';
 import { createPageMetadata } from '@/lib/seo';
 
-const PAGE_TITLE = 'What\'s Ichiban Kuji?';
+const PAGE_TITLE = 'What Is Ichiban Kuji? How It Works';
 const PAGE_DESCRIPTION =
-  'Introducing how Ichiban Kuji works, why people like it, and what to check when shopping Kuji releases at PopBox Studio.';
+  'Ichiban Kuji (一番くじ) is a prize draw from Japan where every ticket wins. See how tickets, prize tiers and the Last One Prize work, and how to buy in Canada.';
+const CURRENT_KUJI_COUNT = 4;
 
 const howItWorks = [
   {
@@ -41,13 +44,40 @@ const goodToKnow = [
   'Your draws stay in your order details, and in Kuji History when you\'re signed in.',
 ];
 
+const questions = [
+  {
+    question: 'What does 一番くじ mean?',
+    answer:
+      '一番 (ichiban) means “number one” and くじ (kuji) means a lottery or draw. In Chinese it is usually called 一番賞. In English, both are simply called Ichiban Kuji.',
+  },
+  {
+    question: 'Are all kuji Ichiban Kuji?',
+    answer:
+      'No. Ichiban Kuji is the brand run by Bandai Spirits. Other companies make their own, such as SEGA Lucky Kuji. They work much the same way: one ticket, one prize.',
+  },
+  {
+    question: 'How much does a ticket cost?',
+    answer:
+      'Each release sets its own ticket price, shown on its page. Shipping is added at checkout, and one order can mix tickets with other merch.',
+  },
+  {
+    question: 'Can I buy Ichiban Kuji in Canada?',
+    answer:
+      'Yes. PopBox Studio sells tickets online and ships the prizes from Calgary to every province and territory.',
+  },
+];
+
 export const metadata: Metadata = createPageMetadata({
   title: PAGE_TITLE,
   description: PAGE_DESCRIPTION,
   path: '/ichiban-kuji',
 });
 
-export default function IchibanKujiPage() {
+export default async function IchibanKujiPage() {
+  // The guide still works without this row, so a failed request only hides it.
+  const kujiPage = await getPublicProductsPage({ type: 'kuji' }).catch(() => null);
+  const currentKuji = (kujiPage?.items ?? []).filter((product) => !product.isSoldOut).slice(0, CURRENT_KUJI_COUNT);
+
   return (
     <div className="bg-background">
       <section className="border-b border-border/60">
@@ -135,12 +165,37 @@ export default function IchibanKujiPage() {
               </p>
             </div>
 
-            <div className="border-t border-border/70 pt-6">
-              <Button asChild size="lg" className="w-full rounded-full px-7 sm:w-auto">
-                <Link href="/products?type=kuji">Browse Kuji releases</Link>
-              </Button>
-            </div>
           </div>
+        </div>
+      </section>
+
+      <section className="container mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <h2 className="text-2xl font-semibold tracking-tight text-foreground">Common questions</h2>
+        <dl className="mt-6 space-y-6">
+          {questions.map((item) => (
+            <div key={item.question} className="border-t border-border/70 pt-5">
+              <dt className="text-lg font-semibold tracking-tight text-foreground">{item.question}</dt>
+              <dd className="mt-2 break-keep text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">{item.answer}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className="container mx-auto px-4 pb-16 sm:px-6 lg:px-8">
+        {currentKuji.length > 0 ? (
+          <>
+            <h2 className="mb-6 text-2xl font-semibold tracking-tight text-foreground">Kuji you can draw now</h2>
+            <ProductGridDense
+              products={currentKuji}
+              priorityCount={0}
+              list={{ id: 'kuji_guide', name: 'Kuji guide' }}
+            />
+          </>
+        ) : null}
+        <div className="mt-8 flex justify-center">
+          <Button asChild size="lg" className="w-full rounded-full px-7 sm:w-auto">
+            <Link href="/products?type=kuji">Browse all Kuji releases</Link>
+          </Button>
         </div>
       </section>
     </div>

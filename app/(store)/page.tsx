@@ -6,18 +6,15 @@ import {
   buildWebsiteJsonLd,
   createPageMetadata,
   serializeJsonLd,
-  truncateMetaDescription,
 } from '@/lib/seo';
 
 export const revalidate = 300;
 
-const HOME_PAGE_DESCRIPTION = truncateMetaDescription(
-  'Shop PopBox Studio for anime merchandise, collectibles, figures, plushies, cards, gifts, and Ichiban Kuji online from an anime store in Canada.',
-  165,
-);
+const HOME_PAGE_DESCRIPTION =
+  'Shop anime merch and Ichiban Kuji online in Canada: plush, keychains and character goods from Sanrio, Chiikawa, Honkai: Star Rail and more.';
 
 export const metadata: Metadata = createPageMetadata({
-  absoluteTitle: 'PopBox Studio | Anime Merchandise, Collectibles & Ichiban Kuji',
+  absoluteTitle: 'PopBox Studio | Anime Merch & Ichiban Kuji in Canada',
   description: HOME_PAGE_DESCRIPTION,
   path: '/',
 });

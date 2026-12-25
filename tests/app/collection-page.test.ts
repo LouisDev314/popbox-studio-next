@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CollectionSlugPage, { generateMetadata } from '@/app/(store)/collections/[slug]/page';
 import CollectionLayout from '@/app/(store)/collections/[slug]/layout';
 import ProductsPageClient from '@/app/(store)/products/products-page-client';
-import { getPublicApiErrorStatus, getPublicCollections, getPublicProductsPage, getPublicListingTags } from '@/lib/api/public-storefront';
+import { getPublicApiErrorStatus, getPublicCollections, getPublicProductsPage, getPublicListingTags, isPastLastListingPage } from '@/lib/api/public-storefront';
 
 const navigationMocks = vi.hoisted(() => ({
   notFound: vi.fn(() => {
@@ -21,6 +21,7 @@ vi.mock('@/lib/api/public-storefront', () => ({
   getPublicCollections: vi.fn(),
   getPublicProductsPage: vi.fn(),
   getPublicListingTags: vi.fn(),
+  isPastLastListingPage: vi.fn(),
 }));
 
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }));
@@ -71,6 +72,25 @@ describe('collection page metadata', () => {
     expect(captureException).toHaveBeenCalledWith(error, {
       tags: { operation: 'storefront.collections', upstream_status: String(status ?? 'unknown') },
     });
+  });
+
+  it.each([
+    { isPastLast: false, index: true },
+    { isPastLast: true, index: false },
+  ])('indexes page 2 only when it has products: %o', async ({ isPastLast, index }) => {
+    vi.mocked(getPublicCollections).mockResolvedValueOnce([{
+      id: 'sanrio-id', name: 'Sanrio', slug: 'sanrio', description: null, isActive: true, sortOrder: 0,
+    }]);
+    vi.mocked(isPastLastListingPage).mockResolvedValueOnce(isPastLast);
+
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ slug: 'sanrio' }),
+      searchParams: Promise.resolve({ page: '2' }),
+    });
+
+    expect(isPastLastListingPage).toHaveBeenCalledWith({ collection: 'sanrio', page: 2 });
+    expect(metadata.title).toBe('Sanrio Merch in Canada, Page 2');
+    expect(metadata.robots).toMatchObject({ index });
   });
 
   it('keeps unavailable metadata noindex', async () => {

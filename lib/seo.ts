@@ -4,13 +4,22 @@ import type { IProduct, IProductCard } from '@/interfaces/product';
 import type { IShippingSettings } from '@/interfaces/shipping';
 import {
   getFirstParamValue,
+  parsePageParam,
   parseProductTypeParam,
 } from '@/lib/storefront-product-filters';
 import { resolveSeoProductImages } from '@/lib/seo-product-images';
 import { TagType } from '@/lib/tag-types';
+import { formatPrice } from '@/lib/utils';
+import { isLastOnePrizeTier } from '@/lib/kuji-prize-codes';
 import { getProductInventoryState } from '@/utils/product-stock';
 
 export const BRAND_NAME = 'PopBox Studio';
+// What people call the shop. Google can show it as the site name.
+const BRAND_SHORT_NAME = 'PopBox';
+export const SUPPORT_EMAIL = 'ca.support@popboxstudio.com';
+// Business days, as promised on the Shipping & Returns page. Change both together.
+export const PROCESSING_DAYS = { min: 1, max: 3 };
+export const TRANSIT_DAYS = { min: 3, max: 10 };
 export const DEFAULT_OG_IMAGE_PATH = '/opengraph-image.png';
 export const DEFAULT_SITE_DESCRIPTION =
   'PopBox Studio is a Canadian anime shop specializing in Ichiban Kuji, anime merchandise, and anime collectibles. We ship authentic anime products to customers across all provinces and territories in Canada.';
@@ -19,7 +28,21 @@ const SOCIAL_PROFILE_URLS = [
   'https://www.tiktok.com/@popbox_studio',
   'https://www.instagram.com/popbox_studio/',
   'https://www.facebook.com/p/PopBox-Studio-61574809973184/',
+  'https://x.com/popbox_studio',
+  'https://www.threads.com/@popbox_studio',
 ];
+
+// Google cuts off longer titles and descriptions.
+const MAX_TITLE_LENGTH = 60;
+const MAX_PRODUCT_DESCRIPTION_LENGTH = 160;
+
+// Collections named after a kind of product. Any other collection is a series or character: "Sanrio Merch in Canada".
+const COLLECTION_TITLES: Record<string, string> = {
+  'blind-boxes': 'Blind Boxes',
+  featured: 'Featured Anime Merch',
+  'keychains-charms': 'Anime Keychains & Charms in Canada',
+  plush: 'Anime Plush in Canada',
+};
 
 type SearchParamValue = string | string[] | undefined;
 type JsonLdPrimitive = string | number | boolean | null;
@@ -34,7 +57,7 @@ export function serializeJsonLd(value: JsonLdObject | JsonLdObject[]): string {
 
 export type TRouteSearchParams = Record<string, SearchParamValue>;
 
-export type TBreadcrumbJsonLdItem = {
+export type TBreadcrumbItem = {
   name: string;
   path: string;
 };
@@ -50,6 +73,8 @@ type TCreatePageMetadataOptions = {
 
 type TCatalogSeoState = {
   canonicalPath: string;
+  /** Set on page 2 and later. */
+  page?: number;
   shouldIndex: boolean;
   type?: 'standard' | 'kuji';
 };
@@ -77,6 +102,21 @@ function buildFullTitle(title: string) {
   return `${title} | ${BRAND_NAME}`;
 }
 
+/** The product name with the store name after it, or alone when both don't fit. */
+export function buildProductPageTitle(productName: string) {
+  const fullTitle = buildFullTitle(productName);
+
+  return fullTitle.length <= MAX_TITLE_LENGTH ? fullTitle : productName;
+}
+
+export function buildListingPageTitle(title: string, page?: number) {
+  return page ? `${title}, Page ${page}` : title;
+}
+
+export function getCollectionPageTitle(collection: { name: string; slug: string }) {
+  return COLLECTION_TITLES[collection.slug] ?? `${collection.name} Merch in Canada`;
+}
+
 export function buildAbsoluteUrl(path: string) {
   return new URL(path, getPublicEnvConfig().siteUrl).toString();
 }
@@ -92,6 +132,61 @@ export function truncateMetaDescription(value: string, maxLength = 160) {
   const lastWhitespaceIndex = truncatedValue.lastIndexOf(' ');
 
   return `${truncatedValue.slice(0, lastWhitespaceIndex > 0 ? lastWhitespaceIndex : maxLength).trim()}...`;
+}
+
+/** Shortens text to whole sentences, or to whole words when even the first sentence is too long. */
+function takeWholeSentences(value: string, maxLength: number) {
+  const text = value.replace(/\s+/g, ' ').trim();
+
+  if (text.length <= maxLength) {
+    return text;
+  }
+
+  // Skip early matches, so "Vol. 3" or "Haikyu!!" near the start isn't taken for a whole sentence.
+  const sentenceEnds = [...text.slice(0, maxLength + 1).matchAll(/[.!?](?= )/g)]
+    .map((match) => match.index + 1)
+    .filter((end) => end >= 40);
+
+  return sentenceEnds.length > 0
+    ? text.slice(0, sentenceEnds.at(-1))
+    : truncateMetaDescription(text, maxLength - 3);
+}
+
+function describeKujiPrizes(product: IProduct, maxLength: number) {
+  const prizeNames = [...product.kujiPrizes]
+    .sort((left, right) => left.sortOrder - right.sortOrder)
+    .filter((prize) => prize.remainingQuantity > 0 && !isLastOnePrizeTier(prize.prizeTier))
+    .map((prize) => prize.name.trim());
+
+  for (let count = Math.min(3, prizeNames.length); count > 0; count -= 1) {
+    const names = new Intl.ListFormat('en-CA').format(prizeNames.slice(0, count));
+    const sentence = `Prizes include ${names}. Every ticket wins.`;
+
+    if (sentence.length <= maxLength) {
+      return sentence;
+    }
+  }
+
+  return null;
+}
+
+/** The text under a product in search results: what it is, what it costs and where it ships. */
+export function buildProductMetaDescription(product: IProduct) {
+  const description = product.description?.trim() || `${product.name} at ${BRAND_NAME}, an anime store in Canada.`;
+  const isKuji = product.productType === 'kuji';
+
+  if (getProductInventoryState(product).status === 'sold_out') {
+    return takeWholeSentences(description, MAX_PRODUCT_DESCRIPTION_LENGTH);
+  }
+
+  const price = formatPrice(isKuji ? product.priceCents : product.minPriceCents, product.currency);
+  const priceText = isKuji ? `${price} per ticket` : product.hasPriceRange ? `From ${price}` : price;
+  const ending = ` ${priceText}. Ships across Canada.`;
+  const maxOpeningLength = MAX_PRODUCT_DESCRIPTION_LENGTH - ending.length;
+  const opening = (isKuji ? describeKujiPrizes(product, maxOpeningLength) : null)
+    ?? takeWholeSentences(description, maxOpeningLength);
+
+  return `${opening}${ending}`;
 }
 
 export function buildExcerpt(value: string, fallback: string) {
@@ -187,14 +282,36 @@ export function createPageMetadata(options: TCreatePageMetadataOptions): Metadat
   return metadata;
 }
 
+// All sales are final. The policy page covers the one exception, a wrong item.
+const RETURN_POLICY_JSON_LD: JsonLdObject = {
+  '@type': 'MerchantReturnPolicy',
+  applicableCountry: 'CA',
+  returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted',
+};
+
 export function buildOrganizationJsonLd(): JsonLdObject {
   return {
     '@context': 'https://schema.org',
     '@type': 'OnlineStore',
     name: BRAND_NAME,
+    alternateName: BRAND_SHORT_NAME,
     url: buildAbsoluteUrl('/'),
     logo: buildAbsoluteUrl('/store-logo.png'),
     description: DEFAULT_SITE_DESCRIPTION,
+    email: SUPPORT_EMAIL,
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Calgary',
+      addressRegion: 'AB',
+      addressCountry: 'CA',
+    },
+    contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'customer support',
+      email: SUPPORT_EMAIL,
+      url: buildAbsoluteUrl('/contact'),
+    },
+    hasMerchantReturnPolicy: RETURN_POLICY_JSON_LD,
     sameAs: SOCIAL_PROFILE_URLS,
   };
 }
@@ -204,6 +321,7 @@ export function buildWebsiteJsonLd(description = DEFAULT_SITE_DESCRIPTION): Json
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: BRAND_NAME,
+    alternateName: BRAND_SHORT_NAME,
     url: buildAbsoluteUrl('/'),
     description,
     potentialAction: {
@@ -214,7 +332,7 @@ export function buildWebsiteJsonLd(description = DEFAULT_SITE_DESCRIPTION): Json
   };
 }
 
-export function buildBreadcrumbListJsonLd(items: TBreadcrumbJsonLdItem[]): JsonLdObject {
+export function buildBreadcrumbListJsonLd(items: TBreadcrumbItem[]): JsonLdObject {
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -251,6 +369,15 @@ function getProductOfferAvailability(product: IProduct | IProductCard): string |
   return 'https://schema.org/InStock';
 }
 
+function buildDayRangeJsonLd(days: { min: number; max: number }): JsonLdObject {
+  return {
+    '@type': 'QuantitativeValue',
+    minValue: days.min,
+    maxValue: days.max,
+    unitCode: 'DAY',
+  };
+}
+
 function buildOfferShippingDetailsJsonLd(
   shippingSettings: IShippingSettings | null | undefined,
 ): JsonLdObject | undefined {
@@ -268,6 +395,11 @@ function buildOfferShippingDetailsJsonLd(
       '@type': 'MonetaryAmount',
       value: (shippingSettings.flatShippingCents / 100).toFixed(2),
       currency: shippingSettings.currency,
+    },
+    deliveryTime: {
+      '@type': 'ShippingDeliveryTime',
+      handlingTime: buildDayRangeJsonLd(PROCESSING_DAYS),
+      transitTime: buildDayRangeJsonLd(TRANSIT_DAYS),
     },
   };
 }
@@ -336,6 +468,7 @@ export function buildProductJsonLd(
         },
         ...(offerAvailability ? { availability: offerAvailability } : {}),
         ...(shippingDetails ? { shippingDetails } : {}),
+        hasMerchantReturnPolicy: RETURN_POLICY_JSON_LD,
       },
   };
 }
@@ -357,31 +490,40 @@ export function buildProductItemListJsonLd(
   };
 }
 
+// Each page lists different products, so it keeps its own address instead of pointing at page 1.
+function withPageParam(path: string, page: number | undefined) {
+  return page ? `${path}${path.includes('?') ? '&' : '?'}page=${page}` : path;
+}
+
 export function getProductsListingSeoState(searchParams: TRouteSearchParams): TCatalogSeoState & {
   collection?: string;
 } {
   const collection = getFirstParamValue(searchParams.collection)?.trim() || undefined;
   const type = parseProductTypeParam(searchParams.type);
+  const page = parsePageParam(searchParams.page);
   const meaningfulKeys = getMeaningfulKeys(searchParams);
-  const knownKeys = new Set(['collection', 'sort', 'tag', 'type']);
+  const knownKeys = new Set(['collection', 'page', 'sort', 'tag', 'type']);
   const hasUnknownParams = meaningfulKeys.some((key) => !knownKeys.has(key));
   const hasSort = hasMeaningfulValue(searchParams.sort);
   const hasTag = hasMeaningfulValue(searchParams.tag);
   const hasInvalidType = hasMeaningfulValue(searchParams.type) && !type;
-  const canonicalPath = collection
-    ? `/collections/${encodeURIComponent(collection)}`
-    : type
-      ? `/products?type=${type}`
-      : '/products';
+  const hasInvalidPage = hasMeaningfulValue(searchParams.page) && !page;
   const shouldIndex =
     !collection &&
     !hasSort &&
     !hasTag &&
     !hasUnknownParams &&
-    !hasInvalidType;
+    !hasInvalidType &&
+    !hasInvalidPage;
+  const basePath = collection
+    ? `/collections/${encodeURIComponent(collection)}`
+    : type
+      ? `/products?type=${type}`
+      : '/products';
 
   return {
-    canonicalPath,
+    canonicalPath: shouldIndex ? withPageParam(basePath, page) : basePath,
+    page,
     shouldIndex,
     type,
     collection,
@@ -392,9 +534,14 @@ export function getCollectionListingSeoState(
   slug: string,
   searchParams: TRouteSearchParams,
 ): TCatalogSeoState {
+  const basePath = `/collections/${encodeURIComponent(slug)}`;
+  const page = parsePageParam(searchParams.page);
+  const shouldIndex = getMeaningfulKeys(searchParams).every((key) => key === 'page' && page !== undefined);
+
   return {
-    canonicalPath: `/collections/${encodeURIComponent(slug)}`,
-    shouldIndex: getMeaningfulKeys(searchParams).length === 0,
+    canonicalPath: shouldIndex ? withPageParam(basePath, page) : basePath,
+    page,
+    shouldIndex,
     type: parseProductTypeParam(searchParams.type),
   };
 }

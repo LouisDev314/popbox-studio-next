@@ -19,12 +19,15 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(navigationMock.search),
 }));
 
+const BREADCRUMBS = [{ name: 'Home', path: '/' }, { name: 'Products', path: '/products' }];
+
 function renderListing(page: IProductListPage, initialPageNumber?: number, initialTags: string[] = []) {
   navigationMock.search = initialPageNumber ? `page=${initialPageNumber}` : '';
 
   return renderWithProviders(
     <ProductsPageClient
       availableTags={[]}
+      breadcrumbs={BREADCRUMBS}
       initialPage={page}
       initialPageNumber={initialPageNumber}
       initialSort="newest"
@@ -133,7 +136,7 @@ describe('ProductsPageClient filters', () => {
 
   it('lists filter options without product counts', () => {
     renderWithProviders(
-      <ProductsPageClient availableTags={tags} initialPage={createListPage()} initialSort="newest" initialTags={[]} />,
+      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage()} initialSort="newest" initialTags={[]} />,
     );
 
     expect(screen.getAllByText('Sanrio')[0].closest('label')).toHaveTextContent(/^Sanrio$/);
@@ -142,7 +145,7 @@ describe('ProductsPageClient filters', () => {
 
   it('pushes filter changes onto history so Back returns to the previous filters', () => {
     renderWithProviders(
-      <ProductsPageClient availableTags={tags} initialPage={createListPage()} initialSort="newest" initialTags={[]} />,
+      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage()} initialSort="newest" initialTags={[]} />,
     );
 
     fireEvent.click(screen.getAllByRole('checkbox', { name: 'Sanrio' })[0]);
@@ -156,6 +159,7 @@ describe('ProductsPageClient filters', () => {
     renderWithProviders(
       <ProductsPageClient
         availableTags={tags}
+        breadcrumbs={BREADCRUMBS}
         initialPage={createListPage({ items: [], totalCount: 0 })}
         initialSort="newest"
         initialTags={['sanrio']}
@@ -169,14 +173,14 @@ describe('ProductsPageClient filters', () => {
 
   it('does not offer Clear filters on an empty listing without filters', () => {
     renderWithProviders(
-      <ProductsPageClient availableTags={tags} initialPage={createListPage({ items: [], totalCount: 0 })} initialSort="newest" initialTags={[]} />,
+      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage({ items: [], totalCount: 0 })} initialSort="newest" initialTags={[]} />,
     );
 
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   });
 
   it('loads the products again after a failed load', async () => {
-    renderWithProviders(<ProductsPageClient availableTags={[]} initialPage={null} initialSort="newest" initialTags={[]} />);
+    renderWithProviders(<ProductsPageClient availableTags={[]} breadcrumbs={BREADCRUMBS} initialPage={null} initialSort="newest" initialTags={[]} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(navigationMock.refresh).toHaveBeenCalledOnce();

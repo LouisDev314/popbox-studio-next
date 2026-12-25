@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProductDetailPage, { generateMetadata } from '@/app/(store)/products/[slug]/page';
 import ProductDetailLayout from '@/app/(store)/products/[slug]/layout';
@@ -236,6 +236,16 @@ describe('ProductDetailPage', () => {
 
     expect(screen.getByRole('link', { name: 'Featured' })).toHaveAttribute('href', '/collections/featured');
     expect(screen.getByRole('link', { name: 'Ichiban Kuji' })).toHaveAttribute('href', '/collections/ichiban-kuji');
+  });
+
+  it('shows where the product sits in the store and its details without a click', async () => {
+    render(await ProductDetailPage({ params: Promise.resolve({ slug: 'ichiban-figure' }) }));
+
+    const breadcrumb = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(breadcrumb.getByRole('link', { name: 'Products' })).toHaveAttribute('href', '/products');
+    expect(breadcrumb.getByText('Ichiban Figure')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'Product Details' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(PRODUCT_DESCRIPTION)).toBeInTheDocument();
   });
 
   it('renders Product JSON-LD with escaped text, real store fields, and sorted images', async () => {

@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { IProduct } from '@/interfaces/product';
+import type { IKujiPrize, IProduct } from '@/interfaces/product';
 import {
   buildBreadcrumbListJsonLd,
+  buildListingPageTitle,
+  buildOrganizationJsonLd,
   buildProductItemListJsonLd,
   buildProductJsonLd,
+  buildProductMetaDescription,
+  buildProductPageTitle,
+  buildWebsiteJsonLd,
   getCollectionListingSeoState,
+  getCollectionPageTitle,
   getProductsListingSeoState,
 } from '@/lib/seo';
 import { createProductCard } from '@/tests/fixtures';
@@ -61,7 +67,113 @@ function createProduct(overrides: Partial<IProduct> = {}): IProduct {
   } as IProduct;
 }
 
+function createPrize(name: string, overrides: Partial<IKujiPrize> = {}): IKujiPrize {
+  return {
+    id: name,
+    prizeCode: 'A',
+    prizeTier: 'A',
+    name,
+    description: null,
+    imageUrl: null,
+    initialQuantity: 2,
+    remainingQuantity: 1,
+    sortOrder: 0,
+    ...overrides,
+  };
+}
+
+describe('page titles', () => {
+  it('drops the store name when a product name would push it past 60 characters', () => {
+    expect(buildProductPageTitle('Digimon Agumon Plush')).toBe('Digimon Agumon Plush | PopBox Studio');
+    expect(buildProductPageTitle('Honkai Star Rail Acheron White Hair Version Plush'))
+      .toBe('Honkai Star Rail Acheron White Hair Version Plush');
+  });
+
+  it.each([
+    [{ name: 'Sanrio', slug: 'sanrio' }, 'Sanrio Merch in Canada'],
+    [{ name: 'Plush', slug: 'plush' }, 'Anime Plush in Canada'],
+    [{ name: 'Blind Boxes', slug: 'blind-boxes' }, 'Blind Boxes'],
+  ])('names the collection page for %o', (collection, title) => {
+    expect(getCollectionPageTitle(collection)).toBe(title);
+  });
+
+  it('numbers page 2 and later', () => {
+    expect(buildListingPageTitle('All Anime Merch', undefined)).toBe('All Anime Merch');
+    expect(buildListingPageTitle('All Anime Merch', 3)).toBe('All Anime Merch, Page 3');
+  });
+});
+
+describe('buildProductMetaDescription', () => {
+  it('names only prizes that can still be won', () => {
+    expect(buildProductMetaDescription(createProduct({
+      productType: 'kuji',
+      priceCents: 2500,
+      kujiPrizes: [
+        createPrize('Last One Khaslana Plush', { prizeTier: 'LO', sortOrder: 9 }),
+        createPrize('Mydei Plush', { sortOrder: 2 }),
+        createPrize('Cyrene Plush', { sortOrder: 0 }),
+        createPrize('Phainon Plush', { sortOrder: 1, remainingQuantity: 0 }),
+      ],
+    }))).toBe('Prizes include Cyrene Plush and Mydei Plush. Every ticket wins. $25.00 per ticket. Ships across Canada.');
+  });
+
+  it('lists fewer prizes when three long names do not fit', () => {
+    const longName = 'Cardcaptor Sakura Aromatherapy Diffuser Display Stand';
+    const description = buildProductMetaDescription(createProduct({
+      productType: 'kuji',
+      kujiPrizes: [0, 1, 2].map((sortOrder) => createPrize(`${longName} ${sortOrder}`, { id: String(sortOrder), sortOrder })),
+    }));
+
+    expect(description.length).toBeLessThanOrEqual(160);
+    expect(description).toContain(`Prizes include ${longName} 0. Every ticket wins.`);
+  });
+
+  it('keeps whole sentences and adds the price', () => {
+    const opening = 'Bring home the Kuji Haikyu!! Karasuno pillow, a soft and huggable anime plush.';
+
+    expect(buildProductMetaDescription(createProduct({
+      description: `${opening} This second sentence is far too long to fit beside the price and the shipping note in one search result.`,
+      hasPriceRange: true,
+      minPriceCents: 1299,
+    }))).toBe(`${opening} From $12.99. Ships across Canada.`);
+  });
+
+  it('shortens one very long sentence to whole words', () => {
+    const description = buildProductMetaDescription(createProduct({ description: 'soft plush keychain '.repeat(20) }));
+
+    expect(description.length).toBeLessThanOrEqual(160);
+    expect(description).toMatch(/\.\.\. \$49\.99\. Ships across Canada\.$/);
+  });
+
+  it('gives no price for a sold-out product', () => {
+    expect(buildProductMetaDescription(createProduct({ isSoldOut: true }))).toBe('Premium collectible figure');
+  });
+});
+
+describe('store facts', () => {
+  it('gives search engines the short name, city and return policy', () => {
+    expect(buildWebsiteJsonLd()).toMatchObject({ name: 'PopBox Studio', alternateName: 'PopBox' });
+    expect(buildOrganizationJsonLd()).toMatchObject({
+      '@type': 'OnlineStore',
+      alternateName: 'PopBox',
+      address: { addressLocality: 'Calgary', addressRegion: 'AB', addressCountry: 'CA' },
+      hasMerchantReturnPolicy: { returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted' },
+    });
+  });
+});
+
 describe('getProductsListingSeoState', () => {
+  it('gives page 2 and later their own address', () => {
+    expect(getProductsListingSeoState({ page: '2', type: 'kuji' })).toMatchObject({
+      canonicalPath: '/products?type=kuji&page=2', page: 2, shouldIndex: true,
+    });
+    expect(getProductsListingSeoState({ page: '3' })).toMatchObject({ canonicalPath: '/products?page=3', shouldIndex: true });
+  });
+
+  it.each([{ page: '1' }, { page: 'abc' }, { page: '2', tag: 'sega' }])('keeps %o out of search results', (searchParams) => {
+    expect(getProductsListingSeoState(searchParams)).toMatchObject({ canonicalPath: '/products', shouldIndex: false });
+  });
+
   it('keeps the kuji landing page indexable', () => {
     expect(getProductsListingSeoState({
       type: 'kuji',
@@ -121,6 +233,15 @@ describe('getProductsListingSeoState', () => {
 });
 
 describe('getCollectionListingSeoState', () => {
+  it('gives page 2 and later their own address', () => {
+    expect(getCollectionListingSeoState('sanrio', { page: '2' })).toMatchObject({
+      canonicalPath: '/collections/sanrio?page=2', page: 2, shouldIndex: true,
+    });
+    expect(getCollectionListingSeoState('sanrio', { page: '2', sort: 'newest' })).toMatchObject({
+      canonicalPath: '/collections/sanrio', shouldIndex: false,
+    });
+  });
+
   it('keeps the base collection page indexable', () => {
     expect(getCollectionListingSeoState('featured', {})).toEqual({
       canonicalPath: '/collections/featured',
@@ -200,6 +321,16 @@ describe('JSON-LD helpers', () => {
         currency: 'CAD',
         value: '12.00',
       },
+      deliveryTime: {
+        '@type': 'ShippingDeliveryTime',
+        handlingTime: { minValue: 1, maxValue: 3, unitCode: 'DAY' },
+        transitTime: { minValue: 3, maxValue: 10, unitCode: 'DAY' },
+      },
+    });
+    expect(offers.hasMerchantReturnPolicy).toEqual({
+      '@type': 'MerchantReturnPolicy',
+      applicableCountry: 'CA',
+      returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted',
     });
     expect(jsonLd).not.toHaveProperty('brand');
     expect(jsonLd).not.toHaveProperty('review');

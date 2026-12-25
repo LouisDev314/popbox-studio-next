@@ -121,8 +121,35 @@ describe('product image proxy route', () => {
     expect(response.status).toBe(415);
   });
 
-  it('preserves an upstream 404 without returning a placeholder', async () => {
-    mocks.request.mockResolvedValue(createUpstreamResponse({ status: 404 }));
+  it.each([
+    ['main-webp', 'main.webp'],
+    ['cover-jpg', 'cover.jpg'],
+  ])('forwards the old image name %s to %s', async (oldName, newName) => {
+    // Storage reports a missing file as 400.
+    mocks.request.mockResolvedValue(createUpstreamResponse({ status: 400 }));
+
+    const response = await GET(
+      new Request(`https://www.popboxstudio.com/media/product-images/products/${PRODUCT_ID}/${oldName}`),
+      createContext(['products', PRODUCT_ID, oldName]),
+    );
+
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(`/media/product-images/products/${PRODUCT_ID}/${newName}`);
+  });
+
+  it('still serves an image whose file keeps an old-style name', async () => {
+    mocks.request.mockResolvedValue(createUpstreamResponse());
+
+    const response = await GET(
+      new Request(`https://www.popboxstudio.com/media/product-images/products/${PRODUCT_ID}/main-webp`),
+      createContext(['products', PRODUCT_ID, 'main-webp']),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it.each([400, 404])('answers 404 without a placeholder when storage reports a missing file as %i', async (status) => {
+    mocks.request.mockResolvedValue(createUpstreamResponse({ status }));
 
     const response = await GET(
       new Request('https://www.popboxstudio.com/media/product-images/missing'),

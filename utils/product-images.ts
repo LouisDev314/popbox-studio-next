@@ -33,9 +33,13 @@ export function getProductCoverImage(product: ProductWithImages): IProductImage 
   return getSortedProductImages(product)[getProductCoverImageIndex(product)];
 }
 
+/** `photoNumber` tells a product's photos apart when they have no description of their own. */
 export function getProductImageAltText(
   productName: string,
   altText: string | null | undefined,
+  photoNumber = 1,
 ): string {
-  return altText?.trim() || `${productName.trim()} product image`;
+  const name = productName.trim();
+
+  return altText?.trim() || (photoNumber > 1 ? `${name}, photo ${photoNumber}` : name);
 }

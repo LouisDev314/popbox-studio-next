@@ -213,6 +213,19 @@ describe('Next.js redirects', () => {
       permanent: true,
     });
   });
+
+  it.each([
+    ['/collections/blind-box', '/collections/blind-boxes'],
+    [
+      '/products/ichiban-kuji-crayon-shin-chan-my-memory-collection',
+      '/products/ichiban-kuji-crayon-shin-chan-my-memories-collection',
+    ],
+    ['/products/chiikawa-keychain-blindbox', '/collections/chiikawa'],
+  ])('permanently forwards the old address %s to %s', async (source, destination) => {
+    const redirects = await nextConfig.redirects?.();
+
+    expect(redirects).toContainEqual({ source, destination, permanent: true });
+  });
 });
 
 describe('Next.js image optimization', () => {

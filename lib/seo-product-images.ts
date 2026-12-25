@@ -9,7 +9,10 @@ type TSeoImageConfig = {
   supabaseUrl?: string;
 };
 
+const PRODUCT_IMAGE_PATH = '/media/product-images';
 const PRODUCT_STORAGE_PREFIX = 'products/';
+// Files used to be stored as `name-webp`. They are now stored as `name.webp`.
+const OLD_IMAGE_NAME_ENDING = /-(webp|jpe?g|png|avif)$/i;
 const PRODUCT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function getStableHttpsUrl(value: string | null | undefined): string | null {
@@ -100,6 +103,13 @@ export function validateProductImageStorageKey(value: string | null | undefined)
   return segments.map((segment) => encodeURIComponent(segment)).join('/');
 }
 
+/** Where an image with an old-style name lives now. Search engines still ask for the old names. */
+export function getRenamedProductImagePath(storageKey: string): string | null {
+  return OLD_IMAGE_NAME_ENDING.test(storageKey)
+    ? `${PRODUCT_IMAGE_PATH}/${storageKey.replace(OLD_IMAGE_NAME_ENDING, '.$1')}`
+    : null;
+}
+
 export function buildSupabaseProductImageUrl(
   storageKey: string | null | undefined,
   config: TSeoImageConfig = {},
@@ -141,7 +151,7 @@ export function buildSeoProductImageUrl(
     return null;
   }
 
-  return new URL(`/media/product-images/${validatedStorageKey}`, siteUrl).toString();
+  return new URL(`${PRODUCT_IMAGE_PATH}/${validatedStorageKey}`, siteUrl).toString();
 }
 
 export function resolveSeoProductImages(

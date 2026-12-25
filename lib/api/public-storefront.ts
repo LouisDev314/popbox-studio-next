@@ -84,6 +84,18 @@ export async function getPublicProductsPage(
   });
 }
 
+/** Whether a listing address points past the last page, where there is nothing for search engines to show. */
+export async function isPastLastListingPage(filters: PublicProductListFilters): Promise<boolean> {
+  if (!filters.page) {
+    return false;
+  }
+
+  // A failed request says nothing about the page, so it stays as it is.
+  const listing = await getPublicProductsPage(filters).catch(() => null);
+
+  return listing?.items.length === 0;
+}
+
 export const getPublicProductBySlug = cache(async (slug: string): Promise<IProduct> => {
   return readPublicData<IProduct>(`/api/v1/products/${slug}`);
 });

@@ -8,6 +8,7 @@ import { KujiPrizesView } from '@/components/product/kuji-prizes-view';
 import { ProductActions } from '@/components/product/product-actions';
 import { StandardProductPurchasePanel } from '@/components/product/standard-product-purchase-panel';
 import { ProductGallery } from '@/components/product/product-gallery';
+import { Breadcrumbs } from '@/components/storefront/breadcrumbs';
 import {
   ProductRecommendations,
   ProductRecommendationsFallback,
@@ -23,9 +24,10 @@ import { formatPrice } from '@/lib/utils';
 import {
   buildBreadcrumbListJsonLd,
   buildProductJsonLd,
+  buildProductMetaDescription,
+  buildProductPageTitle,
   createPageMetadata,
   serializeJsonLd,
-  truncateMetaDescription,
 } from '@/lib/seo';
 import {
   buildSeoProductImageUrl,
@@ -43,28 +45,6 @@ import { ProductViewTracker } from '@/components/analytics/ecommerce-trackers';
 type ProductDetailPageProps = {
   params: Promise<{ slug: string }>;
 };
-
-function getProductMetadataDescription(product: IProduct) {
-  if (product.description?.trim()) {
-    return truncateMetaDescription(product.description, 165);
-  }
-
-  const collectionText = product.collections.length > 0
-    ? `${product.collections.map((collection) => collection.name).join(', ')} `
-    : '';
-
-  if (product.productType === 'kuji') {
-    return truncateMetaDescription(
-      `Shop ${product.name} from the ${collectionText}Ichiban Kuji lineup at PopBox Studio. Browse collector-focused ticket releases and anime prizes online.`,
-      165,
-    );
-  }
-
-  return truncateMetaDescription(
-    `Shop ${product.name} from the ${collectionText}collection at PopBox Studio. Browse anime figures, gifts, and collectible merchandise online.`,
-    165,
-  );
-}
 
 export async function generateMetadata(
   props: ProductDetailPageProps,
@@ -96,8 +76,8 @@ export async function generateMetadata(
   );
 
   return createPageMetadata({
-    title: product.name,
-    description: getProductMetadataDescription(product),
+    absoluteTitle: buildProductPageTitle(product.name),
+    description: buildProductMetaDescription(product),
     path,
     openGraphImages: primaryImage
       ? [
@@ -147,11 +127,12 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
   // Reuse the request-memoized read in the Suspense child while shipping loads.
   void getPublicProductRecommendations(product.slug).catch(() => undefined);
   const shippingSettings = await getPublicShippingSettings().catch(() => null);
-  const breadcrumbJsonLd = buildBreadcrumbListJsonLd([
+  const breadcrumbs = [
     { name: 'Home', path: '/' },
     { name: 'Products', path: '/products' },
     { name: product.name, path: productPath },
-  ]);
+  ];
+  const breadcrumbJsonLd = buildBreadcrumbListJsonLd(breadcrumbs);
   const productStructuredData = buildProductJsonLd(product, {
     canonicalPath: productPath,
     shippingSettings,
@@ -172,7 +153,7 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
     {
       value: 'details',
       trigger: 'Product Details',
-      content: productDescription,
+      content: <p className="whitespace-pre-line">{productDescription}</p>,
     },
   ]
 
@@ -193,12 +174,13 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
   }
 
   return (
-    <div className="container mx-auto px-4 pt-4 pb-12 sm:px-6 sm:pt-8 md:pb-16 md:pt-12 lg:px-8">
+    <div className="container mx-auto px-4 pt-3 pb-12 sm:px-6 sm:pt-6 md:pb-16 lg:px-8">
       <ProductViewTracker product={product} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }}
       />
+      <Breadcrumbs items={breadcrumbs} className="mb-3 md:mb-6" />
       <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-16">
         <div className="min-w-0 md:sticky md:top-24 md:self-start">
           <ProductGallery product={product} priority />
@@ -245,6 +227,7 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
       <div className='lg:mx-auto lg:max-w-4/5'>
         <Accordion
           className="border mt-8"
+          defaultValue={['details']}
         >
           {accordionItems.map((item) => (
             <AccordionItem

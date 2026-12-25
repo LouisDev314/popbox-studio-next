@@ -160,6 +160,22 @@ const nextConfig: NextConfig = {
         destination: '/',
         permanent: true,
       },
+      // Old addresses that Google still visits.
+      {
+        source: '/collections/blind-box',
+        destination: '/collections/blind-boxes',
+        permanent: true,
+      },
+      {
+        source: '/products/ichiban-kuji-crayon-shin-chan-my-memory-collection',
+        destination: '/products/ichiban-kuji-crayon-shin-chan-my-memories-collection',
+        permanent: true,
+      },
+      {
+        source: '/products/chiikawa-keychain-blindbox',
+        destination: '/collections/chiikawa',
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

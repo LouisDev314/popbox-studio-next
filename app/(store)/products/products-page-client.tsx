@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { IProductListPage, ITag, productType } from '@/interfaces/product';
 import { getStorefrontSortHref, isFeaturedSortAvailable } from '@/components/layout/store-navigation';
+import { Breadcrumbs } from '@/components/storefront/breadcrumbs';
 import { ProductGridDense, ProductGridDenseSkeleton } from '@/components/product/product-grid-dense';
 import { FILTERED_PRODUCT_IMAGE_SIZES } from '@/components/product/product-tile-dense';
 import { FilterPanelContent } from '@/components/product/filter-panel-content';
@@ -31,12 +32,14 @@ import {
   serializeTagSearchParam,
   storefrontProductSort,
 } from '@/lib/storefront-product-filters';
+import type { TBreadcrumbItem } from '@/lib/seo';
 import { cn } from '@/lib/utils';
 import { getPaginationItems, getTotalPages } from '@/utils/pagination';
 
 interface IProductsPageClientProps {
   availableTags: ITag[];
   basePath?: string;
+  breadcrumbs: TBreadcrumbItem[];
   headingTitle?: string;
   initialCollection?: string;
   initialPage: IProductListPage | null;
@@ -472,7 +475,8 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
     'h-11 rounded-full border-border/70 bg-background/95 px-4 text-sm font-medium text-foreground shadow-[0_10px_30px_-20px_rgba(15,23,42,0.35)]';
 
   return (
-    <div className="container mx-auto w-full px-4 py-8 sm:px-6 lg:px-8">
+    <div className="container mx-auto w-full px-4 pt-4 pb-8 sm:px-6 sm:pt-6 lg:px-8">
+      <Breadcrumbs items={props.breadcrumbs} className="mb-4" />
       <div className="mb-6 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
         <div className="max-w-3xl">
           <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-[2.75rem]">

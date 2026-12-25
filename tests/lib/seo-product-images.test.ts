@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getRenamedProductImagePath,
   buildSeoProductImageUrl,
   buildSupabaseProductImageUrl,
   resolvePrimarySeoProductImage,
@@ -14,6 +15,12 @@ const imageConfig = {
 const PRODUCT_ID = '11111111-1111-4111-8111-111111111111';
 
 describe('SEO product images', () => {
+  it('finds the current name of an image stored under an old-style name', () => {
+    expect(getRenamedProductImagePath(`products/${PRODUCT_ID}/kuji-cover-webp`))
+      .toBe(`/media/product-images/products/${PRODUCT_ID}/kuji-cover.webp`);
+    expect(getRenamedProductImagePath(`products/${PRODUCT_ID}/kuji-cover.webp`)).toBeNull();
+  });
+
   it('builds an absolute stable Supabase URL from a validated product storage key', () => {
     const storageKey = `products/${PRODUCT_ID}/front image.webp`;
     const supabaseImageUrl = buildSupabaseProductImageUrl(

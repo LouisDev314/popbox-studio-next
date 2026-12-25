@@ -10,6 +10,7 @@ import {
   getPublicApiErrorStatus,
   getPublicProductsPage,
   getPublicListingTags,
+  isPastLastListingPage,
 } from '@/lib/api/public-storefront';
 import {
   parsePageParam,
@@ -21,9 +22,11 @@ import {
 } from '@/lib/storefront-product-filters';
 import {
   buildBreadcrumbListJsonLd,
+  buildListingPageTitle,
   buildProductItemListJsonLd,
   createPageMetadata,
   getCollectionListingSeoState,
+  getCollectionPageTitle,
   serializeJsonLd,
   truncateMetaDescription,
 } from '@/lib/seo';
@@ -71,13 +74,12 @@ export async function generateMetadata(props: CollectionSlugPageProps): Promise<
   }
 
   return createPageMetadata({
-    title: collection.name,
+    title: buildListingPageTitle(getCollectionPageTitle(collection), seoState.page),
     description: truncateMetaDescription(
-      collection.description || `Browse products in the ${collection.name} collection at PopBox Studio.`,
-      165,
+      collection.description || `Shop ${collection.name} at PopBox Studio, an anime store in Canada. Ships across Canada.`,
     ),
     path: seoState.canonicalPath,
-    noIndex: !seoState.shouldIndex,
+    noIndex: !seoState.shouldIndex || await isPastLastListingPage({ collection: collection.slug, page: seoState.page }),
   });
 }
 
@@ -151,13 +153,14 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
     ? sort ?? 'featured'
     : sort ?? 'newest';
   const products = initialPage?.items ?? [];
+  const breadcrumbs = [
+    { name: 'Home', path: '/' },
+    { name: 'Products', path: '/products' },
+    { name: collection.name, path: seoState.canonicalPath },
+  ];
   const collectionJsonLd = seoState.shouldIndex && products.length > 0
     ? [
-      buildBreadcrumbListJsonLd([
-        { name: 'Home', path: '/' },
-        { name: 'Collections', path: '/products' },
-        { name: collection.name, path: seoState.canonicalPath },
-      ]),
+      buildBreadcrumbListJsonLd(breadcrumbs),
       buildProductItemListJsonLd(products, seoState.canonicalPath),
     ]
     : null;
@@ -173,6 +176,7 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
       <ProductsPageClient
         availableTags={availableTags}
         basePath={`/collections/${collection.slug}`}
+        breadcrumbs={breadcrumbs}
         headingTitle={collection.name}
         initialCollection={collection.slug}
         initialPage={initialPage}

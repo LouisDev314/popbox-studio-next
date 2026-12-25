@@ -7,11 +7,13 @@ import {
 import { createProductCard } from '../fixtures';
 
 describe('product image helpers', () => {
-  it('uses provided alt text or a descriptive product-name fallback', () => {
+  it('uses provided alt text, or the product name and photo number', () => {
     expect(getProductImageAltText('Kuji Cardcaptor Sakura: 25th Anniversary', null))
-      .toBe('Kuji Cardcaptor Sakura: 25th Anniversary product image');
+      .toBe('Kuji Cardcaptor Sakura: 25th Anniversary');
     expect(getProductImageAltText('Ichiban Figure', ' Front view ')).toBe('Front view');
-    expect(getProductImageAltText('Ichiban Figure', '   ')).toBe('Ichiban Figure product image');
+    expect(getProductImageAltText('Ichiban Figure', '   ')).toBe('Ichiban Figure');
+    expect(getProductImageAltText('Ichiban Figure', null, 2)).toBe('Ichiban Figure, photo 2');
+    expect(getProductImageAltText('Ichiban Figure', 'Back view', 2)).toBe('Back view');
   });
 
   it('sorts product images by sortOrder without mutating the source images', () => {

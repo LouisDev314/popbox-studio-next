@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import ProductsPageClient from '../products-page-client';
 import type { ITag } from '@/interfaces/product';
-import { getPublicProductsPage, getPublicListingTags } from '@/lib/api/public-storefront';
+import { getPublicProductsPage, getPublicListingTags, isPastLastListingPage } from '@/lib/api/public-storefront';
 import {
   formatCollectionLabel,
   getFirstParamValue,
@@ -14,6 +14,7 @@ import {
 } from '@/lib/storefront-product-filters';
 import {
   buildBreadcrumbListJsonLd,
+  buildListingPageTitle,
   buildProductItemListJsonLd,
   createPageMetadata,
   getProductsListingSeoState,
@@ -31,13 +32,13 @@ export async function generateMetadata(props: ProductsPageProps): Promise<Metada
   const sort = parseProductSortParam(searchParams.sort);
   const collection = seoState.collection;
   const type = seoState.type;
-  const noIndex = !seoState.shouldIndex;
+  const noIndex = !seoState.shouldIndex || await isPastLastListingPage({ page: seoState.page, type });
 
   if (sort === 'trending' && !collection && !type) {
     return createPageMetadata({
       title: 'Trending products',
       description: truncateMetaDescription(
-        'Browse the products trending now at PopBox Studio, then keep shopping our wider anime merchandise and collectible catalog.',
+        'See what anime fans in Canada are buying now at PopBox Studio.',
         165,
       ),
       path: seoState.canonicalPath,
@@ -59,11 +60,9 @@ export async function generateMetadata(props: ProductsPageProps): Promise<Metada
 
   if (type === 'kuji') {
     return createPageMetadata({
-      title: 'Ichiban Kuji',
-      description: truncateMetaDescription(
-        'Shop Ichiban Kuji online at PopBox Studio. Browse collector-focused ticket drops, prize-driven releases, and anime collectibles.',
-        165,
-      ),
+      title: buildListingPageTitle('Buy Ichiban Kuji Online in Canada', seoState.page),
+      description:
+        'Buy Ichiban Kuji tickets online in Canada. Every ticket wins a prize, and you can see what is left before you draw. Shipped from Calgary across Canada.',
       path: seoState.canonicalPath,
       noIndex,
     });
@@ -71,22 +70,18 @@ export async function generateMetadata(props: ProductsPageProps): Promise<Metada
 
   if (type === 'standard') {
     return createPageMetadata({
-      title: 'Anime merchandise',
-      description: truncateMetaDescription(
-        'Shop anime merchandise, figures, plushies, cards, gifts, and display-worthy collectibles from PopBox Studio.',
-        165,
-      ),
+      title: buildListingPageTitle('Anime Merchandise in Canada', seoState.page),
+      description:
+        'Shop anime merchandise in Canada: plush, keychains, bag charms and mascots from Sanrio, Chiikawa, Honkai: Star Rail and more. Ships across Canada.',
       path: seoState.canonicalPath,
       noIndex,
     });
   }
 
   return createPageMetadata({
-    title: 'Products',
-    description: truncateMetaDescription(
-      'Shop anime merchandise, anime collectibles, figures, plushies, cards, gifts, and Ichiban Kuji online at PopBox Studio.',
-      165,
-    ),
+    title: buildListingPageTitle('All Anime Merch', seoState.page),
+    description:
+      'Shop all anime merch at PopBox Studio: Ichiban Kuji, plush, keychains and character goods from Sanrio, Chiikawa and more. Ships across Canada.',
     path: seoState.canonicalPath,
     noIndex,
   });
@@ -132,12 +127,13 @@ export default async function ProductsPage(props: ProductsPageProps) {
     : type === 'standard'
       ? 'Anime merchandise'
       : 'Products';
+  const breadcrumbs = [
+    { name: 'Home', path: '/' },
+    { name: listingLabel, path: seoState.canonicalPath },
+  ];
   const listingJsonLd = seoState.shouldIndex && products.length > 0
     ? [
-      buildBreadcrumbListJsonLd([
-        { name: 'Home', path: '/' },
-        { name: listingLabel, path: seoState.canonicalPath },
-      ]),
+      buildBreadcrumbListJsonLd(breadcrumbs),
       buildProductItemListJsonLd(products, seoState.canonicalPath),
     ]
     : null;
@@ -152,6 +148,7 @@ export default async function ProductsPage(props: ProductsPageProps) {
       ) : null}
       <ProductsPageClient
         availableTags={availableTags}
+        breadcrumbs={breadcrumbs}
         initialCollection={collection}
         initialPage={initialPage}
         initialPageNumber={page}
