@@ -15,6 +15,8 @@ export interface IKujiPrizeTileItem {
   prizeCode: string;
   prizeTier: string;
   name: string;
+  /** How the prize is won, when it isn't simply drawn with a ticket. */
+  note?: string | null;
   description: string | null;
   imageUrl: string | null;
   isSoldOut?: boolean;
@@ -32,6 +34,8 @@ interface IKujiPrizeTilesProps {
   compact?: boolean;
   dialogModal?: boolean;
   enableDialog?: boolean;
+  /** Shown as a wide card above the grid. */
+  featuredItem?: IKujiPrizeTileItem | null;
   emptyState?: ReactNode;
   gridClassName?: string;
   imageSizes?: string;
@@ -47,6 +51,7 @@ interface IKujiPrizeTileCardProps {
 
 const COMPACT_PRIZE_IMAGE_SIZES = '(max-width: 639px) 46vw, (max-width: 1023px) 31vw, (max-width: 1279px) 23vw, 214px';
 const PRIZE_GRID_IMAGE_SIZES = '(max-width: 639px) calc(100vw - 80px), (max-width: 767px) calc((100vw - 128px) / 2), (max-width: 1023px) 320px, (max-width: 1279px) calc((100vw - 160px) / 3), 373px';
+const FEATURED_PRIZE_IMAGE_SIZES = '(max-width: 639px) calc(100vw - 80px), (max-width: 1279px) 45vw, 480px';
 const PRIZE_DIALOG_IMAGE_SIZES = '(max-width: 639px) calc(100vw - 64px), (max-width: 1023px) calc(100vw - 96px), 480px';
 
 function KujiPrizeImage(props: {
@@ -211,6 +216,53 @@ function KujiPrizeTileCard(props: IKujiPrizeTileCardProps) {
   );
 }
 
+function KujiPrizeFeaturedCard(props: {
+  item: IKujiPrizeTileItem;
+  onSelect: (trigger: HTMLButtonElement) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      className="group mb-4 grid w-full cursor-pointer overflow-hidden rounded-2xl border border-primary/30 bg-card text-left shadow-sm transition-all duration-300 ease-out hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+      onClick={(event) => props.onSelect(event.currentTarget)}
+    >
+      <div className="relative flex w-full items-center justify-center overflow-hidden bg-card" aria-hidden="true">
+        <KujiPrizeImage
+          src={props.item.imageUrl}
+          alt={props.item.name}
+          label={props.item.name}
+          sizes={FEATURED_PRIZE_IMAGE_SIZES}
+          className="max-h-80 transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+        />
+        {props.item.isSoldOut ? <SoldOutOverlay /> : null}
+      </div>
+
+      <div className="flex flex-col items-start justify-center gap-3 p-5 sm:p-6 lg:p-8">
+        {props.item.tierLabel ? (
+          <span
+            className={cn(
+              'inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em]',
+              props.item.tierClassName ?? 'border-border/70 bg-background text-foreground',
+            )}
+          >
+            {props.item.tierLabel}
+          </span>
+        ) : null}
+        <h3 className="text-xl font-semibold leading-tight text-foreground lg:text-2xl">{props.item.name}</h3>
+        {props.item.note ? (
+          <p className="text-sm leading-6 text-muted-foreground">{props.item.note}</p>
+        ) : null}
+        {props.item.stockLabel ? (
+          <p className={cn('text-sm font-semibold', props.item.isSoldOut ? 'text-muted-foreground' : 'text-primary-strong')}>
+            {props.item.stockLabel}
+          </p>
+        ) : null}
+      </div>
+    </button>
+  );
+}
+
 function KujiPrizeDialog(props: {
   item: IKujiPrizeTileItem;
   modal?: boolean;
@@ -267,6 +319,10 @@ function KujiPrizeDialog(props: {
               {props.item.name}
             </div>
 
+            {props.item.note ? (
+              <p className="mt-4 text-sm font-medium leading-6 text-foreground">{props.item.note}</p>
+            ) : null}
+
             <DialogDescription className={cn(
               'mt-4 max-w-2xl text-base leading-7',
               !props.item.description && 'sr-only',
@@ -289,12 +345,27 @@ export function KujiPrizeTiles(props: IKujiPrizeTilesProps) {
   const imageSizes = props.imageSizes
     ?? (props.compact ? COMPACT_PRIZE_IMAGE_SIZES : PRIZE_GRID_IMAGE_SIZES);
 
-  if (!props.items.length) {
+  if (!props.items.length && !props.featuredItem) {
     return props.emptyState ?? null;
   }
 
+  function selectPrize(item: IKujiPrizeTileItem, trigger: HTMLButtonElement) {
+    triggerRef.current = trigger;
+    setSelectedPrize(item);
+    setIsDialogOpen(true);
+  }
+
+  const featuredItem = props.featuredItem;
+
   return (
     <>
+      {featuredItem ? (
+        <KujiPrizeFeaturedCard
+          item={featuredItem}
+          onSelect={(trigger) => selectPrize(featuredItem, trigger)}
+        />
+      ) : null}
+
       <div
         className={cn(
           'grid gap-4',
@@ -311,16 +382,12 @@ export function KujiPrizeTiles(props: IKujiPrizeTilesProps) {
             imageSizes={imageSizes}
             interactive={interactive}
             item={item}
-            onSelect={(trigger) => {
-              triggerRef.current = trigger;
-              setSelectedPrize(item);
-              setIsDialogOpen(true);
-            }}
+            onSelect={(trigger) => selectPrize(item, trigger)}
           />
         ))}
       </div>
 
-      {interactive && selectedPrize ? (
+      {selectedPrize ? (
         <KujiPrizeDialog
           modal={props.dialogModal}
           open={isDialogOpen}
