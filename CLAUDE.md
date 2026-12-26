@@ -49,6 +49,7 @@ When either side changes one of these, update the other in the same task:
 | Checkout request body | `utils/checkout.ts` (`checkoutRequestSchema`, `buildCheckoutRequest`), `components/cart/cart-checkout-panel.tsx` (`checkoutFormSchema`), `interfaces/checkout.ts` | `src/schemas/checkout.ts` |
 | Canadian phone: required at checkout, optional but validated on the account profile, sent as E.164 `+1XXXXXXXXXX`, Canadian area-code list | `utils/phone.ts`, used by the checkout panel and `components/account/profile-form.tsx` | `src/utils/phone.ts`, used by `src/schemas/checkout.ts` and `src/schemas/account.ts` |
 | Provinces / postal codes | `utils/checkout.ts` (`CANADIAN_PROVINCES`) | `src/services/checkout/address.ts`, `src/services/tax/canada.ts` |
+| Visit source ("Came from" in admin): sent with `POST /checkout/session` only after analytics consent, each value ≤ 100 characters | `lib/visit-source.ts`, `hooks/use-start-checkout.ts` | `src/schemas/checkout.ts` (an invalid value is dropped, never rejected) |
 | Limits: max 50 lines, 20 per item, order note ≤ 200 | `utils/checkout.ts`, checkout panel | `src/constants/checkout.ts`, `src/schemas/checkout.ts` |
 | Search query: 3–100 characters after trimming; autocomplete returns ≤ 5 suggestions and no count | `utils/search.ts`, used by the header search panel, `/search` and `/search/results` | `src/constants/search.ts`, `src/schemas/search.ts` |
 | Error codes (`ADDRESS_*`, `CHECKOUT_*`, `AUTH_*`, `PRODUCT_VARIANT_*`) | `utils/api-errors.ts` | `src/services/**` |

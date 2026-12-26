@@ -16,7 +16,10 @@ const analyticsMocks = vi.hoisted(() => ({
   trackRemoveFromCart: vi.fn(),
 }));
 
-vi.mock('@/lib/analytics', () => analyticsMocks);
+vi.mock('@/lib/analytics', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/analytics')>(),
+  ...analyticsMocks,
+}));
 
 vi.mock('@/configs/public-env', () => ({
   default: () => ({
@@ -1680,6 +1683,41 @@ describe('CartCheckoutPanel', { timeout: 15_000 }, () => {
     expect(sessionBody).not.toHaveProperty('totalCents');
     expect(sessionBody).not.toHaveProperty('taxBreakdown');
     expect(sessionBody).not.toHaveProperty('contact');
+    expect(sessionBody).not.toHaveProperty('visitSource');
+  });
+
+  it('sends where the shopper came from with the order, but not with the quote', async () => {
+    window.localStorage.setItem('popbox_analytics_consent', 'accepted');
+    window.localStorage.setItem('popbox_visit_source', JSON.stringify({ savedAt: Date.now(), value: { source: 'tiktok' } }));
+    let quoteBody: Record<string, unknown> | null = null;
+    let sessionBody: Record<string, unknown> | null = null;
+
+    server.use(
+      http.post(QUOTE_URL, async ({ request }) => {
+        quoteBody = await request.json() as Record<string, unknown>;
+        return HttpResponse.json(createQuoteResponse());
+      }),
+      http.post(SESSION_URL, async ({ request }) => {
+        sessionBody = await request.json() as Record<string, unknown>;
+        return HttpResponse.json(createCheckoutSessionResponse(), { status: 201 });
+      }),
+    );
+    act(() => {
+      useCartStore.setState({ hasHydrated: true, invalidItems: [], items: [createCartItem()] });
+    });
+
+    try {
+      renderWithProviders(<CartCheckoutPanel />);
+      await fillValidCheckoutForm();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Check Out' })).toBeEnabled());
+      await userEvent.click(screen.getByRole('button', { name: 'Check Out' }));
+
+      await waitFor(() => expect(sessionBody).toMatchObject({ visitSource: { source: 'tiktok' } }));
+      expect(quoteBody).not.toHaveProperty('visitSource');
+    } finally {
+      window.localStorage.removeItem('popbox_analytics_consent');
+      window.localStorage.removeItem('popbox_visit_source');
+    }
   });
 
   it('clears and suppresses a quote error when checkout session creation succeeds', async () => {

@@ -30,6 +30,7 @@ import {
   redirectToCheckout,
 } from '@/utils/checkout';
 import { trackBeginCheckout } from '@/lib/analytics';
+import { getVisitSource } from '@/lib/visit-source';
 import { useCustomerAuth } from '@/components/auth/customer-auth-provider';
 
 const CHECKOUT_ATTEMPT_KEY_PATTERN = /^checkout-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -218,9 +219,13 @@ export function useStartCheckout() {
         attemptRef.current = attempt;
       }
 
+      // Left out of the fingerprint, so a new source never turns the same order into another checkout.
+      const visitSource = getVisitSource();
+      const request = visitSource ? { ...data, visitSource } : data;
+
       return isAuthenticated
-        ? MutationConfigs.createAuthenticatedCheckoutSession(data, attempt.key)
-        : MutationConfigs.createCheckoutSession(data, attempt.key);
+        ? MutationConfigs.createAuthenticatedCheckoutSession(request, attempt.key)
+        : MutationConfigs.createCheckoutSession(request, attempt.key);
     },
   });
 

@@ -1,3 +1,4 @@
+import type { IVisitSource } from '@/interfaces/checkout';
 import type {
   IAdminOrderIdentity,
   IAdminOrderShipmentUpdate,
@@ -16,6 +17,27 @@ export const getAdminOrderId = (order: Pick<IAdminOrderIdentity, 'id' | 'publicI
 
   return adminOrderId;
 };
+
+const VISIT_SOURCE_LABELS: Array<[pattern: RegExp, label: string]> = [
+  [/^direct$/, 'Direct'],
+  [/^google$|(?:^|\.)google\.[a-z]{2,3}(?:\.[a-z]{2})?$|^com\.google\.android\./, 'Google'],
+  [/^(?:instagram|ig)$|(?:^|\.)instagram\.com$/, 'Instagram'],
+  [/^tiktok$|(?:^|\.)tiktok\.com$/, 'TikTok'],
+  [/^(?:facebook|fb)$|(?:^|\.)facebook\.com$/, 'Facebook'],
+  [/^threads$|(?:^|\.)threads\.(?:com|net)$/, 'Threads'],
+  [/^(?:x|twitter|t\.co)$|(?:^|\.)(?:x|twitter)\.com$/, 'X'],
+  [/^youtube$|(?:^|\.)youtube\.com$/, 'YouTube'],
+  [/^reddit$|(?:^|\.)reddit\.com$/, 'Reddit'],
+  [/^bing$|(?:^|\.)bing\.com$/, 'Bing'],
+  [/^duckduckgo$|(?:^|\.)duckduckgo\.com$/, 'DuckDuckGo'],
+  [/^chatgpt$|(?:^|\.)chatgpt\.com$/, 'ChatGPT'],
+];
+
+/** The platform's name, or the source as it was recorded when it isn't a known one. */
+export function getVisitSourceLabel({ source }: IVisitSource): string {
+  const normalizedSource = source.trim().toLowerCase();
+  return VISIT_SOURCE_LABELS.find(([pattern]) => pattern.test(normalizedSource))?.[1] ?? source;
+}
 
 export interface IShipmentFormValues {
   carrierName: string;

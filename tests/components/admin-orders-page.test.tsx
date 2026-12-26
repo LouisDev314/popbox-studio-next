@@ -87,6 +87,19 @@ describe('AdminOrdersPageClient', () => {
     vi.unstubAllGlobals();
   });
 
+  it('shows where shoppers came from only when it was recorded', async () => {
+    vi.spyOn(QueryConfigs, 'fetchAdminOrders').mockResolvedValue(createResponse(createOrdersResponse([
+      createOrder({ visitSource: { source: 'google.com' } }),
+      createOrder({ id: 'order-2', publicId: 'PBX-1002', visitSource: null }),
+    ])));
+
+    renderWithProviders(<AdminOrdersPageClient />);
+
+    // Once in the phone list and once in the desktop table.
+    expect(await screen.findAllByText('Came from: Google')).toHaveLength(2);
+    expect(screen.getAllByText(/^Came from:/)).toHaveLength(2);
+  });
+
   it('sends search, status, sort, cursor, and limit to the backend', async () => {
     currentSearchParams = 'search=jordan&status=paid&sort=total_desc';
     const fetchOrders = vi.spyOn(QueryConfigs, 'fetchAdminOrders').mockResolvedValue(

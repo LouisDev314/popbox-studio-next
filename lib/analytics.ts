@@ -9,6 +9,7 @@ import { getCartItemUnitPrice } from '@/utils/cart';
 
 export const GA_CURRENCY = 'CAD';
 export const ANALYTICS_READY_EVENT = 'popbox:analytics-ready';
+export const ANALYTICS_CONSENT_STORAGE_KEY = 'popbox_analytics_consent';
 
 const PURCHASE_STORAGE_KEY = 'popbox_ga_purchase_ids';
 const MAX_STORED_PURCHASE_IDS = 100;
@@ -16,6 +17,8 @@ const SENSITIVE_SEARCH_PATTERN = /(?:@|\b(?:token|session|password|secret|stripe
 const CAMPAIGN_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const;
 // Measured URL-encoded, so all five tags stay well inside GA4's 1,000-character page_location limit.
 const MAX_CAMPAIGN_VALUE_LENGTH = 100;
+// Shoppers come back from here after paying, so it is never where a visit came from.
+export const PAYMENT_PAGE_HOSTNAME = 'checkout.stripe.com';
 const recordedPurchaseIds = new Set<string>();
 // Read once per document load, so accepting consent after a client-side navigation still credits the link.
 let landingCampaignQuery = readCampaignQuery();
@@ -54,7 +57,18 @@ export interface IAnalyticsListContext {
   name: string;
 }
 
+export type TAnalyticsConsentDecision = 'accepted' | 'declined';
+
 type AnalyticsProduct = IProduct | IProductCard | ICartProduct;
+
+export function readAnalyticsConsent(): TAnalyticsConsentDecision | 'unset' {
+  try {
+    const value = window.localStorage.getItem(ANALYTICS_CONSENT_STORAGE_KEY);
+    return value === 'accepted' || value === 'declined' ? value : 'unset';
+  } catch {
+    return 'unset';
+  }
+}
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
@@ -228,10 +242,20 @@ function getAnalyticsReferrer(): string {
   return ['http:', 'https:'].includes(referrer.protocol) ? referrer.origin : '';
 }
 
+function isReturningFromPayment(): boolean {
+  try {
+    return new URL(document.referrer).hostname === PAYMENT_PAGE_HOSTNAME;
+  } catch {
+    return false;
+  }
+}
+
 function getAnalyticsUrlDefaults(pathname: string) {
   return {
     page_location: `${window.location.origin}${pathname}${landingCampaignQuery}`,
     page_referrer: getAnalyticsReferrer(),
+    // GA4 ignores the referrer whenever this key is present, even when it is false, so leave it out otherwise.
+    ...(isReturningFromPayment() ? { ignore_referrer: true } : {}),
   };
 }
 

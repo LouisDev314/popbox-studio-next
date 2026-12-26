@@ -266,6 +266,37 @@ describe('AdminOrderDetailPageClient', () => {
     expect(screen.getByText('Please pack this away from heavy items.')).toBeInTheDocument();
   });
 
+  it('shows where the shopper came from', async () => {
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(
+      createResponse(createOrder({ visitSource: { source: 'tiktok', medium: 'social', campaign: 'bio', content: null } })),
+    );
+
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    expect(await screen.findByRole('heading', { name: 'Came from' })).toBeInTheDocument();
+    expect(screen.getByText('TikTok')).toBeInTheDocument();
+    expect(screen.getByText('Campaign: bio')).toBeInTheDocument();
+    expect(screen.queryByText(/^Link:/)).not.toBeInTheDocument();
+  });
+
+  it('shows the recipient name on the shipping address', async () => {
+    const { name: _name, ...shippingAddress } = createOrder().shippingAddress!;
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createOrder({ shippingAddress })));
+
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    const addressCard = (await screen.findByRole('heading', { name: 'Shipping Address' })).parentElement;
+    expect(addressCard).toHaveTextContent('Alex Chen');
+  });
+
+  it('says when the source was not recorded', async () => {
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createOrder({ visitSource: null })));
+
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    expect(await screen.findByText('Not recorded')).toBeInTheDocument();
+  });
+
   it('omits the customer note section when no note exists', async () => {
     vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(
       createResponse(createOrder({

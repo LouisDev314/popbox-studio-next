@@ -1,3 +1,4 @@
+import type { IVisitSource } from './checkout';
 import { IKujiPrize } from './product';
 
 export type IOrderStatus =
@@ -114,6 +115,7 @@ export interface IAdminOrderDetail extends Omit<IOrderDetail, 'customer' | 'ship
     reason: ShippingAddressReviewReason | null;
   };
   customerNote: string | null;
+  visitSource?: IVisitSource | null;
 }
 
 export interface IAdminOrderIdentity {
@@ -147,6 +149,7 @@ export interface IAdminOrderListItem {
   attention: IOrderAttention | null;
   shippingAddressReviewRequired?: boolean;
   customerNote: string | null;
+  visitSource?: IVisitSource | null;
   includesLastOnePrize?: boolean;
   totalCents: number;
   currency: string;

@@ -193,6 +193,29 @@ describe('GA4 analytics helpers', () => {
     }));
   });
 
+  it('does not credit the payment page as the source of an order', () => {
+    const referrer = vi.spyOn(document, 'referrer', 'get').mockReturnValue('https://checkout.stripe.com/');
+
+    try {
+      delete window.__popboxGaReady;
+      delete window.gtag;
+      initializeGoogleAnalytics('G-N3TZG44VCT', false);
+      expect(Array.from(window.dataLayer?.[1] as ArrayLike<unknown>)).toEqual([
+        'set', expect.objectContaining({ ignore_referrer: true }),
+      ]);
+
+      window.gtag = vi.fn();
+      trackPageView('/checkout/success');
+      expect(getEventCalls()[0]?.[2]).toMatchObject({ ignore_referrer: true });
+
+      referrer.mockReturnValue('https://www.google.com/');
+      trackPageView('/');
+      expect(getEventCalls()[1]?.[2]).not.toHaveProperty('ignore_referrer');
+    } finally {
+      referrer.mockRestore();
+    }
+  });
+
   it('keeps the five campaign tags and drops every other query parameter and hash', () => {
     landOn('/products?utm_source=instagram&token=private-token&utm_medium=social&email=private%40example.com'
       + '&utm_campaign=rakkucon_holiday_2026&utm_content=story&utm_term=kuji&utm_id=42&fbclid=private-click#private-hash');

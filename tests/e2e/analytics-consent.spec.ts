@@ -40,4 +40,25 @@ test.describe('analytics consent hydration', () => {
       expect(await page.evaluate(() => (window as typeof window & { __consentBannerSeen?: boolean }).__consentBannerSeen)).toBe(false);
     });
   }
+
+  test('saves the link that brought the shopper only after they accept', async ({ page }) => {
+    await page.route('https://www.googletagmanager.com/**', async (route) => {
+      await route.fulfill({ body: '', contentType: 'text/javascript' });
+    });
+    const readSource = () => page.evaluate(() => (
+      JSON.parse(window.localStorage.getItem('popbox_visit_source') ?? 'null')?.value ?? null
+    ));
+
+    await page.goto('/?utm_source=tiktok&utm_medium=social&utm_campaign=bio');
+    const banner = page.getByRole('dialog', { name: 'Analytics cookie preferences' });
+    await expect(banner).toBeVisible();
+    expect(await readSource()).toBeNull();
+
+    await banner.getByRole('button', { name: 'Accept' }).click();
+    await expect.poll(readSource).toMatchObject({ source: 'tiktok', campaign: 'bio' });
+
+    await page.goto('/products');
+    await expect(page.locator('main')).toBeVisible();
+    expect(await readSource()).toMatchObject({ source: 'tiktok', campaign: 'bio' });
+  });
 });

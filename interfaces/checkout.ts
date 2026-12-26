@@ -63,7 +63,19 @@ export interface CheckoutRequestBody extends ContactFields {
 }
 
 export type CheckoutQuoteRequest = CheckoutRequestBody;
-export type CheckoutSessionRequest = CheckoutRequestBody;
+
+/** Where the shopper came from. Sent only after they accept analytics. */
+export interface IVisitSource {
+  /** Campaign source or referring host, or `direct` when neither is known. */
+  source: string;
+  medium?: string | null;
+  campaign?: string | null;
+  content?: string | null;
+}
+
+export interface CheckoutSessionRequest extends CheckoutRequestBody {
+  visitSource?: IVisitSource;
+}
 
 export interface TaxBreakdown {
   countryCode: 'CA';

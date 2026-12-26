@@ -7,31 +7,18 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import {
+  ANALYTICS_CONSENT_STORAGE_KEY,
   deactivateGoogleAnalytics,
   initializeGoogleAnalytics,
+  readAnalyticsConsent,
+  type TAnalyticsConsentDecision,
   trackPageView,
 } from '@/lib/analytics';
-
-const ANALYTICS_CONSENT_STORAGE_KEY = 'popbox_analytics_consent';
-
-type TAnalyticsConsentDecision = 'accepted' | 'declined';
+import { rememberVisitSource } from '@/lib/visit-source';
 
 interface IGoogleAnalyticsProps {
   debugMode: boolean;
   measurementId: string;
-}
-
-function isConsentDecision(value: unknown): value is TAnalyticsConsentDecision {
-  return value === 'accepted' || value === 'declined';
-}
-
-function readConsent(): TAnalyticsConsentDecision | 'unset' {
-  try {
-    const value = window.localStorage.getItem(ANALYTICS_CONSENT_STORAGE_KEY);
-    return isConsentDecision(value) ? value : 'unset';
-  } catch {
-    return 'unset';
-  }
 }
 
 function GoogleAnalyticsPageViews(props: IGoogleAnalyticsProps) {
@@ -52,7 +39,10 @@ function GoogleAnalyticsPageViews(props: IGoogleAnalyticsProps) {
     trackPageView(pathname);
   }, [pathname, props.debugMode, props.measurementId, searchParams]);
 
-  useEffect(() => () => deactivateGoogleAnalytics(), []);
+  useEffect(() => {
+    rememberVisitSource();
+    return () => deactivateGoogleAnalytics();
+  }, []);
 
   return null;
 }
@@ -65,7 +55,8 @@ function AnalyticsConsentBanner(props: { onConsent: (consent: TAnalyticsConsentD
       aria-label="Analytics cookie preferences"
     >
       <p className="text-sm leading-6 text-foreground">
-        If you choose Accept, Google Analytics uses cookies to help us understand how visitors use our storefront.
+        If you choose Accept, Google Analytics uses cookies to help us understand how visitors use our storefront,
+        and we save how you found us, such as Google or Instagram, with your order.
         {' '}
         <Link href="/legal/privacy" className="underline underline-offset-4">
           Privacy policy
@@ -95,7 +86,7 @@ function AnalyticsConsentBanner(props: { onConsent: (consent: TAnalyticsConsentD
 export function GoogleAnalytics(props: IGoogleAnalyticsProps) {
   const hasHydrated = useHasHydrated();
   const [decision, setDecision] = useState<TAnalyticsConsentDecision | null>(null);
-  const consentState = decision ?? (hasHydrated ? readConsent() : 'loading');
+  const consentState = decision ?? (hasHydrated ? readAnalyticsConsent() : 'loading');
 
   const updateConsent = (nextConsent: TAnalyticsConsentDecision) => {
     try {

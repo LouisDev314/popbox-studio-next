@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { buildShipmentUpdatePayload, isInvalidTrackingUrl, normalizeTrackingUrl } from '@/utils/admin-order';
+import {
+  buildShipmentUpdatePayload,
+  getVisitSourceLabel,
+  isInvalidTrackingUrl,
+  normalizeTrackingUrl,
+} from '@/utils/admin-order';
+
+describe('getVisitSourceLabel', () => {
+  it.each([
+    ['google.com', 'Google'], ['google.co.uk', 'Google'], ['com.google.android.googlequicksearchbox', 'Google'],
+    ['l.instagram.com', 'Instagram'], ['ig', 'Instagram'], ['TikTok', 'TikTok'], ['m.facebook.com', 'Facebook'],
+    ['t.co', 'X'], ['chatgpt.com', 'ChatGPT'], ['direct', 'Direct'],
+    ['notgoogle.com', 'notgoogle.com'], ['Rakku-Con flyer', 'Rakku-Con flyer'],
+  ])('shows %s as %s', (source, label) => {
+    expect(getVisitSourceLabel({ source })).toBe(label);
+  });
+});
 
 describe('buildShipmentUpdatePayload', () => {
   it('returns an empty payload when there are no shipment changes', () => {

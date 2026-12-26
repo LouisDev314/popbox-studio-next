@@ -29,6 +29,7 @@ import LastOnePrizeBadge from '@/components/admin/orders/last-one-prize-badge';
 import {
   buildShipmentUpdatePayload,
   getAdminOrderId,
+  getVisitSourceLabel,
   isInvalidTrackingUrl,
   normalizeTrackingUrl,
   type IShipmentFormValues,
@@ -626,6 +627,36 @@ function ShipmentDetailsCard({ shipment }: { shipment: IShipment | null }) {
   );
 }
 
+function VisitSourceCard({ visitSource }: Pick<IAdminOrderDetail, 'visitSource'>) {
+  const details = visitSource ? [
+    ['Type', visitSource.medium],
+    ['Campaign', visitSource.campaign],
+    ['Link', visitSource.content],
+  ].filter(([, value]) => value) : [];
+
+  return (
+    <div className="rounded-xl border border-border/30 bg-card p-4 shadow-sm sm:p-6">
+      <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Came from</h2>
+      <p className="font-medium text-foreground wrap-anywhere">
+        {visitSource ? getVisitSourceLabel(visitSource) : 'Not recorded'}
+      </p>
+      {details.map(([label, value]) => (
+        <p key={label} className="mt-0.5 text-sm text-muted-foreground wrap-anywhere">{label}: {value}</p>
+      ))}
+      {!visitSource ? (
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          The shopper didn’t accept analytics, or ordered before this was saved.
+        </p>
+      ) : null}
+      {visitSource?.source === 'direct' ? (
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          They typed the address, used a bookmark, or came from an app that doesn’t say.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function OrderSidebar({
   order,
 }: {
@@ -652,6 +683,8 @@ function OrderSidebar({
         {order.customer?.phone && <p className="mt-0.5 text-sm text-muted-foreground">{order.customer?.phone}</p>}
       </div>
 
+      <VisitSourceCard visitSource={order.visitSource} />
+
       {order.customerNote ? (
         <div className="rounded-xl border border-border/30 bg-card p-4 shadow-sm sm:p-6">
           <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Customer note</h2>
@@ -663,7 +696,7 @@ function OrderSidebar({
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Shipping Address</h2>
         {order.shippingAddress ? (
           <div className="space-y-0.5 break-words text-sm text-foreground">
-            <p>{order.shippingAddress.name}</p>
+            <p>{order.shippingAddress.fullName ?? order.shippingAddress.name}</p>
             <p>{order.shippingAddress.line1}</p>
             {order.shippingAddress.line2 && <p>{order.shippingAddress.line2}</p>}
             <p>{order.shippingAddress.city}, {order.shippingAddress.state ?? order.shippingAddress.province}, {order.shippingAddress.postalCode}</p>

@@ -23,7 +23,7 @@ import { adminOrderKeys, type AdminOrderListKeyParams } from '@/lib/admin-query-
 import { formatPrice } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import LastOnePrizeBadge from '@/components/admin/orders/last-one-prize-badge';
-import { buildAdminOrderPath } from '@/utils/admin-order';
+import { buildAdminOrderPath, getVisitSourceLabel } from '@/utils/admin-order';
 import { AdminSearchForm } from '@/components/admin/admin-search-form';
 import { AdminFilterSelect } from '@/components/admin/admin-filter-select';
 import { AdminListSkeleton, AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
@@ -93,6 +93,12 @@ function OrderAttentionIndicator({ order }: { order: IAdminOrderListItem }) {
       ) : null}
     </div>
   );
+}
+
+function OrderVisitSource({ order }: { order: IAdminOrderListItem }) {
+  return order.visitSource ? (
+    <p className="mt-1 text-xs text-[#6b7280] wrap-anywhere">Came from: {getVisitSourceLabel(order.visitSource)}</p>
+  ) : null;
 }
 
 function EmptyOrdersState({
@@ -168,6 +174,7 @@ function OrderMobileCard({
           </div>
           <p className="mt-1 text-sm font-medium text-[#111827]">{customerName || 'Guest'}</p>
           <p className="mt-1 break-all text-xs text-[#6b7280]">{order.event ? 'Event' : order.customer?.email}</p>
+          <OrderVisitSource order={order} />
         </div>
         <OrderStatusBadge status={order.status} completed={Boolean(order.event?.completedAt)} />
       </div>
@@ -449,6 +456,7 @@ export default function AdminOrdersPageClient() {
                             <td className="px-4 py-4">
                               <div className="font-semibold text-[#111827]">{customerName || 'Guest'}</div>
                               <div className="mt-1 break-all text-xs text-[#6b7280]">{order.event ? 'Event' : order.customer?.email}</div>
+                              <OrderVisitSource order={order} />
                             </td>
 
                             <td className="px-4 py-4">
