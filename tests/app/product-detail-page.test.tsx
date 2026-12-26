@@ -273,13 +273,13 @@ describe('ProductDetailPage', () => {
     expect(screen.getByRole('link', { name: 'Ichiban Kuji' })).toHaveAttribute('href', '/collections/ichiban-kuji');
   });
 
-  it('shows where the product sits in the store and its details without a click', async () => {
+  it('shows where the product sits in the store and keeps its details in the page while closed', async () => {
     render(await ProductDetailPage({ params: Promise.resolve({ slug: 'ichiban-figure' }) }));
 
     const breadcrumb = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
     expect(breadcrumb.getByRole('link', { name: 'Products' })).toHaveAttribute('href', '/products');
     expect(breadcrumb.getByText('Ichiban Figure')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('button', { name: 'Product Details' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Product Details' })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByText(PRODUCT_DESCRIPTION)).toBeInTheDocument();
   });
 

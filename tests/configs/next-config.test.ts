@@ -221,6 +221,14 @@ describe('Next.js redirects', () => {
       '/products/ichiban-kuji-crayon-shin-chan-my-memories-collection',
     ],
     ['/products/chiikawa-keychain-blindbox', '/collections/chiikawa'],
+    [
+      '/products/sanrio-sugarbunnies-glitter-jewel-seals-sticker-sheet',
+      '/products/sanrio-sugarbunnies-glitter-jewel-sticker-sheet',
+    ],
+    [
+      '/products/sanrio-my-melody-pacifier-baby-series-plush-pendant',
+      '/products/sanrio-baby-plush-mascot-keychain',
+    ],
   ])('permanently forwards the old address %s to %s', async (source, destination) => {
     const redirects = await nextConfig.redirects?.();
 

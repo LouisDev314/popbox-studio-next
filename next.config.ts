@@ -176,6 +176,16 @@ const nextConfig: NextConfig = {
         destination: '/collections/chiikawa',
         permanent: true,
       },
+      {
+        source: '/products/sanrio-sugarbunnies-glitter-jewel-seals-sticker-sheet',
+        destination: '/products/sanrio-sugarbunnies-glitter-jewel-sticker-sheet',
+        permanent: true,
+      },
+      {
+        source: '/products/sanrio-my-melody-pacifier-baby-series-plush-pendant',
+        destination: '/products/sanrio-baby-plush-mascot-keychain',
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

@@ -240,10 +240,7 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
       ) : null}
 
       <div className='lg:mx-auto lg:max-w-4/5'>
-        <Accordion
-          className="border mt-8"
-          defaultValue={['details']}
-        >
+        <Accordion className="border mt-8">
           {accordionItems.map((item) => (
             <AccordionItem
               key={item.value}
