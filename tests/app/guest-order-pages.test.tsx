@@ -258,7 +258,7 @@ describe('guest order pages', () => {
     expect(screen.getByText('Taxes')).toBeInTheDocument();
     expect(screen.getByText('$6.50')).toBeInTheDocument();
     expect(screen.getByText('Discount').parentElement).toHaveTextContent('-$5.00');
-    expect(screen.getByText(/^Your order will be processed/)).not.toHaveTextContent('**');
+    expect(screen.getByText(/^Your order will be processed within 1–3 business days/)).not.toHaveTextContent('**');
     expect(screen.queryByText('Backend attention text must stay admin-only.')).not.toBeInTheDocument();
     expect(screen.queryByText('Do not show this to customers.')).not.toBeInTheDocument();
     expect(screen.queryByText('admin_only_attention')).not.toBeInTheDocument();

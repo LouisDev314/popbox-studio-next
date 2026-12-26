@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 import { ORDER_STATUS_LABELS } from '@/components/account/order-status-badge';
 import { type IGuestOrderDetail, type IOrderStatus } from '@/interfaces/order';
+import { PROCESSING_DAYS } from '@/lib/seo';
 import { formatPrice } from '@/lib/utils';
 import { GuestOrderMeta } from './guest-order-meta';
 import { getGuestTicketsPath } from './guest-order-routing';
@@ -73,7 +74,7 @@ function getGuestOrderStatusCopy(status: IOrderStatus): IGuestOrderStatusCopy {
       return {
         eyebrow: 'Order confirmed',
         title: THANK_YOU_TITLE,
-        body: 'Your order will be processed within 2 business days. We’ll email you as soon as it ships.',
+        body: `Your order will be processed within ${PROCESSING_DAYS.min}–${PROCESSING_DAYS.max} business days. We’ll email you as soon as it ships.`,
       };
   }
 }

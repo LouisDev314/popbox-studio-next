@@ -22,7 +22,7 @@ const howItWorks = [
     step: '02',
     title: 'Buy tickets',
     description:
-      'One ticket is one draw, and every draw wins a prize. You choose how many tickets to buy, not which prize you get: each ticket draws at random from the prizes still left.',
+      'One ticket is one draw, and every draw wins a prize. You choose how many tickets to buy, not which prize you get.',
   },
   {
     step: '03',
@@ -39,7 +39,7 @@ const howItWorks = [
 ];
 
 const goodToKnow = [
-  'Results are random, so Kuji tickets are final sale.',
+  'Kuji tickets are final sale.',
   'Prizes ship anywhere in Canada with your order.',
   'Your draws stay in your order details, and in Kuji History when you\'re signed in.',
 ];

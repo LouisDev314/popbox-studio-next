@@ -6,6 +6,7 @@ import { StorefrontHero } from '@/components/home/storefront-hero';
 import { StorefrontKujiBanner } from '@/components/home/storefront-kuji-banner';
 import { StorefrontWelcome } from '@/components/home/storefront-welcome';
 import { CollectionPageLinks } from '@/components/storefront/collection-page-links';
+import { Button } from '@/components/ui/button';
 import type { IHomepageData } from '@/interfaces/home';
 import type { TCollectionPage } from '@/lib/collection-pages';
 
@@ -41,7 +42,14 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
         />
       )}
 
-      <StorefrontWelcome />
+      <div className="container mx-auto grid grid-cols-2 gap-3 px-4 pt-4 pb-10 sm:flex sm:justify-center sm:px-6 lg:px-8 lg:pb-14">
+        <Button asChild className="h-12 rounded-full px-3 font-semibold sm:min-w-52 sm:px-8">
+          <Link href="/products?type=kuji">Shop Ichiban Kuji</Link>
+        </Button>
+        <Button asChild variant="outline" className="h-12 rounded-full px-3 font-semibold sm:min-w-52 sm:px-8">
+          <Link href="/products">Shop all products</Link>
+        </Button>
+      </div>
 
       <div className="container mx-auto w-full px-4 pt-0 md:px-6 lg:px-8">
         <HomeProductSection
@@ -93,6 +101,7 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
         />
       </div>
 
+      <StorefrontWelcome />
       <StorefrontBottomCta />
     </div>
   );

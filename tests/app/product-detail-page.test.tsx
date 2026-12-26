@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProductDetailPage, { generateMetadata } from '@/app/(store)/products/[slug]/page';
@@ -101,7 +102,7 @@ vi.mock('@/components/product/product-gallery', () => ({
 }));
 
 vi.mock('@/components/product/product-actions', () => ({
-  ProductActions: () => <div data-testid="product-actions" />,
+  ProductActions: (props: { assurance?: ReactNode }) => <div data-testid="product-actions">{props.assurance}</div>,
 }));
 
 vi.mock('@/components/product/product-inventory-status', () => ({
@@ -146,6 +147,20 @@ describe('ProductDetailPage', () => {
 
     expect(getPublicShippingSettings).not.toHaveBeenCalled();
     expect(getPublicProductRecommendations).not.toHaveBeenCalled();
+  });
+
+  it.each(['standard', 'kuji'] as const)('puts delivery time, shipping cost and authenticity with Add to Cart on a %s product', async (productType) => {
+    const product = await getPublicProductBySlug('ichiban-figure');
+    vi.mocked(getPublicProductBySlug).mockResolvedValueOnce({ ...product, productType });
+
+    render(await ProductDetailPage({ params: Promise.resolve({ slug: 'ichiban-figure' }) }));
+
+    const actions = within(screen.getByTestId('product-actions'));
+    expect(actions.getByText('Ships from Calgary in 1–3 business days.')).toBeInTheDocument();
+    expect(actions.getByText(/or free from \$100\.00/)).toHaveTextContent(
+      'Shipping is $12.00, or free from $100.00 ($85.00 in Alberta, $75.00 in Calgary).',
+    );
+    expect(actions.getByText('Authentic merchandise.')).toBeInTheDocument();
   });
 
   it('links to the character and brand pages the product is on', async () => {

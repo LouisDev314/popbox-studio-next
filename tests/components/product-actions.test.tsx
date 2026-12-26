@@ -83,15 +83,26 @@ describe('ProductActions', () => {
 
     expect(screen.getByRole('button', { name: /share product/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add to Wishlist' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Shipping & Returns' })).toHaveAttribute('href', '/legal/shipping-returns');
-    expect(screen.queryByText('Random draw item. All sales final.')).not.toBeInTheDocument();
+  });
+
+  it.each(['standard', 'kuji'] as const)('shows the delivery facts right after Add to Cart on %s products', (productType) => {
+    renderWithProviders(
+      <ProductActions assurance={<p>Delivery facts</p>} product={createProduct({ productType })} />,
+    );
+
+    const facts = screen.getByText('Delivery facts');
+    const isBefore = (first: HTMLElement, second: HTMLElement) => (
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
+    );
+
+    expect(isBefore(screen.getByTestId('add-to-cart'), facts)).toBe(true);
+    expect(isBefore(facts, screen.getByTestId('wishlist-toggle'))).toBe(true);
   });
 
   it('keeps the Kuji purchase card free of legal helper copy', () => {
     renderWithProviders(<ProductActions product={createProduct({ productType: 'kuji' })} />);
 
-    expect(screen.queryByText(/Random draw item/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Shipping & Returns' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/random|odds/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'FAQ' })).not.toBeInTheDocument();
   });
 
@@ -308,8 +319,12 @@ describe('ProductActions', () => {
   });
 
   it('points to other products, not the wishlist, when the product is sold out', () => {
-    renderWithProviders(<ProductActions product={createProduct({ variants: soldOutVariants })} />);
+    renderWithProviders(
+      <ProductActions assurance={<p>Delivery facts</p>} product={createProduct({ variants: soldOutVariants })} />,
+    );
 
+    // Nothing to ship, so no delivery promise either.
+    expect(screen.queryByText('Delivery facts')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Increase quantity' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('add-to-cart')).not.toBeInTheDocument();
     expect(screen.queryByTestId('sticky-add-to-cart')).not.toBeInTheDocument();

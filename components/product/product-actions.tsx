@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { type ComponentProps, type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Heart, Share, ShoppingBag } from 'lucide-react';
 import { StickyAddToCartBar } from '@/components/product/sticky-add-to-cart-bar';
 import { Button } from '@/components/ui/button';
@@ -33,6 +33,8 @@ import {
 } from '@/utils/product-stock';
 
 interface IProductActionsProps {
+  /** Delivery and authenticity facts under Add to Cart. The page passes them in, so they stay server-rendered. */
+  assurance?: ReactNode;
   product: IProduct;
   selectedVariant?: IStorefrontProductVariant | null;
 }
@@ -588,6 +590,8 @@ export function ProductActions(props: IProductActionsProps) {
               onClick={handleAdd}
             />
           </div>
+
+          {props.assurance}
         </div>
       )}
 
@@ -613,14 +617,6 @@ export function ProductActions(props: IProductActionsProps) {
         onClick={handleAdd}
         stepper={stepperProps}
       />
-
-      {isKuji ? null : (
-        <p className="text-sm leading-6 text-muted-foreground">
-          <Link href="/legal/shipping-returns" className="underline underline-offset-4 transition-colors hover:text-foreground">
-            Shipping &amp; Returns
-          </Link>
-        </p>
-      )}
     </div>
   );
 }

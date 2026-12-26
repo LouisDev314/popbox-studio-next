@@ -78,28 +78,39 @@ describe('StorefrontHome', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
-  it('invites signed-out visitors in one slim line and keeps the section order', () => {
+  it('puts shopping first and invites signed-out visitors only after the products', () => {
     render(
       <StorefrontHome
         characterPages={[]}
         homeData={{
           featured: createFeatured(8),
           trendingNow: [createProductCard()],
-          allProductsPreview: [],
+          allProductsPreview: [createProductCard()],
         }}
       />,
     );
 
-    const welcomeHeading = screen.getByRole('heading', { level: 2, name: 'Create a free account' });
-    const featuredSection = screen.getByTestId('product-section-Featured');
-    const kujiBanner = screen.getByTestId('kuji-banner');
-    const trendingSection = screen.getByTestId('product-section-Trending Now');
+    const kujiLink = screen.getByRole('link', { name: 'Shop Ichiban Kuji' });
+    const allProductsLink = screen.getByRole('link', { name: 'Shop all products' });
+    const accountLink = screen.getByRole('link', { name: 'Create Account' });
+    const sections = [
+      screen.getByTestId('featured-carousel'),
+      kujiLink,
+      allProductsLink,
+      screen.getByTestId('product-section-Featured'),
+      screen.getByTestId('kuji-banner'),
+      screen.getByTestId('product-section-Trending Now'),
+      screen.getByTestId('product-section-Explore More'),
+      screen.getByRole('heading', { level: 2, name: 'Create a free account' }),
+      accountLink,
+    ];
 
-    expect(screen.getByRole('link', { name: 'Create Account' })).toHaveAttribute('href', '/account/sign-up');
-    expect(screen.queryByText('Benefits')).not.toBeInTheDocument();
-    expect(welcomeHeading.compareDocumentPosition(featuredSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(featuredSection.compareDocumentPosition(kujiBanner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(kujiBanner.compareDocumentPosition(trendingSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(kujiLink).toHaveAttribute('href', '/products?type=kuji');
+    expect(allProductsLink).toHaveAttribute('href', '/products');
+    expect(accountLink).toHaveAttribute('href', '/account/sign-up');
+    sections.slice(1).forEach((section, index) => {
+      expect(sections[index].compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
   });
 
   it('hides the account invite from signed-in customers', () => {

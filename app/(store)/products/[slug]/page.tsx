@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ProductInventoryStatus } from '@/components/product/product-inventory-status';
 import { KujiPrizesView } from '@/components/product/kuji-prizes-view';
 import { ProductActions } from '@/components/product/product-actions';
+import { ProductAssurance } from '@/components/product/product-assurance';
 import { StandardProductPurchasePanel } from '@/components/product/standard-product-purchase-panel';
 import { ProductGallery } from '@/components/product/product-gallery';
 import { Breadcrumbs } from '@/components/storefront/breadcrumbs';
@@ -163,6 +164,7 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
   const productJsonLd = productStructuredData
     ? [breadcrumbJsonLd, productStructuredData]
     : [breadcrumbJsonLd];
+  const assurance = <ProductAssurance shippingSettings={shippingSettings} />;
 
   const accordionItems: Array<{ content: ReactNode; trigger: string; value: string }> = [
     {
@@ -227,10 +229,10 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
                 <span className="text-sm text-muted-foreground">{product.currency ?? 'CAD'} per ticket</span>
               </div>
               <ProductInventoryStatus product={product} variant="detail" />
-              <ProductActions product={product} />
+              <ProductActions assurance={assurance} product={product} />
             </>
           ) : (
-            <StandardProductPurchasePanel product={product} />
+            <StandardProductPurchasePanel assurance={assurance} product={product} />
           )}
         </div>
       </div>

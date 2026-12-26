@@ -95,7 +95,7 @@ describe('CheckoutSuccessPage', () => {
     expect(screen.getByText('Total charged')).toBeInTheDocument();
     expect(screen.getByText('$49.99')).toBeInTheDocument();
     expect(screen.getByText('Toronto, ON')).toBeInTheDocument();
-    expect(screen.getByText(/processed within 2 business days/)).toBeInTheDocument();
+    expect(screen.getByText(/processed within 1–3 business days/)).toBeInTheDocument();
   });
 
   it('links to ticket reveal for Kuji orders', async () => {

@@ -187,7 +187,7 @@ describe('CartPageClient', () => {
 
     renderWithProviders(<CartPageClient />);
 
-    expect(screen.getByTestId('cart-checkout-terms-notice')).toHaveTextContent('Kuji results are random and final.');
+    expect(screen.getByTestId('cart-checkout-terms-notice')).toHaveTextContent('All sales are final, including Kuji results.');
   });
 
   it('removes a cart item without showing a success alert', async () => {

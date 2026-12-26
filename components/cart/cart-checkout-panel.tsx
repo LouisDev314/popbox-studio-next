@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AxiosError } from 'axios';
 import Link from 'next/link';
-import { type KeyboardEvent, type ReactNode, type Ref, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, type Ref, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { type Control, Controller, type FieldPath, useForm, useWatch } from 'react-hook-form';
 import * as z from 'zod';
 import MutationConfigs from '@/configs/api/mutation-config';
@@ -717,6 +717,11 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
     setPendingConfirmedCheckoutKey(null);
   }, []);
 
+  // The cart is read again whenever a checkout ends. These keep an unchanged order from being quoted again then:
+  // the stock held by the shopper's own unpaid checkout would come back as sold out.
+  const confirmQuotedAddress = useEffectEvent(handleAddressConfirmationRequired);
+  const startConfirmedCheckout = useEffectEvent(startCheckout);
+
   useEffect(() => {
     const draftId = draftIdRef.current;
     if (!draftId || !debouncedRequestKey || debouncedRequestKey !== currentRequestKey || !isAuthResolved) {
@@ -784,9 +789,9 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
             && sessionRequestResultRef.current.success
           ) {
             setPendingConfirmedCheckoutKey(null);
-            startCheckout(sessionRequestResultRef.current.data as CheckoutSessionRequest, {
+            startConfirmedCheckout(sessionRequestResultRef.current.data as CheckoutSessionRequest, {
               onAddressConfirmationRequired: (suggestedAddress, sessionRequest) => {
-                handleAddressConfirmationRequired('session', suggestedAddress, sessionRequest);
+                confirmQuotedAddress('session', suggestedAddress, sessionRequest);
               },
               onSessionSuccess: handleCheckoutSessionSuccess,
               onAuthEmailMismatch: () => {
@@ -848,7 +853,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
               checkoutAddressError.code === 'ADDRESS_NEEDS_CONFIRMATION'
               && checkoutAddressError.suggestedAddress
             ) {
-              handleAddressConfirmationRequired('quote', checkoutAddressError.suggestedAddress, request);
+              confirmQuotedAddress('quote', checkoutAddressError.suggestedAddress, request);
               return;
             }
 
@@ -894,13 +899,11 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
     currentRequestKey,
     debouncedRequestKey,
     quoteRefresh,
-    handleAddressConfirmationRequired,
     handleCheckoutSessionSuccess,
     isAuthResolved,
     form,
     pendingConfirmedCheckoutKey,
     showCheckoutDialog,
-    startCheckout,
   ]);
 
   const activeConfirmation = addressConfirmation?.requestKey && addressConfirmation.requestKey !== currentRequestKey
@@ -1451,7 +1454,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
             <Link href="/legal/shipping-returns" className="underline underline-offset-2 transition-colors hover:text-foreground">
               Shipping &amp; Returns Policy
             </Link>
-            . All sales are final, and Kuji results are random and final.
+            . All sales are final, including Kuji results.
           </p>
         </div>
       </form>

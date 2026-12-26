@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Check } from 'lucide-react';
 import { ProductActions } from '@/components/product/product-actions';
 import type { IProduct, IStorefrontProductVariant } from '@/interfaces/product';
@@ -16,7 +16,12 @@ function getInitialVariant(product: IProduct): IStorefrontProductVariant | null 
   return variants.find((variant) => variant.id === product.defaultVariantId) ?? null;
 }
 
-export function StandardProductPurchasePanel({ product }: { product: IProduct }) {
+interface IStandardProductPurchasePanelProps {
+  assurance?: ReactNode;
+  product: IProduct;
+}
+
+export function StandardProductPurchasePanel({ assurance, product }: IStandardProductPurchasePanelProps) {
   const variants = [...(product.variants ?? [])].sort(
     (left, right) => left.sortOrder - right.sortOrder || left.id.localeCompare(right.id),
   );
@@ -96,7 +101,7 @@ export function StandardProductPurchasePanel({ product }: { product: IProduct })
           : 'This product is currently unavailable.'}
       </div>
 
-      <ProductActions product={product} selectedVariant={selectedVariant} />
+      <ProductActions assurance={assurance} product={product} selectedVariant={selectedVariant} />
     </>
   );
 }

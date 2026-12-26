@@ -2,13 +2,13 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { StorefrontWelcomeGate } from '@/components/home/storefront-welcome-gate';
 
-// A slim invite rather than a hero-sized block: products stay the first thing on the home page.
+// A slim invite below the products: shopping comes first, and an account is never needed to buy.
 export function StorefrontWelcome() {
   return (
     <StorefrontWelcomeGate>
       <section
         aria-labelledby="storefront-welcome-heading"
-        className="container mx-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-8"
+        className="container mx-auto px-4 pb-14 sm:px-6 md:pb-16 lg:px-8"
       >
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 border-y border-border/70 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
           <div>

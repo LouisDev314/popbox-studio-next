@@ -52,7 +52,7 @@ export function KujiPrizesView(props: IKujiPrizesViewProps) {
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Prizes List</h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            Each ticket draws one prize at random from what&apos;s left.
+            Each ticket wins one prize.
             {hasLastOnePrize ? ' The Last One Prize goes to whoever buys the final ticket.' : ''}
           </p>
         </div>

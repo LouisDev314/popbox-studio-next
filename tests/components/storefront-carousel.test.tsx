@@ -110,6 +110,24 @@ describe('StorefrontCarousel', () => {
     expect(sharedControls?.className).not.toContain('lg:max-w-6xl');
   });
 
+  it('shows Shop now on every slide as part of the slide link, not a second control', () => {
+    const { container } = renderWithProviders(
+      <StorefrontCarousel
+        featuredProducts={[
+          createProductCard({ id: 'product-1', slug: 'first-release' }),
+          createProductCard({ id: 'product-2', slug: 'second-release' }),
+        ]}
+      />,
+    );
+
+    const links = [...container.querySelectorAll('[aria-roledescription="slide"] a')];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/products/first-release', '/products/second-release']);
+    links.forEach((link) => {
+      expect(link).toHaveTextContent('Shop now');
+      expect(link.querySelector('a, button')).toBeNull();
+    });
+  });
+
   it('reveals only the first slide immediately and asks 3x phones for a smaller file', () => {
     const products = [
       createProductCard({

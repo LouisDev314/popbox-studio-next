@@ -260,23 +260,30 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
                           <div className={SLIDE_BACKDROP_CLASS_NAME} />
                         )}
                       </div>
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/28 via-45% to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/50 via-50% to-transparent sm:via-black/28 sm:via-45%" />
                       <div className="absolute inset-x-0 bottom-0 px-4 pb-4 pt-16 text-white sm:px-7 sm:pb-6 sm:pt-20 lg:px-10 lg:pb-9 lg:pt-20 xl:px-12 xl:pb-10">
-                        <div className="min-w-0 pr-12 sm:pr-14 xl:max-w-2xl">
+                        <div className="min-w-0 xl:max-w-2xl">
                           <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-white/80 uppercase sm:mb-3 sm:tracking-[0.28em]">
                             {getCarouselEyebrowLabel(product)}
                           </p>
-                          <p className="line-clamp-2 text-2xl leading-[0.98] font-semibold tracking-[-0.03em] sm:text-3xl md:text-4xl">
+                          <p className="mr-12 line-clamp-2 text-2xl leading-[0.98] font-semibold tracking-[-0.03em] sm:mr-14 sm:text-3xl md:text-4xl">
                             {product.name}
                           </p>
-                          <p className="mt-1.5 text-sm font-medium text-white/78 sm:mt-2 sm:text-base">
-                            {pricePresentation.availabilityLabel
-                              ? [
-                                pricePresentation.availabilityLabel,
-                                pricePresentation.priceLabel,
-                              ].filter(Boolean).join(' · ')
-                              : pricePresentation.priceLabel}
-                          </p>
+                          {/* Beside the price on phones, where the slide is short; under it from sm up. */}
+                          <div className="mt-1.5 flex items-center justify-between gap-3 sm:mt-2 sm:flex-col sm:items-start sm:gap-4">
+                            <p className="text-sm font-medium text-white/78 sm:text-base">
+                              {pricePresentation.availabilityLabel
+                                ? [
+                                  pricePresentation.availabilityLabel,
+                                  pricePresentation.priceLabel,
+                                ].filter(Boolean).join(' · ')
+                                : pricePresentation.priceLabel}
+                            </p>
+                            {/* The whole slide is the link, so this only looks like a button. */}
+                            <span className="inline-flex h-9 shrink-0 items-center rounded-full bg-white px-4 text-sm font-semibold text-foreground transition-colors duration-150 group-hover/slide:bg-primary sm:h-11 sm:px-6 sm:text-base">
+                              Shop now
+                            </span>
+                          </div>
                         </div>
                       </div>
                       {/* Drawn inside the slide: the carousel would crop an outline around it. */}

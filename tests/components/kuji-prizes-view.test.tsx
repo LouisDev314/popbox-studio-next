@@ -92,7 +92,7 @@ describe('KujiPrizesView', () => {
       <KujiPrizesView prizes={[createPrize({ id: 'a-1', name: 'Prize A Plush Doll' })]} />,
     );
 
-    expect(screen.getByText(/Each ticket draws one prize at random/)).toBeInTheDocument();
+    expect(screen.getByText('Each ticket wins one prize.')).toBeInTheDocument();
     expect(screen.queryByText(/whoever buys the final ticket/)).not.toBeInTheDocument();
 
     rerender(

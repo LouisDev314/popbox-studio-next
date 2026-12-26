@@ -308,7 +308,8 @@ async function fillTorontoCheckoutForm() {
   await userEvent.type(screen.getByLabelText('Postal code'), 'm5h2m9');
 }
 
-describe('CartCheckoutPanel', () => {
+// Each wait may take 3 seconds (tests/setup.ts), so a test with several waits needs more than the default 5.
+describe('CartCheckoutPanel', { timeout: 15_000 }, () => {
   it('keeps manual address entry usable when address autocomplete is unavailable', async () => {
     resetStores();
 
@@ -2175,6 +2176,39 @@ describe('CartCheckoutPanel', () => {
       expect(backend.quotes).toBe(2);
       expect(backend.releasedKeys).toEqual([backend.sessionKeys[0]]);
       expect(backend.sessionKeys[1]).not.toBe(backend.sessionKeys[0]);
+    });
+
+    it('reopens the same Stripe page from a restored page, without pricing the unchanged cart against its own hold', async () => {
+      const backend = mockLastUnit();
+      await goToStripeAndRestore();
+      await pressCheckOut(2);
+
+      expect(screen.queryByText(OUT_OF_STOCK_MESSAGE)).not.toBeInTheDocument();
+      expect(backend.quotes).toBe(1);
+      expect(backend.sessionKeys).toEqual([backend.sessionKeys[0], backend.sessionKeys[0]]);
+      expect(backend.releasedKeys).toEqual([]);
+    });
+
+    it('can retry the last unit when the answer to the first checkout request got lost', async () => {
+      const backend = mockLastUnit();
+      server.use(http.post(SESSION_URL, ({ request }) => {
+        // The backend held the stock, but its answer never reached the shopper.
+        backend.heldBy = request.headers.get('Idempotency-Key');
+        return HttpResponse.error();
+      }, { once: true }));
+      act(() => useCartStore.setState({ hasHydrated: true, invalidItems: [], items: [createCartItem()] }));
+      renderWithProviders(<CartCheckoutPanel />);
+      fillForm();
+      const button = screen.getByRole('button', { name: 'Check Out' });
+      await waitFor(() => expect(button).toBeEnabled());
+      await userEvent.click(button);
+
+      expect(await screen.findByRole('alert')).not.toHaveTextContent(OUT_OF_STOCK_MESSAGE);
+      const heldKey = backend.heldBy;
+      await pressCheckOut(1);
+
+      expect(screen.queryByText(OUT_OF_STOCK_MESSAGE)).not.toBeInTheDocument();
+      expect(backend.sessionKeys).toEqual([heldKey]);
     });
 
     it('frees the old hold before checking out with a new order note on a restored page', async () => {

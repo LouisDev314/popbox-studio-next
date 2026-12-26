@@ -13,7 +13,7 @@ import {
   CheckoutSuccessFinalizing,
   OrderAccessLink,
 } from './checkout-success-effects';
-import { createPageMetadata } from '@/lib/seo';
+import { createPageMetadata, PROCESSING_DAYS } from '@/lib/seo';
 
 export const metadata: Metadata = createPageMetadata({
   title: 'Checkout success',
@@ -101,7 +101,8 @@ function OrderDetailsCard({ order, needsAttention }: { order: IOrderDetail; need
       </div>
       {needsAttention ? null : (
         <p className="mt-5 border-t border-border/50 pt-4 text-sm text-muted-foreground">
-          Your order will be processed within 2 business days. We’ll email you as soon as it ships.
+          Your order will be processed within {PROCESSING_DAYS.min}–{PROCESSING_DAYS.max} business days. We’ll email you as
+          soon as it ships.
         </p>
       )}
     </div>
