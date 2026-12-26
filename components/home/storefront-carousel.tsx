@@ -266,7 +266,7 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
                           <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-white/80 uppercase sm:mb-3 sm:tracking-[0.28em]">
                             {getCarouselEyebrowLabel(product)}
                           </p>
-                          <p className="mr-12 line-clamp-2 text-2xl leading-[0.98] font-semibold tracking-[-0.03em] sm:mr-14 sm:text-3xl md:text-4xl">
+                          <p className="mr-12 -mb-[0.15em] line-clamp-2 pb-[0.15em] text-2xl leading-[0.98] font-semibold tracking-[-0.03em] sm:mr-14 sm:text-3xl md:text-4xl">
                             {product.name}
                           </p>
                           {/* Beside the price on phones, where the slide is short; under it from sm up. */}

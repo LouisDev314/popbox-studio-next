@@ -147,6 +147,8 @@ if (sentryBuildExplicitlyEnabled && !sentryRelease) {
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  // Keeps Next.js from writing its own upgrade instructions into AGENTS.md.
+  experimental: { agentUpgrade: false },
   env: isCloudflareProductionBuild && workersCommit
     ? { POPBOX_BUILD_COMMIT: workersCommit }
     : undefined,

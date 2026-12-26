@@ -9,6 +9,8 @@ for (const route of [
     await page.goto(route[1]);
     await page.locator('main').waitFor();
     await expect(page.locator('#store-account-trigger[aria-busy="true"]')).toHaveCount(0);
+    // The Next.js dev badge changes between releases and never ships to shoppers.
+    await page.addStyleTag({ content: 'nextjs-portal { display: none }' });
     await expect(page).toHaveScreenshot(`${route[0]}-${testInfo.project.name}.png`, {
       animations: 'disabled',
       fullPage: true,
