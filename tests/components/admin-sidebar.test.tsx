@@ -35,7 +35,7 @@ describe('AdminSidebar', () => {
     expect(screen.getByText('Sales')).toBeInTheDocument();
     expect(screen.getByText('Content')).toBeInTheDocument();
     expect(screen.getByText('Settings')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'PopBox Studio' })).toHaveAttribute('href', '/admin/products');
+    expect(screen.getByRole('link', { name: 'PopBox Studio' })).toHaveAttribute('href', '/admin');
     expect(screen.getByAltText('PopBox Studio')).toHaveAttribute('src', expect.stringContaining('store-logo.png'));
     expect(screen.getByRole('link', { name: /Shipping/i })).toHaveAttribute('href', '/admin/settings/shipping');
     expect(screen.getByRole('link', { name: /Store Banner/i })).toHaveAttribute('href', '/admin/settings/store-banner');
@@ -49,6 +49,7 @@ describe('AdminSidebar', () => {
     render(<AdminSidebar isSigningOut={false} onLogout={vi.fn()} />);
 
     expect(screen.getByRole('link', { name: /Orders/i })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('link', { name: /Products/i })).not.toHaveAttribute('aria-current');
   });
 

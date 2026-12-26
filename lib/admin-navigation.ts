@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   FileText,
+  House,
   LayoutGrid,
   Megaphone,
   Package,
@@ -11,7 +12,7 @@ import {
 } from 'lucide-react';
 
 export interface IAdminNavItem {
-  group: 'Catalog' | 'Sales' | 'Content' | 'Settings';
+  group: 'Home' | 'Catalog' | 'Sales' | 'Content' | 'Settings';
   href: string;
   icon: LucideIcon;
   label: string;
@@ -23,6 +24,13 @@ function matchesAdminPath(pathname: string, href: string) {
 }
 
 export const ADMIN_NAV_ITEMS: IAdminNavItem[] = [
+  {
+    label: 'Overview',
+    href: '/admin',
+    group: 'Home',
+    icon: House,
+    matches: (pathname) => pathname === '/admin',
+  },
   {
     label: 'Products',
     href: '/admin/products',
@@ -81,7 +89,7 @@ export const ADMIN_NAV_ITEMS: IAdminNavItem[] = [
   },
 ] as const;
 
-export const ADMIN_NAV_GROUP_ORDER = ['Catalog', 'Sales', 'Content', 'Settings'] as const;
+export const ADMIN_NAV_GROUP_ORDER = ['Home', 'Catalog', 'Sales', 'Content', 'Settings'] as const;
 
 export const ADMIN_SIDEBAR_WIDTH = 280;
 

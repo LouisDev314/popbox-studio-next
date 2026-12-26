@@ -6,7 +6,8 @@ test('the Back button asks before unsaved product details are lost', async ({ pa
   await page.getByLabel('Email address').fill('admin@example.com');
   await page.getByLabel('Password').fill('admin-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/admin\/products$/);
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.goto('/admin/products');
 
   await page.locator('a[href="/admin/products/new"]').filter({ visible: true }).first().click();
   await expect(page).toHaveURL(/\/admin\/products\/new$/);

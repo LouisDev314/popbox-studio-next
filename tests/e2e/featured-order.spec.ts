@@ -20,7 +20,7 @@ async function authenticateAdmin(page: Page) {
   await page.getByLabel('Email address').fill('admin@example.com');
   await page.getByLabel('Password').fill('admin-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/admin\/products$/);
+  await expect(page).toHaveURL(/\/admin$/);
 }
 
 async function expectNoHorizontalOverflow(page: Page) {

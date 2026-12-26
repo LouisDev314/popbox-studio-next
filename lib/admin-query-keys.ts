@@ -6,6 +6,8 @@ export type AdminOrderListKeyParams = Omit<IAdminOrderListQueryParams, 'cursor'>
 
 const adminRoot = ['admin'] as const;
 
+export const adminOverviewKey = [...adminRoot, 'overview'] as const;
+
 export const adminProductKeys = {
   all: [...adminRoot, 'products'] as const,
   lists: () => [...adminProductKeys.all, 'list'] as const,

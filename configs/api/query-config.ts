@@ -10,6 +10,7 @@ import { ICollection, ITag,
   IAdminFeaturedOrderResponse,
 } from '@/interfaces/product';
 import { IAdminOrderDetail, IGuestTicketView, IAdminOrderListResponse } from '@/interfaces/order';
+import type { IAdminOverview } from '@/interfaces/overview';
 import { ICheckoutSuccess } from '@/interfaces/checkout';
 import { IAdminFaqListResponse, IAdminLegalListResponse } from '@/interfaces/legal';
 import { IShippingSettings } from '@/interfaces/shipping';
@@ -28,6 +29,8 @@ const QueryConfigs = {
     httpClient.get('/api/v1/event/catalog'),
   fetchEventDraw: (publicId?: string, signal?: AbortSignal): Promise<AxiosResponse<IBaseApiResponse<EventDraw>>> =>
     httpClient.get('/api/v1/event/draw', { params: { publicId }, signal }),
+  fetchAdminOverview: async (): Promise<AxiosResponse<IBaseApiResponse<IAdminOverview>>> =>
+    httpClient.get('/api/v1/admin/overview', await withAdminAuth()),
   fetchAdminEvents: async (): Promise<AxiosResponse<IBaseApiResponse<AdminEvent[]>>> =>
     httpClient.get('/api/v1/admin/events', await withAdminAuth()),
 

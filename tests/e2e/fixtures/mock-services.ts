@@ -701,6 +701,24 @@ function createRequestHandler(state: IAuthMockState) {
       return;
     }
 
+    if (pathname === '/api/v1/admin/overview' && request.method === 'GET') {
+      const noSales = { orderCount: 0, netCents: 0 };
+      const noItems = { count: 0, items: [] };
+
+      sendJson(response, apiData({
+        currency: 'CAD',
+        sales: {
+          last7Days: { online: noSales, event: noSales },
+          last30Days: { online: noSales, event: noSales },
+        },
+        ordersToShip: noItems,
+        ordersNeedingAttention: noItems,
+        soldOut: noItems,
+        lowStock: noItems,
+      }));
+      return;
+    }
+
     if (pathname === '/api/v1/admin/orders' && request.method === 'GET') {
       const search = requestUrl.searchParams.get('search')?.trim().toLocaleLowerCase() ?? '';
       const status = requestUrl.searchParams.get('status');

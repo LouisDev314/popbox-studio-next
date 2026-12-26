@@ -15,7 +15,8 @@ test('stale admin shell can always log out and authenticate again', async ({ pag
   await page.getByLabel('Email address').fill('admin@example.com');
   await page.getByLabel('Password').fill('admin-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/admin\/products$/);
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   const openNavigation = page.getByRole('button', { name: 'Open navigation' });
   const signOut = page.getByRole('button', { name: 'Sign out' });
   await expect(openNavigation.or(signOut)).toBeVisible();
@@ -36,5 +37,6 @@ test('stale admin shell can always log out and authenticate again', async ({ pag
   await page.getByLabel('Email address').fill('admin@example.com');
   await page.getByLabel('Password').fill('admin-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/admin\/products$/);
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 });

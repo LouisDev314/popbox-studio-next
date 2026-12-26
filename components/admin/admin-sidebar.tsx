@@ -30,7 +30,7 @@ function AdminSidebarContent(props: IAdminSidebarProps) {
     <>
       <div className="border-b border-[#e4dccf] px-4 pb-4 pt-5">
         <Link
-          href="/admin/products"
+          href="/admin"
           aria-label="PopBox Studio"
           className="inline-flex h-10 items-center justify-center gap-2.5 rounded-[1.25rem] px-1 py-1 text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[#f3efe6]"
           onClick={handleNavigate}

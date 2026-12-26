@@ -34,7 +34,7 @@ export default function AdminLoginPage() {
       return;
     }
 
-    router.replace('/admin/products');
+    router.replace('/admin');
   };
 
   return (
