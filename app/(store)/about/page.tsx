@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { getPublicShippingSettings } from '@/lib/api/public-storefront';
-import { createPageMetadata, PROCESSING_DAYS, SUPPORT_EMAIL, TRANSIT_DAYS } from '@/lib/seo';
+import { createPageMetadata, SHIPPED_WITHIN_TEXT, SUPPORT_EMAIL } from '@/lib/seo';
 import { formatPrice } from '@/lib/utils';
 
 const whatWeSell = [
@@ -115,8 +115,7 @@ export default async function AboutPage() {
             <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">How shipping works</h2>
             <div className="mt-4 space-y-4 text-base leading-7 text-muted-foreground">
               <p>
-                We only ship within Canada. Orders usually leave within {PROCESSING_DAYS.min}–{PROCESSING_DAYS.max} business
-                days, and most arrive {TRANSIT_DAYS.min}–{TRANSIT_DAYS.max} business days after that.
+                We only ship within Canada. Your order will be {SHIPPED_WITHIN_TEXT}.
               </p>
               {shipping ? (
                 <p>

@@ -323,10 +323,11 @@ describe('JSON-LD helpers', () => {
       },
       deliveryTime: {
         '@type': 'ShippingDeliveryTime',
-        handlingTime: { minValue: 1, maxValue: 3, unitCode: 'DAY' },
-        transitTime: { minValue: 3, maxValue: 10, unitCode: 'DAY' },
+        handlingTime: { minValue: 3, maxValue: 7, unitCode: 'DAY' },
       },
     });
+    // We never promise when an order arrives.
+    expect(shippingDetails).not.toHaveProperty('deliveryTime.transitTime');
     expect(offers.hasMerchantReturnPolicy).toEqual({
       '@type': 'MerchantReturnPolicy',
       applicableCountry: 'CA',

@@ -11,28 +11,28 @@ const shippingSettings = {
 } as const;
 
 function getRows() {
-  return within(screen.getByRole('list', { name: 'Delivery and authenticity' }))
+  return within(screen.getByRole('list', { name: 'Shipping and authenticity' }))
     .getAllByRole('listitem')
     .map((row) => row.textContent);
 }
 
 describe('ProductAssurance', () => {
-  it('says when it arrives, what shipping costs and that it is authentic', () => {
+  it('says it is authentic, when it ships and when shipping is free', () => {
     render(<ProductAssurance shippingSettings={shippingSettings} />);
 
     expect(getRows()).toEqual([
-      'Ships from Calgary in 1–3 business days. Most orders arrive 3–10 business days after that.',
-      'Shipping is $15.99, or free from $149.00 ($88.00 in Alberta, $77.00 in Calgary).',
-      'Authentic merchandise.',
+      'Authentic merchandise',
+      'Will be shipped within 3–7 business days',
+      'Free shipping from $77 in Calgary, $88 in Alberta and $149 across Canada',
     ]);
   });
 
-  it('leaves out the price of shipping when the settings can’t be loaded', () => {
+  it('leaves out free shipping when the settings can’t be loaded', () => {
     render(<ProductAssurance shippingSettings={null} />);
 
     expect(getRows()).toEqual([
-      'Ships from Calgary in 1–3 business days. Most orders arrive 3–10 business days after that.',
-      'Authentic merchandise.',
+      'Authentic merchandise',
+      'Will be shipped within 3–7 business days',
     ]);
   });
 });

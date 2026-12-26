@@ -33,7 +33,7 @@ import {
 } from '@/utils/product-stock';
 
 interface IProductActionsProps {
-  /** Delivery and authenticity facts under Add to Cart. The page passes them in, so they stay server-rendered. */
+  /** Shipping and authenticity facts under Add to Cart. The page passes them in, so they stay server-rendered. */
   assurance?: ReactNode;
   product: IProduct;
   selectedVariant?: IStorefrontProductVariant | null;

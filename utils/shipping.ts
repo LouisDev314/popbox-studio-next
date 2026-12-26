@@ -126,3 +126,12 @@ export function getTrackingUrl(shipment: {
   const carrier = CARRIER_TRACKING_PAGES.find((entry) => entry.match.test(carrierName));
   return carrier ? carrier.build(encodeURIComponent(trackingNumber)) : null;
 }
+
+/** Whole-dollar amounts drop the cents ("$110"); others keep them ("$27.01"). */
+export function formatShippingAmount(cents: number, currency = 'CAD') {
+  return new Intl.NumberFormat('en-CA', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+  }).format(cents / 100);
+}

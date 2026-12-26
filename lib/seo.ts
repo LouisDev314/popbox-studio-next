@@ -17,9 +17,11 @@ export const BRAND_NAME = 'PopBox Studio';
 // What people call the shop. Google can show it as the site name.
 const BRAND_SHORT_NAME = 'PopBox';
 export const SUPPORT_EMAIL = 'ca.support@popboxstudio.com';
-// Business days, as promised on the Shipping & Returns page. Change both together.
-export const PROCESSING_DAYS = { min: 1, max: 3 };
-export const TRANSIT_DAYS = { min: 3, max: 10 };
+// Business days. The Shipping & Returns page, the Terms and the FAQ promise the same in text edited in admin: change them together.
+// We never say when an order arrives, only when it ships.
+const SHIPPING_DAYS = { min: 3, max: 7 };
+/** The one wording for when orders ship: "Your order will be shipped within 3–7 business days." */
+export const SHIPPED_WITHIN_TEXT = `shipped within ${SHIPPING_DAYS.min}–${SHIPPING_DAYS.max} business days`;
 export const DEFAULT_OG_IMAGE_PATH = '/opengraph-image.png';
 export const DEFAULT_SITE_DESCRIPTION =
   'PopBox Studio is a Canadian anime shop specializing in Ichiban Kuji, anime merchandise, and anime collectibles. We ship authentic anime products to customers across all provinces and territories in Canada.';
@@ -398,8 +400,7 @@ function buildOfferShippingDetailsJsonLd(
     },
     deliveryTime: {
       '@type': 'ShippingDeliveryTime',
-      handlingTime: buildDayRangeJsonLd(PROCESSING_DAYS),
-      transitTime: buildDayRangeJsonLd(TRANSIT_DAYS),
+      handlingTime: buildDayRangeJsonLd(SHIPPING_DAYS),
     },
   };
 }

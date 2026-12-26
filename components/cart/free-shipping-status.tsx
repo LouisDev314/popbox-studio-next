@@ -1,6 +1,6 @@
 import type { IShippingSettings, ShippingRegion } from '@/interfaces/shipping';
 import { cn } from '@/lib/utils';
-import { calculateFreeShippingProgress } from '@/utils/shipping';
+import { calculateFreeShippingProgress, formatShippingAmount } from '@/utils/shipping';
 
 type FreeShippingStatusProps = {
   className?: string;
@@ -25,15 +25,6 @@ const REGION_PHRASES: Record<ShippingRegion, string> = {
   alberta: 'in Alberta',
   canada: 'across Canada',
 };
-
-/** Whole-dollar amounts drop the cents ("$110"); others keep them ("$27.01"). */
-function formatShippingAmount(cents: number, currency = 'CAD') {
-  return new Intl.NumberFormat('en-CA', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
-  }).format(cents / 100);
-}
 
 /** Before an address is known: distance to the nationwide threshold. */
 function getGenericMessage(settings: IShippingSettings, subtotalCents: number | undefined) {

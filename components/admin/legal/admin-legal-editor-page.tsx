@@ -599,7 +599,7 @@ function AdminFaqEditor() {
                       ...current,
                       answer: event.target.value,
                     }))}
-                    placeholder="Orders usually ship within 2 to 5 business days."
+                    placeholder="Orders will be shipped within 3–7 business days."
                     required
                   />
                 </div>

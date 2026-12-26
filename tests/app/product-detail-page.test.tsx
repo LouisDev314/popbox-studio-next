@@ -160,18 +160,16 @@ describe('ProductDetailPage', () => {
     expect(getPublicProductRecommendations).not.toHaveBeenCalled();
   });
 
-  it.each(['standard', 'kuji'] as const)('puts delivery time, shipping cost and authenticity with Add to Cart on a %s product', async (productType) => {
+  it.each(['standard', 'kuji'] as const)('puts authenticity, shipping time and free shipping with Add to Cart on a %s product', async (productType) => {
     const product = await getPublicProductBySlug('ichiban-figure');
     vi.mocked(getPublicProductBySlug).mockResolvedValueOnce({ ...product, productType });
 
     render(await ProductDetailPage({ params: Promise.resolve({ slug: 'ichiban-figure' }) }));
 
     const actions = within(screen.getByTestId('product-actions'));
-    expect(actions.getByText('Ships from Calgary in 1–3 business days.')).toBeInTheDocument();
-    expect(actions.getByText(/or free from \$100\.00/)).toHaveTextContent(
-      'Shipping is $12.00, or free from $100.00 ($85.00 in Alberta, $75.00 in Calgary).',
-    );
-    expect(actions.getByText('Authentic merchandise.')).toBeInTheDocument();
+    expect(actions.getByText('Will be shipped within 3–7 business days')).toBeInTheDocument();
+    expect(actions.getByText('Free shipping from $75 in Calgary, $85 in Alberta and $100 across Canada')).toBeInTheDocument();
+    expect(actions.getByText('Authentic merchandise')).toBeInTheDocument();
   });
 
   it.each(['standard', 'kuji'] as const)('has a back-in-stock alert ready for a %s product only while sign-up is open', async (productType) => {

@@ -1,6 +1,6 @@
 import type { IShippingSettings } from '@/interfaces/shipping';
 import { buildCollectionPagePath, type TCollectionPage, type TTagPageGroups } from '@/lib/collection-pages';
-import { BRAND_NAME, buildAbsoluteUrl, PROCESSING_DAYS, SUPPORT_EMAIL, TRANSIT_DAYS } from '@/lib/seo';
+import { BRAND_NAME, buildAbsoluteUrl, SHIPPED_WITHIN_TEXT, SUPPORT_EMAIL } from '@/lib/seo';
 import { formatPrice } from '@/lib/utils';
 
 type TLlmsTextOptions = {
@@ -31,7 +31,7 @@ export function buildLlmsText({ collections, shipping, tagPages }: TLlmsTextOpti
       '- Location: Calgary, Alberta, Canada. PopBox Studio is an online store.',
       '- Ships to: every Canadian province and territory. No shipping outside Canada.',
       `- Shipping cost: ${price(shipping.flatShippingCents)} flat. Free from ${price(shipping.calgaryFreeShippingThresholdCents)} in Calgary, ${price(shipping.albertaFreeShippingThresholdCents)} in the rest of Alberta and ${price(shipping.freeShippingThresholdCents)} in the rest of Canada.`,
-      `- Delivery time: ${PROCESSING_DAYS.min}–${PROCESSING_DAYS.max} business days to process, then usually ${TRANSIT_DAYS.min}–${TRANSIT_DAYS.max} business days in transit.`,
+      `- Shipping time: orders will be ${SHIPPED_WITHIN_TEXT}.`,
       '- Returns: all sales are final, unless the wrong item was sent.',
       '- Prices: Canadian dollars (CAD).',
       '- Ichiban Kuji: a prize draw from Japan where every ticket wins a prize. Tickets are bought and revealed online, and the prizes are shipped.',
