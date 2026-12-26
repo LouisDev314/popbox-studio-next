@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProductDetailPage, { generateMetadata } from '@/app/(store)/products/[slug]/page';
 import ProductDetailLayout from '@/app/(store)/products/[slug]/layout';
 import {
+  getPublicEmailAlertsEnabled,
   getPublicProductBySlug,
   getPublicProductRecommendations,
   getPublicShippingSettings,
@@ -25,6 +26,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@/lib/api/public-storefront', () => ({
+  getPublicEmailAlertsEnabled: vi.fn(async () => false),
   getPublicProductBySlug: vi.fn(async (): Promise<IProduct> => ({
     id: PRODUCT_ID,
     name: 'Ichiban Figure',
@@ -102,7 +104,16 @@ vi.mock('@/components/product/product-gallery', () => ({
 }));
 
 vi.mock('@/components/product/product-actions', () => ({
-  ProductActions: (props: { assurance?: ReactNode }) => <div data-testid="product-actions">{props.assurance}</div>,
+  ProductActions: (props: { assurance?: ReactNode; soldOutAlert?: ReactNode }) => (
+    <div data-testid="product-actions">
+      {props.assurance}
+      <div data-testid="sold-out-alert">{props.soldOutAlert}</div>
+    </div>
+  ),
+}));
+
+vi.mock('@/components/product/back-in-stock-alert', () => ({
+  BackInStockAlert: (props: { productId: string }) => <p>Alert for {props.productId}</p>,
 }));
 
 vi.mock('@/components/product/product-inventory-status', () => ({
@@ -161,6 +172,21 @@ describe('ProductDetailPage', () => {
       'Shipping is $12.00, or free from $100.00 ($85.00 in Alberta, $75.00 in Calgary).',
     );
     expect(actions.getByText('Authentic merchandise.')).toBeInTheDocument();
+  });
+
+  it.each(['standard', 'kuji'] as const)('has a back-in-stock alert ready for a %s product only while sign-up is open', async (productType) => {
+    const product = await getPublicProductBySlug('ichiban-figure');
+    vi.mocked(getPublicProductBySlug).mockResolvedValue({ ...product, productType });
+    const renderPage = async () => render(await ProductDetailPage({ params: Promise.resolve({ slug: 'ichiban-figure' }) }));
+
+    const { unmount } = await renderPage();
+    expect(screen.getByTestId('sold-out-alert')).toBeEmptyDOMElement();
+    unmount();
+
+    vi.mocked(getPublicEmailAlertsEnabled).mockResolvedValueOnce(true);
+    await renderPage();
+    expect(screen.getByText(`Alert for ${PRODUCT_ID}`)).toBeInTheDocument();
+    vi.mocked(getPublicProductBySlug).mockResolvedValue(product);
   });
 
   it('links to the character and brand pages the product is on', async () => {

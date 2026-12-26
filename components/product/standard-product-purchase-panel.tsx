@@ -19,9 +19,10 @@ function getInitialVariant(product: IProduct): IStorefrontProductVariant | null 
 interface IStandardProductPurchasePanelProps {
   assurance?: ReactNode;
   product: IProduct;
+  soldOutAlert?: ReactNode;
 }
 
-export function StandardProductPurchasePanel({ assurance, product }: IStandardProductPurchasePanelProps) {
+export function StandardProductPurchasePanel({ assurance, product, soldOutAlert }: IStandardProductPurchasePanelProps) {
   const variants = [...(product.variants ?? [])].sort(
     (left, right) => left.sortOrder - right.sortOrder || left.id.localeCompare(right.id),
   );
@@ -101,7 +102,12 @@ export function StandardProductPurchasePanel({ assurance, product }: IStandardPr
           : 'This product is currently unavailable.'}
       </div>
 
-      <ProductActions assurance={assurance} product={product} selectedVariant={selectedVariant} />
+      <ProductActions
+        assurance={assurance}
+        product={product}
+        selectedVariant={selectedVariant}
+        soldOutAlert={soldOutAlert}
+      />
     </>
   );
 }

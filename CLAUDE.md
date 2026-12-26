@@ -52,6 +52,7 @@ When either side changes one of these, update the other in the same task:
 | Visit source ("Came from" in admin): sent with `POST /checkout/session` only after analytics consent, each value ≤ 100 characters | `lib/visit-source.ts`, `hooks/use-start-checkout.ts` | `src/schemas/checkout.ts` (an invalid value is dropped, never rejected) |
 | Limits: max 50 lines, 20 per item, order note ≤ 200 | `utils/checkout.ts`, checkout panel | `src/constants/checkout.ts`, `src/schemas/checkout.ts` |
 | Search query: 3–100 characters after trimming; autocomplete returns ≤ 5 suggestions and no count | `utils/search.ts`, used by the header search panel, `/search` and `/search/results` | `src/constants/search.ts`, `src/schemas/search.ts` |
+| Email alerts: request body, `EMAIL_ALERTS_UNAVAILABLE`, `EMAIL_ALERT_LINK_INVALID`. The sign-up forms show only while the backend has `BUSINESS_MAILING_ADDRESS` set | `interfaces/email-alerts.ts`, `components/storefront/email-signup-form.tsx`, `email-alert-link.tsx` | `src/schemas/email-alerts.ts`, `src/services/email-alerts/` |
 | Error codes (`ADDRESS_*`, `CHECKOUT_*`, `AUTH_*`, `PRODUCT_VARIANT_*`) | `utils/api-errors.ts` | `src/services/**` |
 | Admin prices: at least 1 cent, never blank | `utils/admin.ts` (`parseRequiredPriceToCents`) | `src/schemas/admin.ts` |
 | Admin text lengths (names, SKUs, prize codes, tracking details, FAQ category) | `utils/admin.ts` (`ADMIN_TEXT_LIMITS`) | `src/schemas/admin.ts`, `src/schemas/legal.ts`, checked against `src/db/schema.ts` |

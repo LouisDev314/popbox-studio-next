@@ -4,12 +4,18 @@ import { CustomerAuthProvider } from '@/components/auth/customer-auth-provider';
 import { BackToTopButton } from '@/components/layout/back-to-top-button';
 import { StoreFooter } from '@/components/layout/store-footer';
 import { StoreHeader, StoreHeaderFallback } from '@/components/layout/store-header';
+import { FooterEmailSignup } from '@/components/storefront/footer-email-signup';
 import { StorefrontAlertProvider } from '@/components/storefront/storefront-alert-provider';
 import { Toaster } from '@/components/ui/sonner';
 import getPublicEnvConfig from '@/configs/public-env';
+import { getPublicEmailAlertsEnabled } from '@/lib/api/public-storefront';
 
 interface IStorefrontShellProps {
   children: ReactNode;
+}
+
+async function FooterEmailSignupIfOpen() {
+  return await getPublicEmailAlertsEnabled() ? <FooterEmailSignup /> : null;
 }
 
 /**
@@ -40,7 +46,7 @@ export function StorefrontShell(props: IStorefrontShellProps) {
         <main id="main-content" tabIndex={-1} className="flex-1 w-full flex flex-col focus:outline-none">
           {props.children}
         </main>
-        <StoreFooter />
+        <StoreFooter emailSignup={<Suspense fallback={null}><FooterEmailSignupIfOpen /></Suspense>} />
         <BackToTopButton />
       </StorefrontAlertProvider>
     </CustomerAuthProvider>

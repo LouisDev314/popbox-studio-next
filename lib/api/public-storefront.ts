@@ -22,6 +22,7 @@ import type {
   productSort,
   productType,
 } from '@/interfaces/product';
+import type { IEmailAlertSettings } from '@/interfaces/email-alerts';
 import type { IStoreBannerSettings } from '@/interfaces/settings';
 import type { IShippingSettings } from '@/interfaces/shipping';
 import { normalizePublicShippingSettings } from '@/utils/shipping';
@@ -150,6 +151,17 @@ const getCachedStoreBanner = unstable_cache(
 );
 
 export const getPublicStoreBanner = cache(getCachedStoreBanner);
+
+const getCachedEmailAlertSettings = unstable_cache(
+  () => readPublicData<IEmailAlertSettings>('/api/v1/settings/email-alerts', { timeout: 2_000 }),
+  ['storefront-email-alerts-v1', publicApiBaseUrl],
+  { revalidate: 300 },
+);
+
+/** Whether to show the email sign-up forms. Off when the backend can't take sign-ups or doesn't answer. */
+export const getPublicEmailAlertsEnabled = cache(async (): Promise<boolean> => (
+  getCachedEmailAlertSettings().then(({ enabled }) => enabled).catch(() => false)
+));
 
 export const getPublicFaqItems = cache(async (): Promise<IPublicFaqItem[]> => {
   const { items } = await readPublicData<IFaqListResponse>('/api/v1/legal/faq');

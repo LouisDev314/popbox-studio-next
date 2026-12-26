@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { StorefrontBottomCta } from '@/components/home/storefront-bottom-cta';
 import { HomeProductSection } from '@/components/home/home-product-section';
+import { StorefrontEmailSignup } from '@/components/home/storefront-email-signup';
 import { StorefrontFeaturedCarouselClient } from '@/components/home/storefront-featured-carousel-client';
 import { StorefrontHero } from '@/components/home/storefront-hero';
 import { StorefrontKujiBanner } from '@/components/home/storefront-kuji-banner';
@@ -13,6 +14,7 @@ import type { TCollectionPage } from '@/lib/collection-pages';
 interface IStorefrontHomeProps {
   characterPages: TCollectionPage[];
   homeData: IHomepageData;
+  isEmailSignupOpen?: boolean;
 }
 
 // The carousel shows the first featured products; the Featured grid continues with the rest instead of repeating them.
@@ -82,6 +84,7 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
       </div>
 
       <StorefrontKujiBanner />
+      {props.isEmailSignupOpen ? <StorefrontEmailSignup /> : null}
 
       <div className="container mx-auto w-full px-4 pt-0 md:px-6 lg:px-8">
         <HomeProductSection

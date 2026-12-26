@@ -845,6 +845,11 @@ function createRequestHandler(state: IAuthMockState) {
       return;
     }
 
+    if (pathname === '/api/v1/settings/email-alerts') {
+      sendJson(response, apiData({ enabled: false }));
+      return;
+    }
+
     if (pathname === '/api/v1/settings/shipping') {
       sendJson(response, apiData({
         flatShippingCents: 1500,

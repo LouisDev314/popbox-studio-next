@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import TikTokIcon from '@/assets/icons/tiktok-icon';
 import InstagramIcon from '@/assets/icons/instagram-icon';
@@ -6,7 +7,7 @@ import { BrandLogo } from '@/components/layout/brand-logo';
 
 const SOCIAL_LINK_CLASS_NAME = 'inline-flex size-11 items-center justify-center rounded-full transition-colors hover:text-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-export function StoreFooter() {
+export function StoreFooter({ emailSignup }: { emailSignup?: ReactNode }) {
   return (
     <footer className="mt-auto border-t border-border bg-background">
       <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
@@ -54,6 +55,7 @@ export function StoreFooter() {
                 <FacebookIcon className="size-5" />
               </Link>
             </div>
+            {emailSignup}
           </div>
 
           <div className="grid grid-cols-2 gap-8 md:grid-cols-4">

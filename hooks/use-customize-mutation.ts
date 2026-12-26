@@ -28,6 +28,7 @@ const useCustomizeMutation = <ApiResponse, ApiRequest>(config: ICustomizeMutatio
   });
 
   return {
+    data: mutation.data,
     error: mutation.error as AxiosError<IBaseApiResponse> | null,
     errorDetails: mutation.error
       ? getApiErrorDetails(mutation.error as AxiosError<IBaseApiResponse>)

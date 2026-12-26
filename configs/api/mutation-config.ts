@@ -2,6 +2,7 @@ import type { AdminEvent, EventConfirmation, EventDraw, EventSettings } from '@/
 import httpClient from '@/api/http-client';
 import { AxiosResponse } from 'axios';
 import { IBaseApiResponse } from '@/interfaces/api-response';
+import type { IEmailAlertConfirmation, TEmailAlertRequest } from '@/interfaces/email-alerts';
 import {
   CheckoutQuoteData,
   CheckoutQuoteRequest,
@@ -279,6 +280,21 @@ const MutationConfigs = {
     data: IContactRequestBody,
   ): Promise<AxiosResponse<IBaseApiResponse<null>>> => {
     return httpClient.post('/api/v1/contact', data);
+  },
+  requestEmailAlert: async (
+    data: TEmailAlertRequest,
+  ): Promise<AxiosResponse<IBaseApiResponse<null>>> => {
+    return httpClient.post('/api/v1/email-alerts', data);
+  },
+  confirmEmailAlert: async (
+    token: string,
+  ): Promise<AxiosResponse<IBaseApiResponse<IEmailAlertConfirmation>>> => {
+    return httpClient.post('/api/v1/email-alerts/confirm', { token });
+  },
+  unsubscribeEmailAlerts: async (
+    token: string,
+  ): Promise<AxiosResponse<IBaseApiResponse<null>>> => {
+    return httpClient.post('/api/v1/email-alerts/unsubscribe', null, { params: { token } });
   },
 };
 

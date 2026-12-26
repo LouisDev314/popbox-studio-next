@@ -332,6 +332,17 @@ describe('ProductActions', () => {
     expect(screen.getByRole('link', { name: 'See other products' })).toHaveAttribute('href', '/products');
   });
 
+  it('offers the back-in-stock alert only when the product is sold out', () => {
+    const { rerender } = renderWithProviders(
+      <ProductActions product={createProduct()} soldOutAlert={<p>Email me</p>} />,
+    );
+    expect(screen.queryByText('Email me')).not.toBeInTheDocument();
+
+    rerender(<ProductActions product={createProduct({ variants: soldOutVariants })} soldOutAlert={<p>Email me</p>} />);
+    expect(screen.getByText('Email me')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See other products' })).toBeInTheDocument();
+  });
+
   it('sends sold-out Kuji shoppers to the other Kuji', () => {
     renderWithProviders(
       <ProductActions

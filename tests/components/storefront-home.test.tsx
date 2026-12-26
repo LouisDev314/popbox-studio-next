@@ -27,6 +27,10 @@ vi.mock('@/components/home/storefront-kuji-banner', () => ({
   StorefrontKujiBanner: () => <section data-testid="kuji-banner" />,
 }));
 
+vi.mock('@/components/home/storefront-email-signup', () => ({
+  StorefrontEmailSignup: () => <section data-testid="email-signup" />,
+}));
+
 vi.mock('@/components/home/storefront-bottom-cta', () => ({
   StorefrontBottomCta: () => null,
 }));
@@ -154,5 +158,17 @@ describe('StorefrontHome', () => {
 
     rerender(<StorefrontHome characterPages={[]} homeData={homeData} />);
     expect(screen.queryByRole('heading', { name: 'Shop by Character' })).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])('shows the email sign-up only while it is open (%s)', (isEmailSignupOpen) => {
+    render(
+      <StorefrontHome
+        characterPages={[]}
+        homeData={{ featured: createFeatured(1), trendingNow: [], allProductsPreview: [] }}
+        isEmailSignupOpen={isEmailSignupOpen}
+      />,
+    );
+
+    expect(screen.queryAllByTestId('email-signup')).toHaveLength(isEmailSignupOpen ? 1 : 0);
   });
 });

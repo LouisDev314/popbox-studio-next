@@ -37,6 +37,8 @@ interface IProductActionsProps {
   assurance?: ReactNode;
   product: IProduct;
   selectedVariant?: IStorefrontProductVariant | null;
+  /** Takes the place of Add to Cart when the product is sold out. */
+  soldOutAlert?: ReactNode;
 }
 
 type TStorefrontAction = 'cart' | 'share' | 'wishlist';
@@ -230,6 +232,7 @@ function WishlistActionButton(props: {
 }
 
 function SecondaryActions(props: {
+  hasSoldOutAlert: boolean;
   isKuji: boolean;
   isShareBusy: boolean;
   isSoldOut: boolean;
@@ -243,7 +246,11 @@ function SecondaryActions(props: {
     <>
       <div className="flex flex-wrap gap-3">
         {props.isSoldOut ? (
-          <Button asChild className="h-12 flex-1 rounded-2xl text-sm font-semibold">
+          <Button
+            asChild
+            variant={props.hasSoldOutAlert ? 'outline' : 'default'}
+            className="h-12 flex-1 rounded-2xl text-sm font-semibold"
+          >
             <Link href={props.isKuji ? '/products?type=kuji' : '/products'}>
               {props.isKuji ? 'See other Ichiban Kuji' : 'See other products'}
             </Link>
@@ -559,8 +566,8 @@ export function ProductActions(props: IProductActionsProps) {
 
   return (
     <div className="mt-8 space-y-4" data-testid="product-actions">
-      {/* Nothing to buy: the status above says so, and a way to other products takes this card's place. */}
-      {isSoldOut ? null : (
+      {/* Nothing to buy: the status above says so, and an alert or a way to other products takes this card's place. */}
+      {isSoldOut ? props.soldOutAlert : (
         <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-sm">
           <div className="flex flex-row flex-wrap items-center justify-between gap-4">
             <div>
@@ -596,6 +603,7 @@ export function ProductActions(props: IProductActionsProps) {
       )}
 
       <SecondaryActions
+        hasSoldOutAlert={Boolean(props.soldOutAlert)}
         isKuji={isKuji}
         isShareBusy={isShareBusy}
         isSoldOut={isSoldOut}
