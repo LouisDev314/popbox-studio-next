@@ -49,7 +49,8 @@ export default function AdminLoginPage() {
           </p>
         </div>
 
-        <form className="mt-8 space-y-6" onSubmit={handleLogin}>
+        {/* Sent natively before hydration, a GET would put the email and password in the URL. */}
+        <form method="post" className="mt-8 space-y-6" onSubmit={handleLogin}>
           {error && (
             <div className="rounded-xl border border-primary/20 bg-accent p-4">
               <p className="text-sm text-foreground">{error}</p>
