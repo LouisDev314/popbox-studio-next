@@ -12,6 +12,8 @@ const fixtures = new Map([
   ['/api/v1/products', { items: [], nextCursor: null }],
   ['/api/v1/legal/faq', { items: [] }],
   ['/api/v1/settings/store-banner', { enabled: false, items: [] }],
+  // On, so the build also covers the email sign-up forms.
+  ['/api/v1/settings/email-alerts', { enabled: true }],
   ['/api/v1/settings/shipping', {
     flatShippingCents: 1599,
     calgaryFreeShippingThresholdCents: 7700,
