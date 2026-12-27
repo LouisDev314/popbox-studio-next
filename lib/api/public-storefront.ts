@@ -4,7 +4,11 @@ import axios, { type AxiosRequestConfig } from 'axios';
 import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import getPublicEnvConfig from '@/configs/public-env';
-import { PUBLIC_COLLECTIONS_CACHE_TAG, PUBLIC_TAGS_CACHE_TAG } from '@/lib/api/public-cache-tags';
+import {
+  PUBLIC_COLLECTIONS_CACHE_TAG,
+  PUBLIC_STORE_DATA_CACHE_TAG,
+  PUBLIC_TAGS_CACHE_TAG,
+} from '@/lib/api/public-cache-tags';
 import { serverApiClient } from '@/lib/api/server-client';
 import type { IBaseApiResponse } from '@/interfaces/api-response';
 import type { ICheckoutSuccess } from '@/interfaces/checkout';
@@ -65,11 +69,44 @@ async function readPublicData<T>(
   return response.data.data;
 }
 
+// A quiet page may be opened hours after its copy was saved. Past this age it waits for a fresh one.
+const OLDEST_COPY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Keeps a copy of a backend read. A copy older than `revalidate` seconds is still shown at once and refreshed
+ * in the background. Errors are never saved, so a 404 or an outage is not remembered.
+ */
+function cachePublicRead<TArgs extends unknown[], TData>(
+  name: string,
+  read: (...args: TArgs) => Promise<TData>,
+  revalidate: number,
+): (...args: TArgs) => Promise<TData> {
+  const readCopy = unstable_cache(
+    async (...args: TArgs) => ({ data: await read(...args), savedAt: Date.now() }),
+    [name, publicApiBaseUrl],
+    { revalidate, tags: [PUBLIC_STORE_DATA_CACHE_TAG] },
+  );
+
+  return async (...args) => {
+    const copy = await readCopy(...args);
+    if (Date.now() - copy.savedAt < OLDEST_COPY_MS) {
+      return copy.data;
+    }
+
+    try {
+      return await read(...args);
+    } catch (error) {
+      if (isPublicApiNotFoundError(error)) throw error;
+      return copy.data;
+    }
+  };
+}
+
 export const getPublicHomepageData = cache(async (): Promise<IHomepageData> => {
   return readPublicData<IHomepageData>('/api/v1/home');
 });
 
-export async function getPublicProductsPage(
+async function readProductsPage(
   filters: PublicProductListFilters,
   requestOptions?: PublicRequestOptions,
 ): Promise<IProductListPage> {
@@ -86,6 +123,42 @@ export async function getPublicProductsPage(
   });
 }
 
+const getCachedProductsPage = cachePublicRead('storefront-products-page-v1', readProductsPage, 60);
+
+const MAX_CACHED_LISTING_PAGE = 20;
+
+/**
+ * Whether a listing is one the store links to: everything, one collection or one tag. Filters come from the
+ * address bar, so caching any combination would let made-up addresses fill the cache.
+ */
+async function isCacheableListing(filters: PublicProductListFilters): Promise<boolean> {
+  const { collection, cursor, page = 1, tag } = filters;
+
+  if (cursor || page > MAX_CACHED_LISTING_PAGE || (collection && tag)) {
+    return false;
+  }
+
+  if (!collection && !tag) {
+    return true;
+  }
+
+  const known = await (collection ? getPublicCollections() : getPublicTags()).catch(() => []);
+  return known.some(({ slug }) => slug === (collection ?? tag));
+}
+
+export async function getPublicProductsPage(
+  filters: PublicProductListFilters,
+  requestOptions?: PublicRequestOptions,
+): Promise<IProductListPage> {
+  // Cancellation and timeout options are for the sitemap, which has a cache of its own.
+  if (requestOptions || !await isCacheableListing(filters)) {
+    return readProductsPage(filters, requestOptions);
+  }
+
+  const { collection, page, sort, tag, type } = filters;
+  return getCachedProductsPage({ collection, page, sort, tag, type });
+}
+
 /** Whether a listing address points past the last page, where there is nothing for search engines to show. */
 export async function isPastLastListingPage(filters: PublicProductListFilters): Promise<boolean> {
   if (!filters.page) {
@@ -98,15 +171,18 @@ export async function isPastLastListingPage(filters: PublicProductListFilters): 
   return listing?.items.length === 0;
 }
 
-export const getPublicProductBySlug = cache(async (slug: string): Promise<IProduct> => {
-  return readPublicData<IProduct>(`/api/v1/products/${slug}`);
-});
+/** May be a saved copy. The product page follows it with live stock and prices (`useLiveProduct`). */
+export const getPublicProductBySlug = cache(cachePublicRead(
+  'storefront-product-v1',
+  (slug: string) => readPublicData<IProduct>(`/api/v1/products/${slug}`),
+  60,
+));
 
-export const getPublicProductRecommendations = cache(
-  async (slug: string): Promise<IProductRecommendationsResponse> => {
-    return readPublicData<IProductRecommendationsResponse>(`/api/v1/products/${slug}/recommendations`);
-  },
-);
+export const getPublicProductRecommendations = cache(cachePublicRead(
+  'storefront-recommendations-v1',
+  (slug: string) => readPublicData<IProductRecommendationsResponse>(`/api/v1/products/${slug}/recommendations`),
+  300,
+));
 
 // Divides evenly into the 2/3/4/6-column product grid (openapi: limit ≤ 50, page ≤ 100).
 export const SEARCH_RESULTS_PAGE_SIZE = 24;
@@ -130,17 +206,19 @@ export async function getPublicCheckoutSuccess(sessionId: string): Promise<IChec
   });
 }
 
-export const getPublicLegalDocument = cache(
-  async (type: LegalDocumentType): Promise<IPublicLegalDocument> => {
-    return readPublicData<IPublicLegalDocument>(`/api/v1/legal/${type}`);
-  },
-);
+export const getPublicLegalDocument = cache(cachePublicRead(
+  'storefront-legal-v1',
+  (type: LegalDocumentType) => readPublicData<IPublicLegalDocument>(`/api/v1/legal/${type}`),
+  300,
+));
 
-export const getPublicShippingSettings = cache(async (): Promise<IShippingSettings> => {
-  const settings = await readPublicData<unknown>('/api/v1/settings/shipping');
-
-  return normalizePublicShippingSettings(settings);
-});
+export const getPublicShippingSettings = cache(cachePublicRead(
+  'storefront-shipping-v1',
+  async (): Promise<IShippingSettings> => (
+    normalizePublicShippingSettings(await readPublicData<unknown>('/api/v1/settings/shipping'))
+  ),
+  300,
+));
 
 const getCachedStoreBanner = unstable_cache(
   // Every page's header waits for this, so give up early; the browser asks again either way.
@@ -219,6 +297,18 @@ export const getPublicTagFacets = cache(async (requestOptions?: PublicRequestOpt
   requestOptions ? readPublicTags<ITagFacet>('/api/v1/tags/facets', requestOptions) : getCachedTagFacets()
 ));
 
+const getCachedListingTags = cachePublicRead('storefront-listing-tags-v1', readListingTags, 300);
+
+async function readListingTags(filters: Pick<PublicProductListFilters, 'collection' | 'tag' | 'type'>): Promise<ITag[]> {
+  return readPublicData<ITag[]>('/api/v1/tags/facets', {
+    params: {
+      collection: filters.collection,
+      tag: filters.tag,
+      type: filters.type,
+    },
+  });
+}
+
 /**
  * Filter options for one listing: only tags that have products there, with counts. Falls back to the
  * full tag list (no counts) if that request fails, so filters never disappear.
@@ -227,13 +317,9 @@ export async function getPublicListingTags(
   filters: Pick<PublicProductListFilters, 'collection' | 'tag' | 'type'>,
 ): Promise<ITag[]> {
   try {
-    return await readPublicData<ITag[]>('/api/v1/tags/facets', {
-      params: {
-        collection: filters.collection,
-        tag: filters.tag,
-        type: filters.type,
-      },
-    });
+    const { collection, tag, type } = filters;
+    const read = await isCacheableListing({ collection, tag }) ? getCachedListingTags : readListingTags;
+    return await read({ collection, tag, type });
   } catch {
     return getPublicTags();
   }

@@ -99,3 +99,36 @@ describe('admin response authentication interceptor', () => {
     expect(adminAuthMocks.notifyAdminAuthFailure).not.toHaveBeenCalled();
   });
 });
+
+describe('saved store data after an admin change', () => {
+  const send = async (method: string, url: string, status = 200) => {
+    const client = axios.create();
+    responseInterceptor(client);
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => (
+      status === 200 ? response(config) : rejectStatus(config, status)
+    ));
+    client.defaults.adapter = adapter;
+    await client.request({ method, url, headers: { Authorization: 'Bearer admin-token' } }).catch(() => undefined);
+    // The clearing request starts on its own, after the answer has been returned.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return adapter.mock.calls.slice(1).map(([config]) => [config.method, config.url, config.headers.get('Authorization')]);
+  };
+
+  it.each([
+    ['patch', '/api/v1/admin/products/1'],
+    ['delete', '/api/v1/admin/products/1/images/2'],
+    ['put', '/api/v1/admin/settings/shipping'],
+    ['post', '/api/v1/admin/legal'],
+  ])('is cleared once after %s %s', async (method, url) => {
+    expect(await send(method, url)).toEqual([['post', '/api/v1/admin/storefront-cache', 'Bearer admin-token']]);
+  });
+
+  it.each([
+    ['a read', 'get', '/api/v1/admin/products', 200],
+    ['an order update', 'patch', '/api/v1/admin/orders/1/status', 200],
+    ['a shopper request', 'post', '/api/v1/checkout/quote', 200],
+    ['a rejected change', 'patch', '/api/v1/admin/products/1', 409],
+  ])('stays after %s', async (_what, method, url, status) => {
+    expect(await send(method, url, status)).toEqual([]);
+  });
+});

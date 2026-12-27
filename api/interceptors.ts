@@ -1,6 +1,7 @@
 import {
   AxiosError,
   AxiosInstance,
+  AxiosResponse,
   HttpStatusCode,
 } from 'axios';
 import { type IBaseApiResponse } from '@/interfaces/api-response';
@@ -12,6 +13,20 @@ type RetriableAdminRequestConfig = AxiosError['config'] & {
 
 function isAdminApiRequest(url: string | undefined): boolean {
   return Boolean(url && /^\/api\/v1\/admin(?:\/|$)/.test(url));
+}
+
+const STOREFRONT_DATA_PATH = /^\/api\/v1\/admin\/(?:products|collections|tags|legal|settings)(?:\/|$)/;
+
+/** Shoppers may be shown saved copies of store data, so a successful admin change clears them. */
+function clearStorefrontCacheAfterChange(axios: AxiosInstance, { config }: AxiosResponse) {
+  if (config.method === 'get' || !STOREFRONT_DATA_PATH.test(config.url ?? '')) {
+    return;
+  }
+
+  // The change is already saved. If this fails, the copies still refresh by themselves.
+  void axios.post('/api/v1/admin/storefront-cache', null, {
+    headers: { Authorization: config.headers.get('Authorization') },
+  }).catch(() => undefined);
 }
 
 function normalizeParams(value: unknown): unknown {
@@ -36,7 +51,10 @@ function createFallbackResponse(error: AxiosError): IBaseApiResponse<null> {
 
 export const responseInterceptor = (axios: AxiosInstance) => {
   axios.interceptors.response.use(
-    (response) => response,
+    (response) => {
+      clearStorefrontCacheAfterChange(axios, response);
+      return response;
+    },
     async (error: AxiosError) => {
       if (error.response && !isBaseApiResponse(error.response.data)) {
         error.response.data = createFallbackResponse(error);

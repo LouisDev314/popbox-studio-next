@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from 'react';
 import { Check } from 'lucide-react';
 import { ProductActions } from '@/components/product/product-actions';
+import { useLiveProduct } from '@/hooks/use-live-product';
 import type { IProduct, IStorefrontProductVariant } from '@/interfaces/product';
 import { cn, formatPrice } from '@/lib/utils';
 
@@ -22,14 +23,15 @@ interface IStandardProductPurchasePanelProps {
   soldOutAlert?: ReactNode;
 }
 
-export function StandardProductPurchasePanel({ assurance, product, soldOutAlert }: IStandardProductPurchasePanelProps) {
+export function StandardProductPurchasePanel(props: IStandardProductPurchasePanelProps) {
+  const { assurance, soldOutAlert } = props;
+  const product = useLiveProduct(props.product);
   const variants = [...(product.variants ?? [])].sort(
     (left, right) => left.sortOrder - right.sortOrder || left.id.localeCompare(right.id),
   );
-  const [selectedVariantId, setSelectedVariantId] = useState(
-    () => getInitialVariant(product)?.id ?? null,
-  );
-  const selectedVariant = variants.find((variant) => variant.id === selectedVariantId) ?? null;
+  const [chosenVariantId, setChosenVariantId] = useState(() => getInitialVariant(product)?.id ?? null);
+  // Live stock may sell out the chosen variant, but never swaps it for another one behind the shopper's back.
+  const selectedVariant = variants.find((variant) => variant.id === chosenVariantId) ?? getInitialVariant(product);
   const showSelector = variants.length > 1;
 
   return (
@@ -49,7 +51,7 @@ export function StandardProductPurchasePanel({ assurance, product, soldOutAlert 
           <legend className="text-sm font-semibold text-foreground">Variants</legend>
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {variants.map((variant) => {
-              const isSelected = variant.id === selectedVariantId;
+              const isSelected = variant.id === selectedVariant?.id;
 
               return (
                 <label
@@ -70,7 +72,7 @@ export function StandardProductPurchasePanel({ assurance, product, soldOutAlert 
                     value={variant.id}
                     checked={isSelected}
                     disabled={!variant.isAvailable}
-                    onChange={() => setSelectedVariantId(variant.id)}
+                    onChange={() => setChosenVariantId(variant.id)}
                     className="sr-only"
                   />
                   <span className="min-w-0 break-words leading-snug">

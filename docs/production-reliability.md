@@ -12,9 +12,15 @@ below are pre-migration evidence.
 - Successful collection reordering immediately expires the collections tag and
   preserves the existing layout invalidation. Other taxonomy mutations propagate
   through the TTL; direct backend writes do not invalidate the frontend cache.
-- Product detail, listings, recommendations, shipping settings, checkout and private
-  account/order data have no new persistent cache. The existing five-minute
-  homepage snapshot remains.
+- Product detail and listings are cached for a minute; recommendations, listing
+  filters, shipping settings and policies for five (`cachePublicRead`). An older copy
+  is shown at once and refreshed in the background, for up to 24 hours. The product
+  page then loads live stock and prices in the browser (`useLiveProduct`).
+- Only listings the store links to are cached: everything, one collection or one tag.
+- An admin save to products, collections, tags, policies or settings clears these
+  copies through `POST /api/v1/admin/storefront-cache`.
+- Checkout, search and private account/order data are never cached. The existing
+  five-minute homepage snapshot remains.
 - Because the server header consumes cached collections, otherwise-static store
   pages also inherit a five-minute revalidation interval. Check their regeneration
   CPU after release; data caching is not a guarantee of lower total compute.

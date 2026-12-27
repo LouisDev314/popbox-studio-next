@@ -103,6 +103,9 @@ vi.mock('@/components/product/product-gallery', () => ({
   ProductGallery: () => <div data-testid="product-gallery" />,
 }));
 
+// Live stock has its own tests in live-product.test.tsx.
+vi.mock('@/hooks/use-live-product', () => ({ useLiveProduct: (product: IProduct) => product }));
+
 vi.mock('@/components/product/product-actions', () => ({
   ProductActions: (props: { assurance?: ReactNode; soldOutAlert?: ReactNode }) => (
     <div data-testid="product-actions">

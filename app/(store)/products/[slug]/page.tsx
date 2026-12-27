@@ -3,9 +3,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ProductInventoryStatus } from '@/components/product/product-inventory-status';
-import { KujiPrizesView } from '@/components/product/kuji-prizes-view';
-import { ProductActions } from '@/components/product/product-actions';
+import { KujiPurchasePanel, LiveKujiPrizes } from '@/components/product/live-kuji';
 import { BackInStockAlert } from '@/components/product/back-in-stock-alert';
 import { ProductAssurance } from '@/components/product/product-assurance';
 import { StandardProductPurchasePanel } from '@/components/product/standard-product-purchase-panel';
@@ -25,7 +23,6 @@ import {
   getPublicShippingSettings,
   isPublicApiNotFoundError,
 } from '@/lib/api/public-storefront';
-import { formatPrice } from '@/lib/utils';
 import {
   buildBreadcrumbListJsonLd,
   buildProductJsonLd,
@@ -225,25 +222,14 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
           </h1>
 
           {product.productType === 'kuji' ? (
-            <>
-              <div className="mt-5 flex flex-wrap items-baseline gap-2">
-                <span className="text-2xl font-semibold text-primary-strong">
-                  {formatPrice(product.priceCents, product.currency)}
-                </span>
-                <span className="text-sm text-muted-foreground">{product.currency ?? 'CAD'} per ticket</span>
-              </div>
-              <ProductInventoryStatus product={product} variant="detail" />
-              <ProductActions assurance={assurance} product={product} soldOutAlert={soldOutAlert} />
-            </>
+            <KujiPurchasePanel assurance={assurance} product={product} soldOutAlert={soldOutAlert} />
           ) : (
             <StandardProductPurchasePanel assurance={assurance} product={product} soldOutAlert={soldOutAlert} />
           )}
         </div>
       </div>
 
-      {product.productType === 'kuji' && product.kujiPrizes ? (
-        <KujiPrizesView prizes={product.kujiPrizes} />
-      ) : null}
+      {product.productType === 'kuji' ? <LiveKujiPrizes product={product} /> : null}
 
       <div className='lg:mx-auto lg:max-w-4/5'>
         <Accordion className="border mt-8">

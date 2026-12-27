@@ -7,6 +7,9 @@ import { createProductCard, VALID_VARIANT_ID } from '@/tests/fixtures';
 
 const actionProps = vi.hoisted(() => vi.fn());
 
+// Live stock has its own tests in live-product.test.tsx.
+vi.mock('@/hooks/use-live-product', () => ({ useLiveProduct: (product: IProduct) => product }));
+
 vi.mock('@/components/product/product-actions', () => ({
   ProductActions: (props: unknown) => {
     actionProps(props);

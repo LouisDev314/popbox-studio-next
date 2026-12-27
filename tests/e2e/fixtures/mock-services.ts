@@ -665,6 +665,12 @@ function createRequestHandler(state: IAuthMockState) {
       return;
     }
 
+    // Clearing the saved store data after an admin change checks access with this read.
+    if (pathname === '/api/v1/admin/settings/store-banner' && request.method === 'GET') {
+      sendJson(response, apiData({}));
+      return;
+    }
+
     if (pathname === '/api/v1/admin/products' && request.method === 'GET') {
       const excludedCollectionId = requestUrl.searchParams.get('excludeCollectionId');
       const search = requestUrl.searchParams.get('search')?.trim().toLocaleLowerCase() ?? '';
