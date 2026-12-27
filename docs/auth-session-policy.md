@@ -22,12 +22,9 @@ The application also checks signed `amr[].timestamp` and `iat` claims for custom
 
 Admin access has a separate 12-hour application limit. The browser uses the signed access token's earliest non-`token_refresh` `amr[].timestamp` only for immediate UX. The Next.js proxy calls `supabase.auth.getClaims()` and rejects protected `/admin` pages and same-origin `/api/v1/admin/**` requests when the verified authentication timestamp is 12 hours old or cannot be established. This proxy check cannot be bypassed by editing browser storage.
 
-The separate backend API must mirror this rule in its existing ES256/JWKS authorization guard. After the normal signature, issuer, audience, expiry, and admin-role checks, it must reject an admin token when either:
+The separate backend API enforces the same limit in `src/middleware/admin-auth.ts`, after its normal signature, issuer, audience, expiry, and admin-role checks. It answers `401` with `AUTH_ADMIN_SESSION_EXPIRED` when the earliest non-refresh signed `amr[].timestamp` is at least 43,200 seconds old or is missing.
 
-1. the earliest non-refresh signed `amr[].timestamp` is at least 43,200 seconds old; or
-2. preferably, the signed `session_id` does not identify an `auth.sessions` row whose trusted `created_at` is less than 43,200 seconds old.
-
-The database/session lookup is the stronger option for sensitive operations because it can also prove that the session still exists. This frontend-only repository cannot change that separate backend guard.
+It does not look the signed `session_id` up in `auth.sessions`. That would also prove that the session still exists, and is the stronger option if admin access ever needs it.
 
 ## Logout and recovery
 

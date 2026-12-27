@@ -91,7 +91,7 @@ describe('CheckoutSuccessPage', () => {
 
     expect(screen.getByRole('heading', { name: 'Order Confirmed!' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View Order Details' })).toHaveAttribute('href', '/orders/pbs-ORDER');
-    expect(screen.getByText(/We sent a confirmation to customer@example\.com/)).toBeInTheDocument();
+    expect(screen.getByText(/We’ll email your confirmation to customer@example\.com/)).toBeInTheDocument();
     expect(screen.getByText('Total charged')).toBeInTheDocument();
     expect(screen.getByText('$49.99')).toBeInTheDocument();
     expect(screen.getByText('Toronto, ON')).toBeInTheDocument();

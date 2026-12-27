@@ -129,6 +129,22 @@ describe('collection page metadata', () => {
     expect(captureException).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { slug: 'featured', apiSort: undefined, menuSort: 'featured' },
+    { slug: 'plush', apiSort: 'newest', menuSort: 'newest' },
+  ])('sorts $slug the way its menu says before a sort is picked', async ({ slug, apiSort, menuSort }) => {
+    vi.mocked(getPublicCollections).mockResolvedValueOnce([{
+      id: `${slug}-id`, name: slug, slug, description: null, isActive: true, sortOrder: 0,
+    }]);
+    vi.mocked(getPublicProductsPage).mockResolvedValueOnce({ items: [], nextCursor: null });
+    vi.mocked(getPublicListingTags).mockResolvedValueOnce([]);
+
+    render(await CollectionSlugPage({ params: Promise.resolve({ slug }), searchParams: Promise.resolve({}) }));
+
+    expect(getPublicProductsPage).toHaveBeenLastCalledWith(expect.objectContaining({ collection: slug, sort: apiSort }));
+    expect(ProductsPageClient).toHaveBeenLastCalledWith(expect.objectContaining({ initialSort: menuSort }), undefined);
+  });
+
   it('retains empty products and URL-driven filters when a valid collection loads', async () => {
     vi.mocked(getPublicCollections).mockResolvedValueOnce([{
       id: 'featured-id', name: 'Featured', slug: 'featured', description: null, isActive: true, sortOrder: 0,

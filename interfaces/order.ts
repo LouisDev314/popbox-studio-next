@@ -116,6 +116,7 @@ export interface IAdminOrderDetail extends Omit<IOrderDetail, 'customer' | 'ship
   };
   customerNote: string | null;
   visitSource?: IVisitSource | null;
+  confirmationEmailSentAt?: string | null;
 }
 
 export interface IAdminOrderIdentity {

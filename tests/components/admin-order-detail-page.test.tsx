@@ -477,6 +477,18 @@ describe('AdminOrderDetailPageClient', () => {
     expect((await screen.findByText('Discount')).parentElement).toHaveTextContent('-$10.00');
   });
 
+  it.each([
+    { name: 'a paid order that never got it', order: { confirmationEmailSentAt: null }, shown: true },
+    { name: 'an order that got it', order: { confirmationEmailSentAt: '2026-04-01T10:31:00.000Z' }, shown: false },
+    { name: 'an unpaid order', order: { status: 'pending_payment' as const, confirmationEmailSentAt: null }, shown: false },
+  ])('says whether the confirmation email is missing for $name', async ({ order, shown }) => {
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createOrder(order)));
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    await screen.findByRole('heading', { name: 'Order #PBX-1001' });
+    expect(screen.queryAllByText('The confirmation email hasn’t been sent.')).toHaveLength(shown ? 1 : 0);
+  });
+
   it('only offers the confirmation email for paid orders', async () => {
     vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(
       createResponse(createOrder({ status: 'cancelled', paidAt: null })),

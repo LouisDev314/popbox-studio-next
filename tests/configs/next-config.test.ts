@@ -236,6 +236,20 @@ describe('Next.js redirects', () => {
   });
 });
 
+describe('Next.js security headers', () => {
+  it('stops other sites from framing any page', async () => {
+    const [rule] = await nextConfig.headers?.() ?? [];
+
+    expect(rule?.source).toBe('/((?!api/).*)');
+    expect(rule?.headers).toEqual(expect.arrayContaining([
+      { key: 'Content-Security-Policy', value: 'frame-ancestors \'none\'' },
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+    ]));
+  });
+});
+
 describe('Next.js image optimization', () => {
   it('uses the restrained variants needed by storefront and fixed thumbnails', () => {
     expect(nextConfig.images?.deviceSizes).toEqual([414, 640, 828, 1024, 1280, 1920]);

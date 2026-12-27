@@ -66,8 +66,8 @@ function getSuccessIntro(order: IOrderDetail, needsAttention: boolean) {
 
   const email = order.customer?.email;
   return email
-    ? `Thank you for your purchase. We sent a confirmation to ${email}, with a link back to this order anytime.`
-    : 'Thank you for your purchase. We sent a confirmation email with a link back to this order anytime.';
+    ? `Thank you for your purchase. We’ll email your confirmation to ${email}, with a link back to this order.`
+    : 'Thank you for your purchase. We’ll email your confirmation, with a link back to this order.';
 }
 
 function OrderDetailsCard({ order, needsAttention }: { order: IOrderDetail; needsAttention: boolean }) {

@@ -137,11 +137,15 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
   const type = hasFilters ? parseProductTypeParam(searchParams.type) : undefined;
   const selectedTags = hasFilters ? parseTagSearchParam(searchParams.tag) : [];
   const listingFilters = { tag: serializeTagSearchParam(selectedTags), type, ...getProductFilter(collectionPage) };
+  const storefrontSort: storefrontProductSort = collectionPage.slug === 'featured'
+    ? sort ?? 'featured'
+    : sort ?? 'newest';
   let initialPage = null;
   let availableTags: ITag[] = [];
 
   const [productsResult, tagsResult] = await Promise.allSettled([
-    getPublicProductsPage({ ...listingFilters, page, sort }),
+    // Only Featured has its own order. Every other page is sorted the way its menu says.
+    getPublicProductsPage({ ...listingFilters, page, sort: storefrontSort === 'featured' ? undefined : storefrontSort }),
     hasFilters ? getPublicListingTags(listingFilters) : [],
   ]);
 
@@ -153,9 +157,6 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
     availableTags = tagsResult.value;
   }
 
-  const storefrontSort: storefrontProductSort = collectionPage.slug === 'featured'
-    ? sort ?? 'featured'
-    : sort ?? 'newest';
   const products = initialPage?.items ?? [];
   const breadcrumbs = [
     { name: 'Home', path: '/' },

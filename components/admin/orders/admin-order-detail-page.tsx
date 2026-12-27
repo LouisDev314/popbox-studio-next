@@ -550,6 +550,25 @@ function OrderTicketsSection({ order }: { order: IAdminOrderDetail }) {
   );
 }
 
+function UnsentConfirmationNote({ order }: { order: IAdminOrderDetail }) {
+  const isWaiting = order.confirmationEmailSentAt === null
+    && !order.event
+    && order.status !== 'refunded'
+    && CONFIRMATION_EMAIL_STATUSES.has(order.status);
+
+  if (!isWaiting) return null;
+
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-[#f6cdb8] bg-[#fff8f4] px-4 py-3 text-sm text-[#7a3b12] shadow-sm">
+      <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#b54708]" />
+      <p>
+        <span className="font-medium">The confirmation email hasn’t been sent.</span>{' '}
+        The store keeps trying for 24 hours after payment. After that, use “Resend confirmation email”.
+      </p>
+    </div>
+  );
+}
+
 function OrderAttentionSection({ order }: { order: IAdminOrderDetail }) {
   if (order.status !== 'paid_needs_attention' || !order.attention) {
     return null;
@@ -927,11 +946,12 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
 
   const { mutation: resendConfirmation, isPending: isResendingConfirmation } = useCustomizeMutation<void, string>({
     mutationFn: MutationConfigs.resendAdminOrderConfirmation,
-    onSuccess: (response) => {
+    onSuccess: async (response) => {
       setActionFeedback({
         type: 'success',
         message: response.data.message || 'Confirmation email sent successfully.',
       });
+      await refreshOrderQueries();
     },
     onError: (error) => {
       setActionFeedback({
@@ -1086,6 +1106,7 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
       </div>
 
       <OrderAttentionSection order={order} />
+      <UnsentConfirmationNote order={order} />
 
       {order.includesLastOnePrize ? (
         <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 shadow-sm">
