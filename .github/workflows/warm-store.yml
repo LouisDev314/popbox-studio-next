@@ -1,0 +1,48 @@
+name: Warm store pages
+
+on:
+  # A deploy clears the saved copies. CI on main ends only after the new version is live.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # A copy nobody opens is too old to show after a day.
+  schedule:
+    - cron: '43 10 * * *'
+  # By hand, after a big round of admin edits.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warm-store
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    name: Open every store page
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Open every page
+        run: node scripts/warm-store.mjs

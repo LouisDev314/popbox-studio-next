@@ -19,6 +19,8 @@ below are pre-migration evidence.
 - Only listings the store links to are cached: everything, one collection or one tag.
 - An admin save to products, collections, tags, policies or settings clears these
   copies through `POST /api/v1/admin/storefront-cache`.
+- A deploy also clears them. The "Warm store pages" workflow opens every page again
+  after each deploy and once a day.
 - Checkout, search and private account/order data are never cached. The existing
   five-minute homepage snapshot remains.
 - Because the server header consumes cached collections, otherwise-static store
