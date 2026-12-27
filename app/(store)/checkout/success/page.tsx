@@ -13,6 +13,7 @@ import {
   CheckoutSuccessFinalizing,
   OrderAccessLink,
 } from './checkout-success-effects';
+import { isCheckoutNotPaidError } from '@/utils/api-errors';
 import { createPageMetadata, SHIPPED_WITHIN_TEXT } from '@/lib/seo';
 
 export const metadata: Metadata = createPageMetadata({
@@ -50,12 +51,52 @@ function CheckoutSuccessRecoveryState(props: { sessionId: string }) {
   );
 }
 
-function CheckoutSuccessPendingState(props: { message: string; sessionId: string }) {
+function CheckoutNotPaidState(props: { sessionId: string }) {
   return (
     <div className="container mx-auto flex flex-col items-center px-4 py-32 text-center">
       <CheckoutSuccessChromeReady sessionId={props.sessionId} />
-      <CheckoutSuccessFinalizing message={props.message} sessionId={props.sessionId} />
+      <h1 className="mb-4 text-3xl font-bold text-foreground">Payment not received</h1>
+      <p className="mb-8 max-w-xl text-muted-foreground">
+        We haven’t received a payment for this checkout. If you just paid, wait a moment and refresh this page.
+        If your bank shows a charge, <Link href="/contact" className="underline underline-offset-4">contact us</Link> before paying again.
+      </p>
+      <div className="flex flex-col gap-4 sm:flex-row">
+        <Button asChild size="lg" className="rounded-full">
+          <Link href="/cart">Back to Cart</Link>
+        </Button>
+        <Button asChild variant="outline" size="lg" className="rounded-full">
+          <a href={`/checkout/success?session_id=${encodeURIComponent(props.sessionId)}`}>Refresh</a>
+        </Button>
+      </div>
     </div>
+  );
+}
+
+function CheckoutSuccessPendingState(props: { isPaid: boolean; message: string; sessionId: string }) {
+  return (
+    <div className="container mx-auto flex flex-col items-center px-4 py-32 text-center">
+      <CheckoutSuccessChromeReady sessionId={props.sessionId} />
+      <CheckoutSuccessFinalizing isPaid={props.isPaid} message={props.message} sessionId={props.sessionId} />
+    </div>
+  );
+}
+
+function CheckoutLoadErrorState(props: { error: unknown; sessionId: string }) {
+  if (isCheckoutNotPaidError(props.error)) {
+    return <CheckoutNotPaidState sessionId={props.sessionId} />;
+  }
+
+  // An unknown session never turns into an order. Anything else is worth trying again.
+  if (isPublicApiNotFoundError(props.error)) {
+    return <CheckoutSuccessRecoveryState sessionId={props.sessionId} />;
+  }
+
+  return (
+    <CheckoutSuccessPendingState
+      isPaid={false}
+      message="We couldn’t load your order yet, so we’re trying again. Please don’t pay again while we check."
+      sessionId={props.sessionId}
+    />
   );
 }
 
@@ -124,36 +165,26 @@ export default async function CheckoutSuccessPage(props: { searchParams: Promise
     );
   }
 
-  let successData: ICheckoutSuccess | null = null;
+  let successData: ICheckoutSuccess;
 
   try {
     successData = await getPublicCheckoutSuccess(sessionId);
   } catch (error) {
-    // An unknown session never turns into an order. Anything else is worth trying again.
-    if (!isPublicApiNotFoundError(error)) {
-      return (
-        <CheckoutSuccessPendingState
-          message="We couldn’t load your order yet, so we’re trying again. You don’t need to pay again."
-          sessionId={sessionId}
-        />
-      );
-    }
+    return <CheckoutLoadErrorState error={error} sessionId={sessionId} />;
   }
 
-  if (successData?.pending) {
-    return <CheckoutSuccessPendingState message={successData.message} sessionId={sessionId} />;
+  if (successData.pending) {
+    return <CheckoutSuccessPendingState isPaid message={successData.message} sessionId={sessionId} />;
   }
 
-  const order = successData?.order;
+  const { order } = successData;
 
   if (!order) {
     return <CheckoutSuccessRecoveryState sessionId={sessionId} />;
   }
 
   const hasKujiTickets = Boolean(order?.tickets?.length);
-  const needsAttention = (
-    successData?.pending === false && successData.needsAttention
-  ) || order.status === 'paid_needs_attention';
+  const needsAttention = successData.needsAttention || order.status === 'paid_needs_attention';
   const publicOrderUrl = `/orders/${order.publicId}`;
   const publicTicketsUrl = `/orders/${order.publicId}/tickets`;
 

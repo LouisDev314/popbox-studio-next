@@ -4,7 +4,6 @@ import {
   type ComponentProps,
   type ReactNode,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -22,11 +21,13 @@ import type { IOrderDetail } from '@/interfaces/order';
 import { cn } from '@/lib/utils';
 import {
   clearSavedCheckoutAttempt,
-  getPurchasedLineIdentitiesFromOrder,
+  getPurchasedLinesFromOrder,
   getPurchasedProductIdsFromOrder,
   isFinalizedCheckoutOrder,
+  isOrderCleanedUp,
+  markOrderCleanedUp,
 } from '@/utils/checkout';
-import { getCartItemKey, getCartLineKey } from '@/utils/cart';
+import { isCheckoutNotPaidError } from '@/utils/api-errors';
 import { useAnalyticsReady } from '@/components/analytics/ecommerce-trackers';
 import { trackPurchaseOnce } from '@/lib/analytics';
 
@@ -57,8 +58,10 @@ export function CheckoutSuccessChromeReady(props: { sessionId: string }) {
 // Backs off over about a minute: payment webhooks are usually instant but can lag.
 const CHECKOUT_FINALIZATION_RETRY_DELAYS_MS = [1_500, 1_500, 2_000, 3_000, 5_000, 8_000, 10_000, 10_000, 10_000, 10_000];
 
-export function CheckoutSuccessFinalizing(props: { message: string; sessionId: string }) {
+export function CheckoutSuccessFinalizing(props: { isPaid: boolean; message: string; sessionId: string }) {
   const router = useRouter();
+  // Only the backend can say that the payment went through. Until then, the page makes no promise about it.
+  const [isPaid, setIsPaid] = useState(props.isPaid);
   const [isRetryExhausted, setIsRetryExhausted] = useState(false);
 
   useEffect(() => {
@@ -71,12 +74,14 @@ export function CheckoutSuccessFinalizing(props: { message: string; sessionId: s
         const response = await QueryConfigs.fetchCheckoutSuccess(props.sessionId);
         const successData = response.data.data;
 
-        // The refreshed page replaces this one. Keep polling in case it couldn't load the order.
-        if (!isCancelled && !successData.pending) {
-          router.refresh();
+        if (!isCancelled) {
+          setIsPaid(true);
+          // The refreshed page replaces this one. Keep polling in case it couldn't load the order.
+          if (!successData.pending) router.refresh();
         }
-      } catch {
-        // A webhook may still be committing the order. Continue the bounded retry below.
+      } catch (error) {
+        // The refreshed page says that nothing was paid. Any other failure is worth the bounded retry below.
+        if (!isCancelled && isCheckoutNotPaidError(error)) router.refresh();
       }
 
       attempts += 1;
@@ -112,11 +117,15 @@ export function CheckoutSuccessFinalizing(props: { message: string; sessionId: s
         <Loader2 aria-hidden="true" className="mb-6 size-8 animate-spin text-muted-foreground motion-reduce:animate-none" />
       )}
       <h1 className="mb-4 text-3xl font-bold text-foreground">
-        {isRetryExhausted ? 'Still confirming your payment' : 'Finalizing your order…'}
+        {isRetryExhausted
+          ? isPaid ? 'Still preparing your order' : 'We couldn’t load your order'
+          : isPaid ? 'Finalizing your order…' : 'Checking your order…'}
       </h1>
       <p className="max-w-xl text-muted-foreground">
         {isRetryExhausted
-          ? 'This is taking longer than usual. Your payment is safe and you won’t be charged twice. We’ll email your confirmation as soon as it’s ready.'
+          ? isPaid
+            ? 'We received your payment, so please don’t pay again. This is taking longer than usual. We’ll email your confirmation as soon as it’s ready.'
+            : 'We couldn’t check your payment. Refresh this page, or contact us before paying again.'
           : props.message}
       </p>
       {isRetryExhausted ? (
@@ -137,18 +146,31 @@ export function CheckoutSuccessFinalizing(props: { message: string; sessionId: s
 function useOrderAccess(sessionId: string) {
   return useCustomizeQuery({
     queryKey: ['checkout-success', sessionId],
-    queryFn: () => QueryConfigs.fetchCheckoutSuccess(sessionId),
-    retry: 1,
+    queryFn: async () => {
+      const response = await QueryConfigs.fetchCheckoutSuccess(sessionId);
+      // The cookie only comes with a finished order, so anything else counts as a failed try.
+      if (response.data.data.pending) throw new Error('The order is still being prepared.');
+      return response;
+    },
+    retry: 3,
     staleTime: Infinity,
   });
 }
 
 /** A link to one of the order's pages. It waits for access, so pressing it early can't fail. */
 export function OrderAccessLink({ sessionId, ...linkProps }: ComponentProps<typeof Link> & { sessionId: string }) {
-  const { isPending } = useOrderAccess(sessionId);
+  const { isFetching, isSuccess, refetch } = useOrderAccess(sessionId);
+  const { children, className } = linkProps;
 
-  if (isPending) {
-    const { children, className } = linkProps;
+  if (!isSuccess && !isFetching) {
+    return (
+      <button type="button" className={className} onClick={() => void refetch()}>
+        Couldn’t open your order. Try again
+      </button>
+    );
+  }
+
+  if (!isSuccess) {
     return <a role="link" aria-disabled="true" className={cn(className, 'cursor-wait opacity-60')}>{children}</a>;
   }
 
@@ -158,31 +180,16 @@ export function OrderAccessLink({ sessionId, ...linkProps }: ComponentProps<type
 export function CheckoutSuccessEffects(props: ICheckoutSuccessEffectsProps) {
   useOrderAccess(props.sessionId);
   const isAnalyticsReady = useAnalyticsReady();
-  const purchasedProductIds = useMemo(() => getPurchasedProductIdsFromOrder(props.order), [props.order]);
-  const purchasedLineIdentities = useMemo(
-    () => getPurchasedLineIdentitiesFromOrder(props.order),
-    [props.order],
-  );
-  const purchasedLineKeySet = useMemo(
-    () => new Set(purchasedLineIdentities.map(getCartLineKey)),
-    [purchasedLineIdentities],
-  );
-  const purchasedProductIdSet = useMemo(() => new Set(purchasedProductIds), [purchasedProductIds]);
   const isFinalizedOrder = isFinalizedCheckoutOrder(props.order);
 
   const hasCartHydrated = useCartStore((state) => state.hasHydrated);
-  const hasPurchasedCartItems = useCartStore((state) => (
-    state.items.some((item) => purchasedLineKeySet.has(getCartItemKey(item)))
-  ));
   const removePurchasedLines = useCartStore((state) => state.removePurchasedLines);
   const hasWishlistHydrated = useWishlistStore((state) => state.hasHydrated);
-  const hasPurchasedWishlistItems = useWishlistStore((state) => (
-    state.items.some((item) => purchasedProductIdSet.has(item.id))
-  ));
   const removeWishlistItems = useWishlistStore((state) => state.removeWishlistItems);
   const markCheckoutSuccessCleanupComplete = useCheckoutUiStore((state) => (
     state.markCheckoutSuccessCleanupComplete
   ));
+  const isCleanupComplete = useCheckoutUiStore((state) => state.checkoutSuccessCleanupSessionId === props.sessionId);
 
   const hasCleanedUp = useRef(false);
   const hasTrackedPurchase = useRef(false);
@@ -207,17 +214,16 @@ export function CheckoutSuccessEffects(props: ICheckoutSuccessEffectsProps) {
       return;
     }
 
-    clearSavedCheckoutAttempt();
+    useCheckoutUiStore.getState().endCheckout();
 
-    if (purchasedProductIds.length === 0) {
-      hasCleanedUp.current = true;
-      markCheckoutSuccessCleanupComplete(props.sessionId);
-      return;
+    // Once per order: opened again later, the cart and the saved checkout may belong to a new purchase.
+    if (!isOrderCleanedUp(props.order.publicId)) {
+      clearSavedCheckoutAttempt();
+      removePurchasedLines(getPurchasedLinesFromOrder(props.order));
+      removeWishlistItems(getPurchasedProductIdsFromOrder(props.order));
+      markOrderCleanedUp(props.order.publicId);
     }
 
-    useCheckoutUiStore.getState().endCheckout();
-    removePurchasedLines(purchasedLineIdentities);
-    removeWishlistItems(purchasedProductIds);
     hasCleanedUp.current = true;
     markCheckoutSuccessCleanupComplete(props.sessionId);
   }, [
@@ -225,8 +231,7 @@ export function CheckoutSuccessEffects(props: ICheckoutSuccessEffectsProps) {
     hasWishlistHydrated,
     isFinalizedOrder,
     markCheckoutSuccessCleanupComplete,
-    purchasedProductIds,
-    purchasedLineIdentities,
+    props.order,
     props.sessionId,
     removePurchasedLines,
     removeWishlistItems,
@@ -239,11 +244,7 @@ export function CheckoutSuccessEffects(props: ICheckoutSuccessEffectsProps) {
   const canShowContent = (
     hasCartHydrated &&
     hasWishlistHydrated &&
-    (
-      !isFinalizedOrder ||
-      purchasedProductIds.length === 0 ||
-      (!hasPurchasedCartItems && !hasPurchasedWishlistItems)
-    )
+    (!isFinalizedOrder || isCleanupComplete)
   );
 
   if (!canShowContent) {

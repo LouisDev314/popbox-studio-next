@@ -5,11 +5,11 @@ import {
   type CartIssueCode,
   type ICartInvalidItem,
   type ICartItem,
-  type ICartLineIdentity,
   type ICartMigrationNotice,
   type ICartProduct,
   type ICartSummary,
   type ICartVariantSnapshot,
+  type IPurchasedLine,
 } from '@/interfaces/cart';
 import {
   buildCartSummary,
@@ -71,7 +71,8 @@ interface ICartStore {
   /** Puts a just-removed line back where it was (the cart's Undo). */
   restoreItem: (item: ICartItem, index: number) => void;
   removeInvalidItem: (cartItemId: string) => void;
-  removePurchasedLines: (identities: ICartLineIdentity[]) => void;
+  /** Takes bought items out of the cart. More of the same item, added after paying, stays. */
+  removePurchasedLines: (lines: IPurchasedLine[]) => void;
   updateQuantity: (cartItemId: string, quantity: number) => ICartActionResult;
   clearCart: () => void;
   getCartSummary: () => ICartSummary;
@@ -274,15 +275,19 @@ export const useCartStore = create<ICartStore>()(
         }));
       },
 
-      removePurchasedLines: (identities) => {
-        if (isCartInteractionLocked() || identities.length === 0) {
+      removePurchasedLines: (lines) => {
+        if (isCartInteractionLocked() || lines.length === 0) {
           return;
         }
 
-        const purchasedKeys = new Set(identities.map(getCartLineKey));
+        const purchasedQuantities = new Map(lines.map((line) => [getCartLineKey(line), line.quantity]));
         clearCheckoutError();
         set((state) => ({
-          items: state.items.filter((item) => !purchasedKeys.has(getCartItemKey(item))),
+          items: state.items.flatMap((item) => {
+            const purchasedQuantity = purchasedQuantities.get(getCartItemKey(item)) ?? 0;
+            if (purchasedQuantity === 0) return [item];
+            return item.quantity > purchasedQuantity ? [{ ...item, quantity: item.quantity - purchasedQuantity }] : [];
+          }),
         }));
       },
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { IKujiPrize } from '@/interfaces/product';
 import {
   formatKujiTicketSummaryLabel,
   getProductCartLimitMessage,
@@ -6,6 +7,7 @@ import {
   getKujiTicketSummary,
   getProductInventoryStatusLabel,
   getProductKujiTicketSummary,
+  isProductSoldOut,
 } from '@/utils/product-stock';
 
 describe('product-stock', () => {
@@ -119,6 +121,21 @@ describe('product-stock', () => {
       ],
       productType: 'kuji',
     })).toBe('Remaining: 23/80 tickets');
+  });
+
+  it('counts only the tickets that nobody else is paying for', () => {
+    const kuji = (reserved: number) => ({
+      productType: 'kuji' as const,
+      inventory: { onHand: 2, reserved, available: 2 - reserved, lowStockThreshold: 0 },
+      kujiPrizes: [
+        { id: 'a', prizeCode: 'A', prizeTier: 'A', name: 'A', description: null, imageUrl: null, initialQuantity: 10, remainingQuantity: 2 },
+        { id: 'lo', prizeCode: 'LO', prizeTier: 'LO', name: 'Last One', description: null, imageUrl: null, initialQuantity: 1, remainingQuantity: 1 },
+      ] as IKujiPrize[],
+    });
+
+    expect(getProductCartQuantityLimit(kuji(0))).toBe(2);
+    expect(getProductCartQuantityLimit(kuji(1))).toBe(1);
+    expect(isProductSoldOut(kuji(2))).toBe(true);
   });
 
   it('caps a Kuji cart line at 20 tickets even when more remain', () => {

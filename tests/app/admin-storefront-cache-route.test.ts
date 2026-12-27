@@ -26,7 +26,10 @@ it('clears saved store data for an admin', async () => {
 
   expect((await POST(createRequest())).status).toBe(200);
   expect(authorization).toBe('Bearer admin-token');
-  expect(revalidateTag).toHaveBeenCalledExactlyOnceWith('storefront-data', { expire: 0 });
+  // Collection and tag names are saved apart from the products.
+  expect(vi.mocked(revalidateTag).mock.calls).toEqual([
+    ['storefront-data', { expire: 0 }], ['storefront-collections', { expire: 0 }], ['storefront-tags', { expire: 0 }],
+  ]);
 });
 
 it('leaves saved store data alone for anyone else', async () => {

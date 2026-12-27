@@ -1,8 +1,8 @@
 import * as z from 'zod';
 import {
   type ICartItem,
-  type ICartLineIdentity,
   type ICartInvalidItem,
+  type IPurchasedLine,
 } from '@/interfaces/cart';
 import {
   type CanadianProvinceCode,
@@ -13,6 +13,7 @@ import {
   type SuggestedShippingAddress,
 } from '@/interfaces/checkout';
 import { IOrderDetail, IOrderStatus } from '@/interfaces/order';
+import { getCartLineKey } from '@/utils/cart';
 import { CANADIAN_PHONE_INVALID_MESSAGE, normalizeCanadianPhone } from '@/utils/phone';
 
 export const CHECKOUT_DRAFT_STORAGE_KEY = 'popbox-checkout-draft:v1';
@@ -24,6 +25,34 @@ export function clearSavedCheckoutAttempt(): void {
     window.sessionStorage.removeItem(CHECKOUT_ATTEMPT_STORAGE_KEY);
   } catch {
     // A retained key remains safe for the backend to reconcile.
+  }
+}
+
+const CLEANED_UP_ORDERS_STORAGE_KEY = 'popbox-cleaned-up-orders:v1';
+const MAX_CLEANED_UP_ORDERS = 50;
+
+function readCleanedUpOrders(): string[] {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(CLEANED_UP_ORDERS_STORAGE_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved.filter((publicId) => typeof publicId === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Whether this order's items already left the cart, so opening its confirmation again can't touch a newer cart. */
+export function isOrderCleanedUp(publicId: string): boolean {
+  return readCleanedUpOrders().includes(publicId);
+}
+
+export function markOrderCleanedUp(publicId: string): void {
+  try {
+    window.localStorage.setItem(
+      CLEANED_UP_ORDERS_STORAGE_KEY,
+      JSON.stringify([...readCleanedUpOrders(), publicId].slice(-MAX_CLEANED_UP_ORDERS)),
+    );
+  } catch {
+    // Without storage there is no saved cart to protect either.
   }
 }
 
@@ -197,20 +226,19 @@ export function getPurchasedProductIdsFromOrder(order: IOrderDetail): string[] {
   return [...new Set(order.items.map((item) => item.productId))];
 }
 
-export function getPurchasedLineIdentitiesFromOrder(
-  order: IOrderDetail,
-): ICartLineIdentity[] {
-  const identities = order.items.map((item) => ({
-    productId: item.productId,
-    variantId: item.productType === 'standard' ? item.variantId ?? null : null,
-  }));
+export function getPurchasedLinesFromOrder(order: IOrderDetail): IPurchasedLine[] {
+  const lines = new Map<string, IPurchasedLine>();
 
-  return identities.filter((identity, index) => (
-    identities.findIndex((candidate) => (
-      candidate.productId === identity.productId
-      && candidate.variantId === identity.variantId
-    )) === index
-  ));
+  for (const item of order.items) {
+    const identity = {
+      productId: item.productId,
+      variantId: item.productType === 'standard' ? item.variantId ?? null : null,
+    };
+    const key = getCartLineKey(identity);
+    lines.set(key, { ...identity, quantity: (lines.get(key)?.quantity ?? 0) + item.quantity });
+  }
+
+  return [...lines.values()];
 }
 
 export function getInvalidCartItemsCheckoutMessage(invalidItems: ICartInvalidItem[]): string {

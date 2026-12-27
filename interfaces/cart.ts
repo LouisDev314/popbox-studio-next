@@ -56,6 +56,10 @@ export interface ICartLineIdentity {
   variantId: string | null;
 }
 
+export interface IPurchasedLine extends ICartLineIdentity {
+  quantity: number;
+}
+
 export interface ICartTotals {
   totalCents: number;
   totalItems: number;

@@ -240,6 +240,7 @@ describe('useCartStore', () => {
     useCartStore.getState().removePurchasedLines([{
       productId: VALID_PRODUCT_ID,
       variantId: VALID_VARIANT_ID,
+      quantity: 3,
     }]);
 
     expect(useCartStore.getState().items).toEqual([

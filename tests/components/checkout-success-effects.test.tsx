@@ -22,6 +22,7 @@ import {
   VALID_PRODUCT_ID,
   VALID_VARIANT_ID,
 } from '../fixtures';
+import { createApiError } from '../api-error';
 import { renderWithProviders } from '../test-utils';
 
 const navigationMocks = vi.hoisted(() => ({
@@ -29,9 +30,8 @@ const navigationMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({
-    refresh: navigationMocks.refresh,
-  }),
+  // Like the real one, the same router on every render.
+  useRouter: () => navigationMocks,
 }));
 
 const OTHER_PRODUCT_ID = '22222222-2222-4222-8222-222222222222';
@@ -108,10 +108,12 @@ function createOrder(
   };
 }
 
+function createAccessResponse(pending: boolean) {
+  return { data: { data: { pending } } } as Awaited<ReturnType<typeof QueryConfigs.fetchCheckoutSuccess>>;
+}
+
 function mockCheckoutSuccessAccess() {
-  vi.spyOn(QueryConfigs, 'fetchCheckoutSuccess').mockResolvedValue(
-    {} as Awaited<ReturnType<typeof QueryConfigs.fetchCheckoutSuccess>>,
-  );
+  vi.spyOn(QueryConfigs, 'fetchCheckoutSuccess').mockResolvedValue(createAccessResponse(false));
 }
 
 function getPersistedCartItems(): Array<{ product: { id: string }; quantity: number }> {
@@ -165,6 +167,8 @@ describe('CheckoutSuccessEffects', () => {
     mockCheckoutSuccessAccess();
     resetAnalyticsStateForTests();
     window.localStorage.removeItem('popbox_ga_purchase_ids');
+    window.localStorage.removeItem('popbox-cleaned-up-orders:v1');
+    useCheckoutUiStore.setState({ checkoutSuccessCleanupSessionId: null });
     delete window.__popboxGaReady;
     delete window.__popboxGaStorefrontActive;
     delete window.gtag;
@@ -228,6 +232,7 @@ describe('CheckoutSuccessEffects', () => {
     try {
       renderWithProviders(
         <CheckoutSuccessFinalizing
+          isPaid
           message="Your payment was received. We are preparing your order details now."
           sessionId="cs_test_123"
         />,
@@ -251,7 +256,7 @@ describe('CheckoutSuccessEffects', () => {
     vi.useFakeTimers();
 
     try {
-      const { unmount } = renderWithProviders(<CheckoutSuccessFinalizing message="Trying again." sessionId="cs_test_123" />);
+      const { unmount } = renderWithProviders(<CheckoutSuccessFinalizing isPaid={false} message="Trying again." sessionId="cs_test_123" />);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1_500);
       });
@@ -268,7 +273,7 @@ describe('CheckoutSuccessEffects', () => {
   it.each([{ failures: 0 }, { failures: 1 }])('opens the order links once access is granted, after $failures failures', async ({ failures }) => {
     let grantAccess = () => {};
     const access = new Promise<Awaited<ReturnType<typeof QueryConfigs.fetchCheckoutSuccess>>>((resolve) => {
-      grantAccess = () => resolve({} as Awaited<ReturnType<typeof QueryConfigs.fetchCheckoutSuccess>>);
+      grantAccess = () => resolve(createAccessResponse(false));
     });
     const fetchAccess = vi.mocked(QueryConfigs.fetchCheckoutSuccess).mockReturnValue(access);
     for (let failure = 0; failure < failures; failure += 1) fetchAccess.mockRejectedValueOnce(new Error('offline'));
@@ -297,7 +302,7 @@ describe('CheckoutSuccessEffects', () => {
     await waitFor(() => expect(window.sessionStorage.getItem(CHECKOUT_ATTEMPT_STORAGE_KEY)).toBeNull());
   });
 
-  it('keeps polling for about a minute, then offers Refresh and Contact without a double charge', async () => {
+  it('keeps polling for about a minute, then offers Refresh and Contact and asks a paid shopper not to pay again', async () => {
     vi.mocked(QueryConfigs.fetchCheckoutSuccess).mockClear();
     vi.mocked(QueryConfigs.fetchCheckoutSuccess).mockResolvedValue({
       data: {
@@ -315,6 +320,7 @@ describe('CheckoutSuccessEffects', () => {
     try {
       renderWithProviders(
         <CheckoutSuccessFinalizing
+          isPaid
           message="Your payment was received. We are preparing your order details now."
           sessionId="cs_test_123"
         />,
@@ -332,7 +338,7 @@ describe('CheckoutSuccessEffects', () => {
       });
 
       expect(vi.mocked(QueryConfigs.fetchCheckoutSuccess).mock.calls.length).toBeGreaterThanOrEqual(11);
-      expect(screen.getByRole('status')).toHaveTextContent('you won’t be charged twice');
+      expect(screen.getByRole('status')).toHaveTextContent('We received your payment, so please don’t pay again');
       expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Contact Support' })).toHaveAttribute('href', '/contact');
     } finally {
@@ -416,7 +422,7 @@ describe('CheckoutSuccessEffects', () => {
     ]);
   });
 
-  it('removes purchased cart products even when local quantity is higher than the order', async () => {
+  it('keeps extra pieces of the same item that were added after paying', async () => {
     act(() => {
       addCartItem(createCartItem(), 3);
     });
@@ -426,9 +432,56 @@ describe('CheckoutSuccessEffects', () => {
     );
 
     await waitFor(() => {
-      expect(useCartStore.getState().items).toHaveLength(0);
+      expect(useCartStore.getState().items).toEqual([expect.objectContaining({ quantity: 2 })]);
     });
-    expect(getPersistedCartItems()).toHaveLength(0);
+    expect(getPersistedCartItems()).toEqual([expect.objectContaining({ quantity: 2 })]);
+  });
+
+  it('leaves a new cart, wishlist and checkout alone when the confirmation is opened again', async () => {
+    act(() => { addCartItem(); });
+    const { unmount } = renderWithProviders(<CheckoutSuccessEffects sessionId="cs_test_123" order={createOrder('paid')} />);
+    await waitFor(() => expect(useCartStore.getState().items).toHaveLength(0));
+    unmount();
+
+    act(() => {
+      addCartItem(createCartItem(), 2);
+      useWishlistStore.getState().addWishlistItem(createWishlistItem());
+      useCheckoutUiStore.setState({ checkoutSuccessCleanupSessionId: null });
+    });
+    window.sessionStorage.setItem(CHECKOUT_ATTEMPT_STORAGE_KEY, '{}');
+    renderWithProviders(
+      <CheckoutSuccessEffects sessionId="cs_test_123" order={createOrder('paid')}><h1>Order Confirmed!</h1></CheckoutSuccessEffects>,
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Order Confirmed!' })).toBeInTheDocument();
+    expect(useCartStore.getState().items).toEqual([expect.objectContaining({ quantity: 2 })]);
+    expect(useWishlistStore.getState().items).toHaveLength(1);
+    expect(window.sessionStorage.getItem(CHECKOUT_ATTEMPT_STORAGE_KEY)).toBe('{}');
+  });
+
+  it('offers another try when access is never granted, and opens the link once it is', async () => {
+    const fetchAccess = vi.mocked(QueryConfigs.fetchCheckoutSuccess).mockResolvedValue(createAccessResponse(true));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    try {
+      renderWithProviders(<OrderAccessLink href="/orders/pbs-ORDER" sessionId="cs_test_123">View Order Details</OrderAccessLink>);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+
+      fetchAccess.mockResolvedValue(createAccessResponse(false));
+      act(() => screen.getByRole('button', { name: /Try again/ }).click());
+      expect(await screen.findByRole('link', { name: 'View Order Details' })).toHaveAttribute('href', '/orders/pbs-ORDER');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reloads the page as soon as the backend says nothing was paid, and promises nothing', async () => {
+    vi.mocked(QueryConfigs.fetchCheckoutSuccess).mockRejectedValue(createApiError(409, 'CHECKOUT_NOT_PAID', 'Not paid'));
+    renderWithProviders(<CheckoutSuccessFinalizing isPaid={false} message="Trying again." sessionId="cs_test_123" />);
+
+    await waitFor(() => expect(navigationMocks.refresh).toHaveBeenCalled());
+    expect(screen.getByRole('status')).toHaveTextContent('Checking your order…');
   });
 
   it('cleans local cart and wishlist even when checkout access bootstrap fails', async () => {

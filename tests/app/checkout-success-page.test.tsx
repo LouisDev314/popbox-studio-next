@@ -182,8 +182,18 @@ describe('CheckoutSuccessPage', () => {
 
     await renderPage();
 
-    expect(screen.getByText(/we’re trying again. You don’t need to pay again/)).toBeInTheDocument();
+    expect(screen.getByText(/we’re trying again. Please don’t pay again while we check/)).toBeInTheDocument();
     expect(screen.queryByText('Order Details Unavailable')).not.toBeInTheDocument();
+  });
+
+  it('says when nothing was paid, without promising that a payment is safe', async () => {
+    vi.mocked(getPublicCheckoutSuccess).mockRejectedValue(createApiError(409, 'CHECKOUT_NOT_PAID', 'Not paid'));
+
+    await renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Payment not received' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Cart' })).toHaveAttribute('href', '/cart');
+    expect(screen.queryByText(/confirmation|safe|charged twice/)).not.toBeInTheDocument();
   });
 
   it('renders payment recovery for an unknown checkout session', async () => {

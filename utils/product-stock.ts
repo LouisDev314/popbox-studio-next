@@ -170,13 +170,10 @@ export function getKujiSellableQuantity(product: TProductStockLike): number | nu
   }
 
   if (Array.isArray(product.kujiPrizes) && product.kujiPrizes.length > 0) {
-    return product.kujiPrizes.reduce((total, prize) => {
-      if (isLastOnePrize(prize.prizeTier)) {
-        return total;
-      }
+    const { remainingTickets } = getKujiTicketSummary(product.kujiPrizes);
 
-      return total + Math.max(0, prize.remainingQuantity);
-    }, 0);
+    // A ticket another shopper is paying for is still in the draw, but can't be bought.
+    return product.inventory ? Math.min(remainingTickets, getAvailableStock(product)) : remainingTickets;
   }
 
   return getAvailableStock(product);
@@ -190,7 +187,6 @@ export function getProductSellableQuantity(product: TProductStockLike): number {
   return product.isSoldOut ? 0 : 20;
 }
 
-/** How many of this product one cart line may hold: what's sellable, never more than the per-line cap. */
 /** True when nothing about this product can be bought: no Kuji tickets left, or no variant in stock. */
 export function isProductSoldOut(product: TProductStockLike & Pick<IProduct, 'variants'>): boolean {
   return isKujiProduct(product)
@@ -198,6 +194,7 @@ export function isProductSoldOut(product: TProductStockLike & Pick<IProduct, 'va
     : !product.variants?.some((variant) => variant.isAvailable);
 }
 
+/** How many of this product one cart line may hold: what's sellable, never more than the per-line cap. */
 export function getProductCartQuantityLimit(product: TProductStockLike): number {
   return Math.min(getProductSellableQuantity(product), MAX_CART_LINE_QUANTITY);
 }

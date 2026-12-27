@@ -416,3 +416,8 @@ export function isBaseApiResponse(value: unknown): value is IBaseApiResponse<unk
     && typeof value.code === 'number'
   );
 }
+
+/** The backend's answer for a checkout session nobody has paid for. */
+export function isCheckoutNotPaidError(error: unknown): boolean {
+  return getApiErrorCode(error) === 'CHECKOUT_NOT_PAID';
+}
