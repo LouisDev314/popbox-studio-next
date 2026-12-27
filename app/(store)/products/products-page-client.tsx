@@ -292,7 +292,7 @@ function ListingHeading(props: Pick<IProductsPageClientProps, 'initialCollection
       {props.initialType === 'kuji' && !props.initialCollection ? (
         <p className="mt-2 text-sm text-muted-foreground">
           New to Kuji?{' '}
-          <Link href="/ichiban-kuji" className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link href="/ichiban-kuji" className="font-medium text-foreground underline underline-offset-4">
             See how it works
           </Link>
         </p>
