@@ -134,15 +134,15 @@ describe('StorefrontHome', () => {
     expect(screen.getByRole('link', { name: 'Create Account' })).toBeInTheDocument();
   });
 
-  it('shows the first six featured products in the carousel and only the rest in the Featured grid', () => {
+  it('shows ten featured products in the carousel and repeats the last four in the Featured grid', () => {
     render(<StorefrontHome categoryPages={[]} characterAndSeriesPages={[]} homeData={{ featured: createFeatured(10), trendingNow: [], allProductsPreview: [] }} />);
 
-    expect(screen.getByTestId('featured-carousel')).toHaveAttribute('data-ids', 'featured-1,featured-2,featured-3,featured-4,featured-5,featured-6');
+    expect(screen.getByTestId('featured-carousel')).toHaveAttribute('data-ids', createFeatured(10).map((product) => product.id).join(','));
     expect(screen.getByTestId('product-section-Featured')).toHaveAttribute('data-ids', 'featured-7,featured-8,featured-9,featured-10');
   });
 
-  it('drops the Featured grid when the carousel already shows every featured product', () => {
-    render(<StorefrontHome categoryPages={[]} characterAndSeriesPages={[]} homeData={{ featured: createFeatured(4), trendingNow: [], allProductsPreview: [] }} />);
+  it('drops the Featured grid when there are six featured products or fewer', () => {
+    render(<StorefrontHome categoryPages={[]} characterAndSeriesPages={[]} homeData={{ featured: createFeatured(6), trendingNow: [], allProductsPreview: [] }} />);
 
     expect(screen.queryByTestId('product-section-Featured')).not.toBeInTheDocument();
   });

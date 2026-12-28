@@ -20,6 +20,9 @@ type TRequestOptions = Pick<AxiosRequestConfig, 'signal' | 'timeout'>;
 // A page with a single product says nothing the product page doesn't.
 const MIN_TAG_PAGE_PRODUCTS = 2;
 
+// Shown on the home page by the store's choice, even with a single product.
+const HOME_PAGE_EXTRA_SLUGS = new Set(['oshi-no-ko']);
+
 const TAG_PAGE_GROUPS: Record<string, keyof TTagPageGroups | undefined> = {
   [TagType.BRAND]: 'brands',
   [TagType.CHARACTER]: 'characters',
@@ -66,17 +69,17 @@ export async function getPublicCategoryPages(): Promise<TCollectionPage[]> {
 }
 
 /**
- * Characters and series worth linking to in one list, biggest first.
+ * Characters (all Sanrio so far), then series, each biggest first, so the Sanrio ones stay together.
  * Unlike the tag page groups, it keeps one that has a collection (Chiikawa), since both share an address.
  */
 export async function getPublicCharacterAndSeriesPages(): Promise<TCollectionPage[]> {
   const facets = await getPublicTagFacets();
 
-  return facets
-    .filter(({ tagType }) => tagType === TagType.CHARACTER || tagType === TagType.SERIES)
+  return [TagType.CHARACTER, TagType.SERIES].flatMap((type) => facets
+    .filter(({ tagType }) => tagType === type)
     .map(({ name, productCount, slug }): TCollectionPage => ({ description: null, kind: 'tag', name, productCount, slug }))
-    .filter((page) => !isThinCollectionPage(page))
-    .sort(compareByProductCount);
+    .filter((page) => !isThinCollectionPage(page) || HOME_PAGE_EXTRA_SLUGS.has(page.slug))
+    .sort(compareByProductCount));
 }
 
 async function getPickedPhoto(slug: string): Promise<TCollectionPagePhoto | null> {

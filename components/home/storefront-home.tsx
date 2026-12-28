@@ -18,8 +18,9 @@ interface IStorefrontHomeProps {
   isEmailSignupOpen?: boolean;
 }
 
-// The carousel shows the first featured products; the Featured grid continues with the rest instead of repeating them.
-const CAROUSEL_FEATURED_COUNT = 6;
+const CAROUSEL_FEATURED_COUNT = 10;
+// The Featured grid repeats the carousel's last products, which few shoppers wait long enough to see.
+const FEATURED_GRID_START = 6;
 
 interface IHomeLinkSectionProps {
   className: string;
@@ -61,7 +62,7 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
   const { featured, trendingNow, allProductsPreview } = props.homeData;
   const hasFeatured = featured.length > 0;
   const carouselProducts = featured.slice(0, CAROUSEL_FEATURED_COUNT);
-  const featuredGridProducts = featured.slice(CAROUSEL_FEATURED_COUNT);
+  const featuredGridProducts = featured.slice(FEATURED_GRID_START);
 
   return (
     <div className="w-full">

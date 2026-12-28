@@ -17,7 +17,7 @@ type TCollectionPagePhotoPick = {
  */
 export const COLLECTION_PAGE_PHOTO_PICKS: Partial<Record<string, TCollectionPagePhotoPick>> = {
   // Categories
-  'blind-boxes': { productSlug: 'pop-mart-the-monsters-big-into-energy-series-vinyl-plush-pendant-blind-box', photoIndex: 1 },
+  'blind-boxes': { productSlug: 'skullpanda-winter-symphony-series-plush', photoIndex: 1 },
   'keychains-charms': { productSlug: 'sanrio-hello-kitty-mermaid-beads-charm-keychain' },
   plush: { productSlug: 'sanrio-baby-plush-mascot-keychain', focus: '50% 66%' },
   // Characters and series
@@ -31,6 +31,7 @@ export const COLLECTION_PAGE_PHOTO_PICKS: Partial<Record<string, TCollectionPage
   kuromi: { productSlug: 'kuji-my-melody-kuromi-sweet-afternoon-tea', prizeCode: 'B' },
   'my-melody': { productSlug: 'sanrio-my-melody-forest-lace-plush' },
   'my-sweet-piano': { productSlug: 'sanrio-my-sweet-piano-star-bottle-plush-mascot-holder' },
+  'oshi-no-ko': { productSlug: 'ichiban-kuji-oshi-no-ko-white-angels', prizeCode: 'LO', zoom: 1.7, focus: '55% 10%' },
   pompompurin: { productSlug: 'sanrio-pompompurin-fragaria-memories-plush-mascot-keychain', zoom: 1.25, focus: '63% 66%' },
   sugarbunnies: { productSlug: 'sanrio-sugarbunnies-ribbon-style-clear-file-folder', zoom: 2.1, focus: '48% 38%' },
   usahana: { productSlug: 'sanrio-usahana-flower-loving-bee-secret-mini-mascot' },

@@ -62,16 +62,20 @@ describe('getPublicCategoryPages', () => {
 });
 
 describe('getPublicCharacterAndSeriesPages', () => {
-  it('lists characters and series with 2 or more products, biggest first', async () => {
+  it('lists characters before series, biggest first, with 2 or more products or picked by the store', async () => {
     vi.mocked(getPublicTagFacets).mockResolvedValue([
       { ...createTag('sanrio', 'brand'), productCount: 61 },
       { ...createTag('naruto', 'series'), productCount: 1 },
+      { ...createTag('oshi-no-ko', 'series'), productCount: 1 },
       { ...createTag('chiikawa', 'series'), productCount: 2 },
+      { ...createTag('usahana', 'character'), productCount: 3 },
       { ...createTag('kuromi', 'character'), productCount: 7 },
       { ...createTag('honkai-star-rail', 'series'), productCount: 4 },
     ]);
 
-    expect((await getPublicCharacterAndSeriesPages()).map((page) => page.slug)).toEqual(['kuromi', 'honkai-star-rail', 'chiikawa']);
+    expect((await getPublicCharacterAndSeriesPages()).map((page) => page.slug)).toEqual([
+      'kuromi', 'usahana', 'honkai-star-rail', 'chiikawa', 'oshi-no-ko',
+    ]);
   });
 });
 
