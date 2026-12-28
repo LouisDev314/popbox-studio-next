@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils';
 import { getFriendlyErrorMessage } from '@/utils/api-errors';
 import { AdminSearchForm } from '@/components/admin/admin-search-form';
 import { AdminRowsSkeleton } from '@/components/admin/admin-skeletons';
+import { ProductCollectionsDialog } from '@/components/admin/product/product-collections-dialog';
 import type {
   IAdminProduct,
   IAdminProductListItem,
@@ -64,6 +65,7 @@ export default function AdminProductsPage() {
   });
   const searchQuery = searchState.urlSearch === (filters.search ?? '') ? searchState.value : filters.search ?? '';
   const hasActiveSearch = Boolean(filters.search);
+  const [collectionsProduct, setCollectionsProduct] = useState<IAdminProductListItem | null>(null);
   const queryFilters = useMemo<AdminProductListKeyParams>(() => ({
     collectionId: filters.collectionId,
     excludeCollectionId: filters.excludeCollectionId,
@@ -257,7 +259,7 @@ export default function AdminProductsPage() {
             onChange={(value) => setSearchState({ urlSearch: filters.search ?? '', value })}
             onClear={clearSearch}
             onSubmit={submitSearch}
-            placeholder="Search products by name, SKU, collection, or tag"
+            placeholder="Search products by name, SKU, or tag"
             value={searchQuery}
           />
           {hasActiveSearch ? (
@@ -327,6 +329,7 @@ export default function AdminProductsPage() {
                 hasActiveView={hasActiveViewState}
                 isPatching={isPatching}
                 onClearView={handleClearView}
+                onEditCollections={setCollectionsProduct}
                 onRowClick={handleRowClick}
                 onStatusChange={handleStatusChange}
                 products={products}
@@ -353,6 +356,14 @@ export default function AdminProductsPage() {
           </div>
         </section>
       </div>
+
+      <ProductCollectionsDialog
+        collections={collections}
+        isCollectionsError={isCollectionsError}
+        isCollectionsLoading={isCollectionsPending}
+        onClose={() => setCollectionsProduct(null)}
+        product={collectionsProduct}
+      />
     </div>
   );
 }

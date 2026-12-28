@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AxiosResponse } from 'axios';
 import {
@@ -147,6 +147,7 @@ function createProduct(overrides: Partial<IAdminProductListItem> = {}): IAdminPr
       },
     ],
     inventory: null,
+    isSoldOut: false,
     tags: [],
     primaryImage: {
       storageKey: null,
@@ -198,6 +199,7 @@ function toFeaturedOrderItem(product: IAdminProductListItem, sortOrder: number):
     productType: product.productType,
     status: product.status,
     sortOrder,
+    isSoldOut: product.isSoldOut,
     collections: product.collections,
     primaryImage: product.primaryImage,
   };
@@ -240,6 +242,27 @@ describe('AdminCollectionDetailPageClient', () => {
     expect(screen.getAllByText('Active')).not.toHaveLength(0);
     expect(screen.getAllByText('Standard')).not.toHaveLength(0);
     expect(screen.getAllByText('1').length).toBeGreaterThan(0);
+  });
+
+  it('labels sold-out products in the Featured order and in the product picker', async () => {
+    mockCollectionDetailQueries({
+      allProducts: [
+        createProduct({ id: 'product-2', name: 'Sold Out Kuji', collections: [], isSoldOut: true }),
+        createProduct({ id: 'product-3', name: 'Buyable Kuji', collections: [] }),
+      ],
+      assignedProducts: [createProduct({ isSoldOut: true })],
+    });
+
+    renderWithProviders(<AdminCollectionDetailPageClient collectionId="collection-1" />);
+
+    expect(await screen.findAllByText('Sold out')).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('button', { name: /Add products/i }));
+    const soldOutRow = (await screen.findByLabelText('Select Sold Out Kuji')).closest('label')!;
+    const buyableRow = screen.getByLabelText('Select Buyable Kuji').closest('label')!;
+
+    expect(within(soldOutRow).getByText('Sold out')).toBeInTheDocument();
+    expect(within(buyableRow).queryByText('Sold out')).not.toBeInTheDocument();
   });
 
   it('shows the empty state when no products are assigned', async () => {
@@ -541,7 +564,7 @@ describe('AdminCollectionDetailPageClient', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /Add products/i }));
     await userEvent.click(await screen.findByLabelText('Select Prize Plush'));
-    await userEvent.click(screen.getByRole('button', { name: 'Add 1 products' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 product' }));
 
     await waitFor(() => {
       expect(updateProduct).toHaveBeenCalledWith({
@@ -648,7 +671,7 @@ describe('AdminCollectionDetailPageClient', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Remove Ichiban Figure from Featured' }));
     await userEvent.click(screen.getByRole('button', { name: /Add products/i }));
     await userEvent.click(await screen.findByLabelText('Select Prize Plush'));
-    await userEvent.click(screen.getByRole('button', { name: 'Add 1 products' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 product' }));
 
     await waitFor(() => expect(screen.queryByText(/membership changed while you were editing/i)).not.toBeInTheDocument());
     expect(await screen.findByText('Prize Plush')).toBeInTheDocument();

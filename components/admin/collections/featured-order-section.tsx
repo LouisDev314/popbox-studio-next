@@ -42,6 +42,7 @@ import type {
 import { patchAdminProductMembershipCache } from '@/lib/admin-query-cache';
 import { adminCollectionKeys, adminProductKeys } from '@/lib/admin-query-keys';
 import { AdminProductStatusBadge } from '@/components/admin/admin-product-status-badge';
+import { AdminSoldOutBadge } from '@/components/admin/admin-sold-out-badge';
 import { Button } from '@/components/ui/button';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { StorefrontImage } from '@/components/ui/storefront-image';
@@ -123,6 +124,7 @@ const FeaturedOrderRowContent = memo(function FeaturedOrderRowContent({
         <p className="break-words text-sm font-semibold text-foreground">{product.name}</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <AdminProductStatusBadge status={product.status} />
+          {product.isSoldOut ? <AdminSoldOutBadge /> : null}
           <span className="rounded-full border border-border/60 px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
             {formatProductType(product.productType)}
           </span>

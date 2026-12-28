@@ -20,6 +20,7 @@ function product(
     collections,
     currency: 'CAD',
     inventory: null,
+    isSoldOut: false,
     name: `Product ${id}`,
     priceCents: 1000,
     primaryImage: null,

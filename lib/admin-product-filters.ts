@@ -15,7 +15,9 @@ const VALID_ADMIN_PRODUCT_SORTS = [
   'inventory_desc',
   'inventory_asc',
 ] as const;
-export type adminProductSort = (typeof VALID_ADMIN_PRODUCT_SORTS)[number];
+/** Best match first: what the backend does for a search that names no sort, so it is never sent or kept in the URL. */
+export const ADMIN_PRODUCT_RELEVANCE_SORT = 'relevance';
+export type adminProductSort = (typeof VALID_ADMIN_PRODUCT_SORTS)[number] | typeof ADMIN_PRODUCT_RELEVANCE_SORT;
 export type AdminProductStatusFilter = productStatus | 'all';
 export type AdminProductTypeFilter = productType | 'all';
 
@@ -64,6 +66,16 @@ export const ADMIN_PRODUCT_DEFAULT_TAG_ID = 'all';
 export const ADMIN_PRODUCT_DEFAULT_SORT: adminProductSort = 'updated_desc';
 export const ADMIN_PRODUCT_LIST_LIMIT = 25;
 
+export function getDefaultAdminProductSort(search: string | undefined): adminProductSort {
+  return search?.trim() ? ADMIN_PRODUCT_RELEVANCE_SORT : ADMIN_PRODUCT_DEFAULT_SORT;
+}
+
+export function getAdminProductSortItems(search: string | undefined) {
+  return search?.trim()
+    ? [{ label: 'Best match', value: ADMIN_PRODUCT_RELEVANCE_SORT }, ...ADMIN_PRODUCT_SORT_ITEMS]
+    : ADMIN_PRODUCT_SORT_ITEMS;
+}
+
 function getFirstParamValue(value: SearchParamValue) {
   if (Array.isArray(value)) {
     return value[0] ?? undefined;
@@ -85,7 +97,7 @@ export function parseAdminProductTypeParam(value: SearchParamValue): productType
 export function parseAdminProductSortParam(value: SearchParamValue): adminProductSort | undefined {
   const normalizedValue = getFirstParamValue(value);
 
-  if (normalizedValue && VALID_ADMIN_PRODUCT_SORTS.includes(normalizedValue as adminProductSort)) {
+  if (normalizedValue && (VALID_ADMIN_PRODUCT_SORTS as readonly string[]).includes(normalizedValue)) {
     return normalizedValue as adminProductSort;
   }
 
@@ -124,7 +136,7 @@ export function buildAdminProductListQueryParams(
     limit: filters.limit ?? ADMIN_PRODUCT_LIST_LIMIT,
     productType: filters.productType ?? ADMIN_PRODUCT_DEFAULT_TYPE,
     search: filters.search?.trim() || undefined,
-    sort: filters.sort ?? ADMIN_PRODUCT_DEFAULT_SORT,
+    sort: filters.sort ?? getDefaultAdminProductSort(filters.search),
     status: filters.status ?? ADMIN_PRODUCT_DEFAULT_STATUS,
     tagId: filters.tagId?.trim() || ADMIN_PRODUCT_DEFAULT_TAG_ID,
   };
@@ -166,7 +178,7 @@ export function buildAdminProductsRequestParams(filters: IAdminProductListQueryP
     collectionId: filters.collectionId,
     ...(filters.excludeCollectionId ? { excludeCollectionId: filters.excludeCollectionId } : {}),
     tagId: filters.tagId,
-    sort: filters.sort,
+    ...(filters.sort === ADMIN_PRODUCT_RELEVANCE_SORT ? {} : { sort: filters.sort }),
     ...(filters.cursor ? { cursor: filters.cursor } : {}),
     limit: filters.limit ?? ADMIN_PRODUCT_LIST_LIMIT,
   };

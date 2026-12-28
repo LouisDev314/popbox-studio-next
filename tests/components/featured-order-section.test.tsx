@@ -74,6 +74,7 @@ function item(id: string, name: string, sortOrder: number): IAdminFeaturedOrderI
     productType: id === 'product-2' ? 'kuji' : 'standard',
     status: id === 'product-3' ? 'draft' : 'active',
     sortOrder,
+    isSoldOut: false,
     collections: [{ id: 'featured', name: 'Featured', slug: 'featured' }],
     primaryImage: null,
   };

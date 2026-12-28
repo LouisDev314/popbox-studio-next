@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AxiosResponse } from 'axios';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminProductsPage from '@/components/admin/admin-products-page';
 import MutationConfigs from '@/configs/api/mutation-config';
 import QueryConfigs from '@/configs/api/query-config';
 import type { IBaseApiResponse } from '@/interfaces/api-response';
 import type {
+  IAdminProduct,
   IAdminProductListItem,
   IAdminProductListResponse,
   ICollection,
@@ -95,6 +96,7 @@ function createProduct(overrides: Partial<IAdminProductListItem> = {}): IAdminPr
       available: 6,
       lowStockThreshold: 2,
     },
+    isSoldOut: false,
     tags: [{ id: 'tag-1', name: 'Anime', slug: 'anime', tagType: 'category' }],
     primaryImage: null,
     updatedAt: '2026-04-01T00:00:00.000Z',
@@ -133,6 +135,12 @@ const tags: ITag[] = [
     tagType: 'category',
   },
 ];
+
+beforeAll(() => {
+  if (!window.PointerEvent) {
+    window.PointerEvent = MouseEvent as typeof PointerEvent;
+  }
+});
 
 describe('AdminProductsPage', () => {
   beforeEach(() => {
@@ -359,7 +367,7 @@ describe('AdminProductsPage', () => {
         limit: 25,
         productType: 'all',
         search: 'hero',
-        sort: 'updated_desc',
+        sort: 'relevance',
         status: 'all',
         tagId: 'all',
       });
@@ -582,6 +590,57 @@ describe('AdminProductsPage', () => {
 
     expect(await screen.findAllByText('Hero Figure')).not.toHaveLength(0);
     expect(screen.getAllByText('Villain Plush')).not.toHaveLength(0);
+  });
+
+  describe('adding a product to a collection from the row menu', () => {
+    const kujiPicks: ICollection = {
+      id: 'collection-2', name: 'Kuji Picks', slug: 'kuji-picks', description: null, sortOrder: 2, isActive: true,
+    };
+
+    const openCollections = async () => {
+      vi.mocked(QueryConfigs.fetchAdminCollections).mockResolvedValue(createResponse([...collections, kujiPicks]));
+      const fetchProducts = vi.spyOn(QueryConfigs, 'fetchAdminProducts').mockResolvedValue(
+        createResponse(createProductListResponse([createProduct()])),
+      );
+      renderWithProviders(<AdminProductsPage />);
+
+      await userEvent.click((await screen.findAllByRole('button', { name: 'Product actions' }))[0]);
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Add to collection' }));
+      return { dialog: await screen.findByRole('dialog', { name: 'Add to collection' }), fetchProducts };
+    };
+
+    it('ticks the current collections, saves the new one with them and refreshes the list', async () => {
+      const updateProduct = vi.spyOn(MutationConfigs, 'updateAdminProduct').mockResolvedValue(
+        createResponse({} as IAdminProduct),
+      );
+      const { dialog, fetchProducts } = await openCollections();
+
+      expect(within(dialog).getByText('Hero Figure')).toBeInTheDocument();
+      expect(within(dialog).getByRole('checkbox', { name: /Featured/ })).toBeChecked();
+      expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
+
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: /Kuji Picks/ }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(updateProduct.mock.calls[0]?.[0]).toEqual({
+        productId: 'product-1',
+        data: { collectionIds: ['collection-1', 'collection-2'] },
+      }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(fetchProducts).toHaveBeenCalledTimes(2);
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it('keeps the choice and says so when saving fails', async () => {
+      vi.spyOn(MutationConfigs, 'updateAdminProduct').mockRejectedValue(new Error('offline'));
+      const { dialog } = await openCollections();
+
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: /Kuji Picks/ }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+      expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+      expect(within(dialog).getByRole('checkbox', { name: /Kuji Picks/ })).toBeChecked();
+    });
   });
 
   it('says why a product could not be archived', async () => {

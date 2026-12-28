@@ -4,11 +4,11 @@ import { useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ADMIN_PRODUCT_DEFAULT_COLLECTION_ID,
-  ADMIN_PRODUCT_DEFAULT_SORT,
   ADMIN_PRODUCT_DEFAULT_STATUS,
   ADMIN_PRODUCT_DEFAULT_TAG_ID,
   ADMIN_PRODUCT_DEFAULT_TYPE,
   buildAdminProductListQueryParams,
+  getDefaultAdminProductSort,
   hasActiveAdminProductRefinements,
   parseAdminCollectionIdParam,
   parseAdminProductSortParam,
@@ -77,7 +77,7 @@ export function useAdminProductFilters() {
 
   const setSort = (value: string) => {
     replaceSearchParams((params) => {
-      if (value === ADMIN_PRODUCT_DEFAULT_SORT) {
+      if (value === getDefaultAdminProductSort(filters.search)) {
         params.delete('sort');
       } else {
         params.set('sort', value);

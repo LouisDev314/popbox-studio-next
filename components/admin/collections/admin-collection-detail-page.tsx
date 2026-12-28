@@ -29,6 +29,7 @@ import type {
   ICollection,
 } from '@/interfaces/product';
 import { AdminProductStatusBadge } from '@/components/admin/admin-product-status-badge';
+import { AdminSoldOutBadge } from '@/components/admin/admin-sold-out-badge';
 import { FeaturedOrderSection } from '@/components/admin/collections/featured-order-section';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -95,7 +96,10 @@ function ProductRow({ collectionId, isBusy, onRemove, product }: IProductRowProp
         </div>
       </td>
       <td className="px-4 py-3">
-        <AdminProductStatusBadge status={product.status} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <AdminProductStatusBadge status={product.status} />
+          {product.isSoldOut ? <AdminSoldOutBadge /> : null}
+        </div>
       </td>
       <td className="px-4 py-3">
         <span className="inline-flex rounded-full border border-border/60 bg-background px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
@@ -321,6 +325,7 @@ function AddProductsDialog({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="truncate text-sm font-medium text-foreground">{product.name}</span>
+                            {product.isSoldOut ? <AdminSoldOutBadge /> : null}
                           </div>
                           <p className="mt-0.5 text-xs text-muted-foreground">
                             {product.sku || 'No SKU'} · {formatProductType(product.productType)} · {formatPrice(product)}
@@ -368,7 +373,7 @@ function AddProductsDialog({
             onClick={handleConfirm}
             className="w-full rounded-lg sm:w-auto"
           >
-            {isSaving ? 'Adding...' : selectedProducts.length > 0 ? `Add ${selectedProducts.length} products` : 'Add products'}
+            {isSaving ? 'Adding...' : selectedProducts.length > 0 ? `Add ${selectedProducts.length} product${selectedProducts.length === 1 ? '' : 's'}` : 'Add products'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -504,6 +509,7 @@ function CollectionProductsSection({
                     <p className="mt-1 text-xs text-muted-foreground">{product.sku || 'No SKU'}</p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <AdminProductStatusBadge status={product.status} />
+                      {product.isSoldOut ? <AdminSoldOutBadge /> : null}
                       <span className="inline-flex rounded-full border border-border/60 bg-background px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
                         {formatProductType(product.productType)}
                       </span>

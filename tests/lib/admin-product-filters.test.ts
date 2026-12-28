@@ -3,6 +3,7 @@ import {
   buildAdminProductListQueryParams,
   buildAdminProductListKeyParams,
   buildAdminProductsRequestParams,
+  getAdminProductSortItems,
   parseAdminProductSortParam,
   parseAdminProductTypeParam,
   parseAdminTagIdParam,
@@ -29,10 +30,22 @@ describe('admin product filters', () => {
       limit: 25,
       productType: 'all',
       search: 'hero',
-      sort: 'updated_desc',
+      sort: 'relevance',
       status: 'all',
       tagId: 'all',
     });
+  });
+
+  it('asks for best matches while searching, unless another sort is chosen', () => {
+    const search = buildAdminProductListQueryParams({ search: 'hero' });
+
+    expect(buildAdminProductListQueryParams({}).sort).toBe('updated_desc');
+    expect(buildAdminProductListQueryParams({ search: 'hero', sort: 'updated_desc' }).sort).toBe('updated_desc');
+    // The backend ranks a search that names no sort, and rejects a sort it does not know.
+    expect(buildAdminProductsRequestParams(search)).not.toHaveProperty('sort');
+    expect(parseAdminProductSortParam('relevance')).toBeUndefined();
+    expect(getAdminProductSortItems('hero')[0]).toEqual({ label: 'Best match', value: 'relevance' });
+    expect(getAdminProductSortItems(undefined).map((item) => item.value)).not.toContain('relevance');
   });
 
   it('builds canonical query keys and request params', () => {

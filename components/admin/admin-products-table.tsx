@@ -3,8 +3,9 @@
 import { useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Archive, MoreHorizontal, Package as PackageIcon, Pencil, Plus, RotateCcw, X } from 'lucide-react';
+import { Archive, FolderPlus, MoreHorizontal, Package as PackageIcon, Pencil, Plus, RotateCcw, X } from 'lucide-react';
 import { AdminProductStatusBadge } from '@/components/admin/admin-product-status-badge';
+import { AdminSoldOutBadge } from '@/components/admin/admin-sold-out-badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -12,7 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { cn, formatPrice } from '@/lib/utils';
+import { formatPrice } from '@/lib/utils';
 import { formatProductType, resolveAdminImageSrc } from '@/utils/admin';
 import { Skeleton } from '@/components/ui/skeleton';
 import type {
@@ -134,9 +135,7 @@ function getInventoryDisplayState(product: IAdminProductListItem): ContractState
   }
 
   if (product.inventory === null) {
-    return product.productType === 'kuji'
-      ? { kind: 'ready', value: 'Managed via prizes' }
-      : { kind: 'empty' };
+    return { kind: 'empty' };
   }
 
   if (
@@ -144,10 +143,6 @@ function getInventoryDisplayState(product: IAdminProductListItem): ContractState
     || !hasOwn(product.inventory, 'available')
   ) {
     return { kind: 'violation', message: 'Missing inventory.available' };
-  }
-
-  if (product.productType === 'kuji') {
-    return { kind: 'ready', value: 'Managed via prizes' };
   }
 
   const reserved = product.inventory.reserved ?? 0;
@@ -159,13 +154,34 @@ function getInventoryDisplayState(product: IAdminProductListItem): ContractState
   return { kind: 'ready', value: `${product.inventory.available} available` };
 }
 
+function ProductInventoryCell({ product }: { product: IAdminProductListItem }) {
+  const inventoryState = getInventoryDisplayState(product);
+  const reserved = product.inventory?.reserved ?? 0;
+
+  if (inventoryState.kind === 'violation') {
+    return <ContractNotice message={inventoryState.message} />;
+  }
+
+  if (product.isSoldOut) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <AdminSoldOutBadge />
+        {reserved > 0 ? <span className="text-xs">{reserved} reserved</span> : null}
+      </span>
+    );
+  }
+
+  return <>{inventoryState.kind === 'ready' ? inventoryState.value : '—'}</>;
+}
+
 interface IRowActionsProps {
   isUpdating: boolean;
+  onEditCollections: (product: IAdminProductListItem) => void;
   onStatusChange: (productId: string, newStatus: productStatus) => void;
   product: IAdminProductListItem;
 }
 
-function RowActions({ isUpdating, onStatusChange, product }: IRowActionsProps) {
+function RowActions({ isUpdating, onEditCollections, onStatusChange, product }: IRowActionsProps) {
   const toggleAction =
     product.status === 'archived'
       ? { label: 'Activate', icon: RotateCcw, newStatus: 'active' as productStatus }
@@ -200,6 +216,16 @@ function RowActions({ isUpdating, onStatusChange, product }: IRowActionsProps) {
         >
           <Pencil className="h-3.5 w-3.5" />
           Edit
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="gap-2 px-3 py-2 text-sm text-muted-foreground hover:bg-muted focus:bg-muted"
+          onClick={(event) => {
+            event.stopPropagation();
+            onEditCollections(product);
+          }}
+        >
+          <FolderPlus className="h-3.5 w-3.5" />
+          Add to collection
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={isUpdating}
@@ -306,12 +332,10 @@ function ProductCollectionsCell({ collections }: { collections: IProductCollecti
 
 function ProductInfoBlock({
   collectionState,
-  inventoryState,
   product,
   tagsState,
 }: {
   collectionState: ContractState<IProductCollection[]>;
-  inventoryState: ContractState<string>;
   product: IAdminProductListItem;
   tagsState: ContractState<ITag[]>;
 }) {
@@ -337,14 +361,8 @@ function ProductInfoBlock({
       </div>
       <div>
         <dt className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8f8577]">Inventory</dt>
-        <dd className="mt-1">
-          {inventoryState.kind === 'violation' ? (
-            <ContractNotice message={inventoryState.message} />
-          ) : (
-            <span className={cn('text-[#111827]', product.productType === 'kuji' && 'italic text-[#8f8577]')}>
-              {inventoryState.kind === 'ready' ? inventoryState.value : '—'}
-            </span>
-          )}
+        <dd className="mt-1 text-[#111827]">
+          <ProductInventoryCell product={product} />
         </dd>
       </div>
       <div className="sm:col-span-2">
@@ -434,6 +452,7 @@ interface IAdminProductsTableProps {
   hasActiveView: boolean;
   isPatching: boolean;
   onClearView: () => void;
+  onEditCollections: (product: IAdminProductListItem) => void;
   onRowClick: (productId: string) => void;
   onStatusChange: (productId: string, newStatus: productStatus) => void;
   products: IAdminProductListItem[];
@@ -458,7 +477,6 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
           const collectionState = getCollectionState(product);
           const tagsState = getTagsState(product);
           const imageState = getPrimaryImageState(product);
-          const inventoryState = getInventoryDisplayState(product);
 
           return (
             <article
@@ -477,6 +495,7 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
                     <div onClick={(event) => event.stopPropagation()}>
                       <RowActions
                         product={product}
+                        onEditCollections={props.onEditCollections}
                         onStatusChange={props.onStatusChange}
                         isUpdating={props.isPatching}
                       />
@@ -491,7 +510,6 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
               <div className="mt-4">
                 <ProductInfoBlock
                   collectionState={collectionState}
-                  inventoryState={inventoryState}
                   product={product}
                   tagsState={tagsState}
                 />
@@ -523,8 +541,7 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
               const collectionState = getCollectionState(product);
               const tagsState = getTagsState(product);
               const imageState = getPrimaryImageState(product);
-              const inventoryState = getInventoryDisplayState(product);
-
+    
               return (
                 <tr
                   key={product.id}
@@ -572,13 +589,7 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
                   </td>
 
                   <td className="px-3.5 py-3 text-sm text-[#6b7280]">
-                    {inventoryState.kind === 'violation' ? (
-                      <ContractNotice message={inventoryState.message} />
-                    ) : (
-                      <span className={cn(product.productType === 'kuji' && 'italic text-[#8f8577]')}>
-                        {inventoryState.kind === 'ready' ? inventoryState.value : '—'}
-                      </span>
-                    )}
+                    <ProductInventoryCell product={product} />
                   </td>
 
                   <td className="hidden px-3.5 py-3 text-sm text-[#6b7280] 2xl:table-cell">
@@ -588,6 +599,7 @@ export function AdminProductsTable(props: IAdminProductsTableProps) {
                   <td className="px-5 py-3 text-right" onClick={(event) => event.stopPropagation()}>
                     <RowActions
                       product={product}
+                      onEditCollections={props.onEditCollections}
                       onStatusChange={props.onStatusChange}
                       isUpdating={props.isPatching}
                     />

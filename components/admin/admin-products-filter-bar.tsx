@@ -3,8 +3,8 @@
 import { Button } from '@/components/ui/button';
 import { AdminFilterSelect } from '@/components/admin/admin-filter-select';
 import {
-  ADMIN_PRODUCT_SORT_ITEMS,
   ADMIN_PRODUCT_TYPE_ITEMS,
+  getAdminProductSortItems,
   type IAdminProductListQueryParams,
 } from '@/lib/admin-product-filters';
 import { getTagTypeLabel } from '@/lib/tag-types';
@@ -96,7 +96,7 @@ export function AdminProductsFilterBar(props: IAdminProductsFilterBarProps) {
           id="admin-product-sort-filter"
           label="Sort"
           onChange={props.onSortChange}
-          options={ADMIN_PRODUCT_SORT_ITEMS}
+          options={getAdminProductSortItems(props.filters.search)}
           value={props.filters.sort}
         />
       </div>

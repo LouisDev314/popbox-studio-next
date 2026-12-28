@@ -46,6 +46,7 @@ function createProduct(overrides: Partial<IAdminProductListItem> = {}): IAdminPr
       available: 6,
       lowStockThreshold: 2,
     },
+    isSoldOut: false,
     tags: [
       { id: 'tag-1', name: 'Anime', slug: 'anime', tagType: 'category' },
       { id: 'tag-2', name: 'Limited', slug: 'limited', tagType: 'theme' },
@@ -67,6 +68,7 @@ describe('AdminProductsTable', () => {
         hasActiveView={false}
         isPatching={false}
         onClearView={() => {}}
+        onEditCollections={() => {}}
         onRowClick={() => {}}
         onStatusChange={() => {}}
         products={[createProduct()]}
@@ -88,6 +90,7 @@ describe('AdminProductsTable', () => {
         hasActiveView={false}
         isPatching={false}
         onClearView={() => {}}
+        onEditCollections={() => {}}
         onRowClick={() => {}}
         onStatusChange={() => {}}
         products={[
@@ -118,6 +121,7 @@ describe('AdminProductsTable', () => {
         hasActiveView={false}
         isPatching={false}
         onClearView={() => {}}
+        onEditCollections={() => {}}
         onRowClick={() => {}}
         onStatusChange={() => {}}
         products={[
@@ -134,12 +138,41 @@ describe('AdminProductsTable', () => {
     expect(screen.queryByText('Missing primaryImage field')).not.toBeInTheDocument();
   });
 
+  it('says when a kuji is sold out and otherwise how many tickets are left', () => {
+    const kujiInventory = { onHand: 12, reserved: 2, available: 10, lowStockThreshold: 0 };
+    render(
+      <AdminProductsTable
+        hasActiveView={false}
+        isPatching={false}
+        onClearView={() => {}}
+        onEditCollections={() => {}}
+        onRowClick={() => {}}
+        onStatusChange={() => {}}
+        products={[
+          createProduct({
+            id: 'kuji-1',
+            productType: 'kuji',
+            isSoldOut: true,
+            inventory: { ...kujiInventory, onHand: 0, reserved: 0, available: 0 },
+          }),
+          createProduct({ id: 'kuji-2', productType: 'kuji', inventory: kujiInventory }),
+        ]}
+      />,
+    );
+
+    // Once in the mobile card and once in the desktop row.
+    expect(screen.getAllByText('Sold out')).toHaveLength(2);
+    expect(screen.getAllByText('10 available (2 reserved)')).toHaveLength(2);
+    expect(screen.queryByText('0 available')).not.toBeInTheDocument();
+  });
+
   it('renders the mobile card list alongside the desktop table structure', () => {
     render(
       <AdminProductsTable
         hasActiveView={false}
         isPatching={false}
         onClearView={() => {}}
+        onEditCollections={() => {}}
         onRowClick={() => {}}
         onStatusChange={() => {}}
         products={[createProduct()]}
@@ -180,6 +213,7 @@ describe('AdminProductsTable', () => {
         hasActiveView={false}
         isPatching={false}
         onClearView={() => {}}
+        onEditCollections={() => {}}
         onRowClick={() => {}}
         onStatusChange={() => {}}
         products={[invalidProduct]}

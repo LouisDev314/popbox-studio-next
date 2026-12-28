@@ -179,6 +179,8 @@ export interface IAdminProductListItem {
   sku: string | null;
   collections: IProductCollection[];
   inventory: IProductInventory | null;
+  /** The same answer the shop gives. */
+  isSoldOut: boolean;
   tags: ITag[];
   primaryImage: IAdminProductListPrimaryImage | null;
   updatedAt: string;
@@ -240,6 +242,7 @@ export interface IAdminFeaturedOrderItem {
   productType: productType;
   status: productStatus;
   sortOrder: number;
+  isSoldOut: boolean;
   collections: IProductCollection[];
   primaryImage: IAdminProductListPrimaryImage | null;
 }

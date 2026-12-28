@@ -230,6 +230,7 @@ function adminFeaturedOrderItem(productId: string, sortOrder: number) {
     status: 'active',
     productType: product.productType,
     sortOrder,
+    isSoldOut: false,
     collections: [{ id: featuredCollection.id, name: featuredCollection.name, slug: featuredCollection.slug }],
     primaryImage: null,
   };
@@ -249,6 +250,7 @@ function adminProductListItem(product: typeof adminCatalogProducts[number], isFe
       ? [{ id: featuredCollection.id, name: featuredCollection.name, slug: featuredCollection.slug }]
       : [],
     inventory: null,
+    isSoldOut: false,
     tags: [],
     primaryImage: null,
     updatedAt: confirmedAt,
