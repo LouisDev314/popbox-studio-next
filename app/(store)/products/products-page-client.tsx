@@ -53,7 +53,6 @@ interface IProductsPageClientProps {
   initialSort: storefrontProductSort;
   initialTags: string[];
   initialType?: productType;
-  intro?: string | null;
 }
 
 interface IProductsResultsProps {
@@ -284,15 +283,12 @@ function ProductsListingSection(props: IProductsListingSectionProps) {
   );
 }
 
-function ListingHeading(props: Pick<IProductsPageClientProps, 'initialCollection' | 'initialType' | 'intro'> & { title: string }) {
+function ListingHeading(props: Pick<IProductsPageClientProps, 'initialCollection' | 'initialType'> & { title: string }) {
   return (
     <div className="max-w-3xl">
       <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-[2.75rem]">
         {props.title}
       </h1>
-      {props.intro ? (
-        <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">{props.intro}</p>
-      ) : null}
       {props.initialType === 'kuji' && !props.initialCollection ? (
         <p className="mt-2 text-sm text-muted-foreground">
           New to Kuji?{' '}
@@ -542,7 +538,6 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
         <ListingHeading
           initialCollection={props.initialCollection}
           initialType={props.initialType}
-          intro={props.intro}
           title={pageTitle}
         />
 

@@ -19,8 +19,8 @@ interface IStorefrontHomeProps {
 }
 
 const CAROUSEL_FEATURED_COUNT = 10;
-// The Featured grid repeats the carousel's last products, which few shoppers wait long enough to see.
-const FEATURED_GRID_START = 6;
+// The Featured grid continues where the carousel stops, so no product shows in both.
+const FEATURED_GRID_COUNT = 4;
 
 interface IHomeLinkSectionProps {
   className: string;
@@ -62,7 +62,7 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
   const { featured, trendingNow, allProductsPreview } = props.homeData;
   const hasFeatured = featured.length > 0;
   const carouselProducts = featured.slice(0, CAROUSEL_FEATURED_COUNT);
-  const featuredGridProducts = featured.slice(FEATURED_GRID_START);
+  const featuredGridProducts = featured.slice(CAROUSEL_FEATURED_COUNT);
 
   return (
     <div className="w-full">
@@ -96,7 +96,7 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
           listId="home_featured"
           title="Featured"
           products={featuredGridProducts}
-          limit={8}
+          limit={FEATURED_GRID_COUNT}
           className="mb-16"
           headerClassName="mb-4 md:mb-6"
           viewAllHref="/collections/featured"

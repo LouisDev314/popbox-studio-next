@@ -39,9 +39,6 @@ type CollectionSlugPageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 
-// The store owner wants this page kept as it was, so its description stays in the page data only.
-const COLLECTIONS_WITHOUT_INTRO = new Set(['blind-boxes']);
-
 function getCollectionRetryHref(slug: string, searchParams: Awaited<CollectionSlugPageProps['searchParams']>) {
   const retrySearchParams = new URLSearchParams();
 
@@ -190,7 +187,6 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
         initialSort={storefrontSort}
         initialTags={selectedTags}
         initialType={type}
-        intro={page || COLLECTIONS_WITHOUT_INTRO.has(collectionPage.slug) ? null : collectionPage.description}
       />
     </>
   );

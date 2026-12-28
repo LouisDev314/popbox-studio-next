@@ -205,13 +205,11 @@ export function OrderTicketsPageSkeleton() {
 
 export function ProductsListingSkeleton(props: {
   headingWidthClassName?: string;
-  showDescription?: boolean;
   showSidebar?: boolean;
   gridCount?: number;
 }) {
   const {
     headingWidthClassName = 'w-56 sm:w-72',
-    showDescription = false,
     showSidebar = true,
     gridCount = 20,
   } = props;
@@ -219,9 +217,8 @@ export function ProductsListingSkeleton(props: {
   return (
     <div className="container mx-auto w-full px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-        <div className="max-w-3xl space-y-3">
+        <div className="max-w-3xl">
           <Skeleton className={cn('h-11 rounded-2xl sm:h-[3.25rem]', headingWidthClassName)} />
-          {showDescription ? <Skeleton className="h-4 w-full max-w-2xl rounded-full" /> : null}
         </div>
 
         <div className="flex items-center gap-3 self-start lg:self-auto">

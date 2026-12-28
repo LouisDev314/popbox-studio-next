@@ -42,9 +42,6 @@ export default async function CollectionsPage() {
         <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-[2.75rem]">
           Shop by Character & Series
         </h1>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-          Pick a favourite character, series or brand to see everything we carry for it.
-        </p>
       </div>
       <div className="mt-10 space-y-10">
         {sections.map((section) => (

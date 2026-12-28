@@ -244,7 +244,7 @@ export default function AdminTagsPageClient() {
                 onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
               />
               <p id="admin-tag-description-hint" className="mt-1 text-xs text-muted-foreground">
-                Shown at the top of the tag’s own page. Brands, series and characters get a page; categories don’t.
+                Used by search engines, not shown on the tag’s page. Brands, series and characters get a page; categories don’t.
               </p>
             </div>
             <ErrorAlert message={saveError} />

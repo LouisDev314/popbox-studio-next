@@ -178,7 +178,7 @@ describe('collection page metadata', () => {
       searchParams: Promise.resolve(searchParams),
     });
 
-    it('describes the page with the tag’s own intro', async () => {
+    it('describes the page to search engines with the tag’s own description', async () => {
       const metadata = await getMetadata();
 
       expect(metadata.title).toBe('Kuromi Merch in Canada');
@@ -220,17 +220,8 @@ describe('collection page metadata', () => {
       expect(vi.mocked(getPublicProductsPage).mock.calls[0]?.[0]).not.toMatchObject({ type: 'kuji' });
       expect(getPublicListingTags).not.toHaveBeenCalled();
       expect(ProductsPageClient).toHaveBeenCalledWith(expect.objectContaining({
-        hasFilters: false, headingTitle: 'Kuromi', initialTags: [], intro: 'Kuromi plush and keychains.',
+        hasFilters: false, headingTitle: 'Kuromi', initialTags: [],
       }), undefined);
-    });
-
-    it('shows the intro on the first page only', async () => {
-      render(await CollectionSlugPage({
-        params: Promise.resolve({ slug: 'kuromi' }),
-        searchParams: Promise.resolve({ page: '2' }),
-      }));
-
-      expect(vi.mocked(ProductsPageClient).mock.calls[0]?.[0].intro).toBeFalsy();
     });
   });
 });

@@ -60,6 +60,8 @@ When either side changes one of these, update the other in the same task:
 | Admin prices: at least 1 cent, never blank | `utils/admin.ts` (`parseRequiredPriceToCents`) | `src/schemas/admin.ts` |
 | Admin text lengths (names, SKUs, prize codes, tracking details, FAQ category) | `utils/admin.ts` (`ADMIN_TEXT_LIMITS`) | `src/schemas/admin.ts`, `src/schemas/legal.ts`, checked against `src/db/schema.ts` |
 | Admin stock and prize edits send the number the admin started from (`expectedOnHand`, `expectedRemainingQuantity`); a 409 (`PRODUCT_VARIANT_STOCK_CHANGED`, `KUJI_PRIZE_QUANTITY_CHANGED`) returns the current one | `components/admin/product/product-variants-form.tsx`, `kuji-prize-form-utils.ts` | `src/services/admin/product-variants.ts`, `src/services/admin/index.ts` |
+| Product card image: a kuji skips its campaign banner. Admin lists get it as `primaryImage` | `utils/product-images.ts` | `src/utils/product-image.ts` |
+| Home Featured: 10 in the banner carousel, the next 4 in the grid (14 in all) | `components/home/storefront-home.tsx` | `src/constants/pagination.ts` (`FEATURED_HOMEPAGE_LIMIT`) |
 | Tracking links: `http(s)://` only | `utils/admin-order.ts` | `src/schemas/admin.ts` |
 
 ## Checkout flow (most common cross-repo work)

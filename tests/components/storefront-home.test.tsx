@@ -90,7 +90,7 @@ describe('StorefrontHome', () => {
         categoryPages={[]}
         characterAndSeriesPages={[]}
         homeData={{
-          featured: createFeatured(8),
+          featured: createFeatured(14),
           trendingNow: [createProductCard()],
           allProductsPreview: [createProductCard()],
         }}
@@ -134,15 +134,15 @@ describe('StorefrontHome', () => {
     expect(screen.getByRole('link', { name: 'Create Account' })).toBeInTheDocument();
   });
 
-  it('shows ten featured products in the carousel and repeats the last four in the Featured grid', () => {
-    render(<StorefrontHome categoryPages={[]} characterAndSeriesPages={[]} homeData={{ featured: createFeatured(10), trendingNow: [], allProductsPreview: [] }} />);
+  it('shows ten featured products in the carousel and the next four in the Featured grid', () => {
+    render(<StorefrontHome categoryPages={[]} characterAndSeriesPages={[]} homeData={{ featured: createFeatured(14), trendingNow: [], allProductsPreview: [] }} />);
 
     expect(screen.getByTestId('featured-carousel')).toHaveAttribute('data-ids', createFeatured(10).map((product) => product.id).join(','));
-    expect(screen.getByTestId('product-section-Featured')).toHaveAttribute('data-ids', 'featured-7,featured-8,featured-9,featured-10');
+    expect(screen.getByTestId('product-section-Featured')).toHaveAttribute('data-ids', 'featured-11,featured-12,featured-13,featured-14');
   });
 
-  it('drops the Featured grid when there are six featured products or fewer', () => {
-    render(<StorefrontHome categoryPages={[]} characterAndSeriesPages={[]} homeData={{ featured: createFeatured(6), trendingNow: [], allProductsPreview: [] }} />);
+  it('drops the Featured grid when the carousel already shows every featured product', () => {
+    render(<StorefrontHome categoryPages={[]} characterAndSeriesPages={[]} homeData={{ featured: createFeatured(10), trendingNow: [], allProductsPreview: [] }} />);
 
     expect(screen.queryByTestId('product-section-Featured')).not.toBeInTheDocument();
   });
