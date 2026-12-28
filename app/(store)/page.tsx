@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { StorefrontHome } from '@/components/home/storefront-home';
-import { getPublicTagPageGroups } from '@/lib/api/public-collection-pages';
+import { getPublicCategoryPages, getPublicCharacterAndSeriesPages } from '@/lib/api/public-collection-pages';
 import { getPublicEmailAlertsEnabled, getPublicHomepageData } from '@/lib/api/public-storefront';
 import {
   buildOrganizationJsonLd,
@@ -23,9 +23,10 @@ export const metadata: Metadata = createPageMetadata({
 export default async function StoreRootPage() {
   // Let failed regeneration reject so ISR retains the last successful homepage.
   // Cold failures are handled by the store error boundary, not cached as success.
-  const [homeData, tagPages, isEmailSignupOpen] = await Promise.all([
+  const [homeData, categoryPages, characterAndSeriesPages, isEmailSignupOpen] = await Promise.all([
     getPublicHomepageData(),
-    getPublicTagPageGroups().catch(() => null),
+    getPublicCategoryPages().catch(() => []),
+    getPublicCharacterAndSeriesPages().catch(() => []),
     getPublicEmailAlertsEnabled(),
   ]);
 
@@ -41,7 +42,8 @@ export default async function StoreRootPage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(siteJsonLd) }}
       />
       <StorefrontHome
-        characterPages={tagPages?.characters ?? []}
+        categoryPages={categoryPages}
+        characterAndSeriesPages={characterAndSeriesPages}
         homeData={homeData}
         isEmailSignupOpen={isEmailSignupOpen}
       />

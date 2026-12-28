@@ -12,13 +12,49 @@ import type { IHomepageData } from '@/interfaces/home';
 import type { TCollectionPage } from '@/lib/collection-pages';
 
 interface IStorefrontHomeProps {
-  characterPages: TCollectionPage[];
+  categoryPages: TCollectionPage[];
+  characterAndSeriesPages: TCollectionPage[];
   homeData: IHomepageData;
   isEmailSignupOpen?: boolean;
 }
 
 // The carousel shows the first featured products; the Featured grid continues with the rest instead of repeating them.
 const CAROUSEL_FEATURED_COUNT = 6;
+
+interface IHomeLinkSectionProps {
+  className: string;
+  id: string;
+  pages: TCollectionPage[];
+  title: string;
+  viewAllHref?: string;
+}
+
+function HomeLinkSection(props: IHomeLinkSectionProps) {
+  if (props.pages.length === 0) {
+    return null;
+  }
+
+  const headingId = `${props.id}-heading`;
+
+  return (
+    <section aria-labelledby={headingId} className={props.className}>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 md:mb-6">
+        <h2 id={headingId} className="text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
+          {props.title}
+        </h2>
+        {props.viewAllHref ? (
+          <Link
+            href={props.viewAllHref}
+            className="whitespace-nowrap text-sm font-medium underline underline-offset-3 transition-colors hover:text-foreground"
+          >
+            View All
+          </Link>
+        ) : null}
+      </div>
+      <CollectionPageLinks pages={props.pages} />
+    </section>
+  );
+}
 
 export function StorefrontHome(props: IStorefrontHomeProps) {
   const { featured, trendingNow, allProductsPreview } = props.homeData;
@@ -65,22 +101,14 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
           revealImmediatelyCount={4}
         />
 
-        {props.characterPages.length > 0 ? (
-          <section aria-labelledby="home-characters-heading" className="mb-16">
-            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 md:mb-6">
-              <h2 id="home-characters-heading" className="text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
-                Shop by Character
-              </h2>
-              <Link
-                href="/collections"
-                className="whitespace-nowrap text-sm font-medium underline underline-offset-3 transition-colors hover:text-foreground"
-              >
-                View All
-              </Link>
-            </div>
-            <CollectionPageLinks pages={props.characterPages} />
-          </section>
-        ) : null}
+        <HomeLinkSection id="home-categories" title="Shop by Category" pages={props.categoryPages} className="mb-10" />
+        <HomeLinkSection
+          id="home-characters-series"
+          title="Shop by Character & Series"
+          pages={props.characterAndSeriesPages}
+          viewAllHref="/collections"
+          className="mb-16"
+        />
       </div>
 
       <StorefrontKujiBanner />

@@ -32,6 +32,10 @@ function toCollectionPage(collection: ICollection): TCollectionPage {
   };
 }
 
+function compareByProductCount(left: TCollectionPage, right: TCollectionPage) {
+  return (right.productCount ?? 0) - (left.productCount ?? 0) || left.name.localeCompare(right.name);
+}
+
 /** Active collections in the order the store set. */
 export async function getPublicCollectionPages(requestOptions?: TRequestOptions): Promise<TCollectionPage[]> {
   const collections = await getPublicCollections(requestOptions);
@@ -40,6 +44,31 @@ export async function getPublicCollectionPages(requestOptions?: TRequestOptions)
     .filter((collection) => collection.isActive)
     .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name))
     .map(toCollectionPage);
+}
+
+/**
+ * Collections that are a kind of product (Plush, Keychains & Charms), in the order the store set.
+ * Leaves out Featured and any collection that is also a brand, character or series.
+ */
+export async function getPublicCategoryPages(): Promise<TCollectionPage[]> {
+  const [collections, tags] = await Promise.all([getPublicCollectionPages(), getPublicTags()]);
+  const otherSlugs = new Set(tags.filter((tag) => TAG_PAGE_GROUPS[tag.tagType]).map((tag) => tag.slug));
+
+  return collections.filter(({ slug }) => slug !== 'featured' && !otherSlugs.has(slug));
+}
+
+/**
+ * Characters and series worth linking to in one list, biggest first.
+ * Unlike the tag page groups, it keeps one that has a collection (Chiikawa), since both share an address.
+ */
+export async function getPublicCharacterAndSeriesPages(): Promise<TCollectionPage[]> {
+  const facets = await getPublicTagFacets();
+
+  return facets
+    .filter(({ tagType }) => tagType === TagType.CHARACTER || tagType === TagType.SERIES)
+    .map(({ name, productCount, slug }): TCollectionPage => ({ description: null, kind: 'tag', name, productCount, slug }))
+    .filter((page) => !isThinCollectionPage(page))
+    .sort(compareByProductCount);
 }
 
 /** Tag pages worth linking to, biggest first. A tag whose slug belongs to a collection has no page of its own. */
@@ -61,7 +90,7 @@ export async function getPublicTagPageGroups(requestOptions?: TRequestOptions): 
   }
 
   for (const pages of Object.values(groups)) {
-    pages.sort((left, right) => (right.productCount ?? 0) - (left.productCount ?? 0) || left.name.localeCompare(right.name));
+    pages.sort(compareByProductCount);
   }
 
   return groups;

@@ -10,7 +10,8 @@ vi.mock('@/lib/api/public-storefront', () => ({
   getPublicHomepageData: mocks.getPublicHomepageData,
 }));
 vi.mock('@/lib/api/public-collection-pages', () => ({
-  getPublicTagPageGroups: async () => ({ brands: [], characters: [], series: [] }),
+  getPublicCategoryPages: async () => [],
+  getPublicCharacterAndSeriesPages: async () => [],
 }));
 
 describe('storefront origin failure', () => {
