@@ -10,7 +10,7 @@
     "build": "next build",
     "build:cloudflare": "opennextjs-cloudflare build",
     "preview:cloudflare": "opennextjs-cloudflare preview",
-    "deploy:cloudflare": "opennextjs-cloudflare deploy",
+    "deploy:cloudflare": "node scripts/clean-kv-seeds.mjs --delete; opennextjs-cloudflare deploy",
     "smoke:cloudflare": "node tests/production/cloudflare-smoke.mjs",
     "start": "next start",
     "lint": "eslint . --fix",

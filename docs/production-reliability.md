@@ -1071,8 +1071,23 @@ version of the renderer runs at a time, so the hour covers a rollout that is sti
 settling. Removals count as row writes. Product images are never touched. A rollback
 to an older version starts from its KV build seeds and saves its pages again.
 
-KV build seeds also stay after each release: 94 production builds and 582 MB of the 1 GB Free
-limit on December 28. Nothing removes them yet.
+KV build seeds also stayed after each release: 95 production builds and 582 MB of the 1 GB Free
+limit on December 28, growing by about 46 MB a day. OpenNext uploads the seeds before the new
+version and stops if an upload fails, and Cloudflare refuses writes past the limit. A full KV
+would therefore block releases, while the live site keeps running.
+
+`pnpm deploy:cloudflare` now first runs `scripts/clean-kv-seeds.mjs --delete`. It asks Cloudflare
+which version is live, reads the build ID from that version's code, and keeps the live build and
+the newest five. It removes at most 900 seeds per UTC day, because Workers Free allows 1,000
+deletes. The day's count is kept in KV under `seed-cleanup/<date>` and expires after two days.
+When anything is unclear it removes nothing, and the release goes on either way. It never touches
+other prefixes, such as `renderer-preview`. Rolling back to a build without seeds still
+works: a local Worker with an empty KV rendered each page on its first visit.
+
+`node scripts/clean-kv-seeds.mjs` lists the old builds and their sizes without removing anything.
+Don't run it with `--delete` by hand during a release: the new build isn't a version yet.
+[KV limits](https://developers.cloudflare.com/kv/platform/limits/) ·
+[KV pricing](https://developers.cloudflare.com/kv/platform/pricing/).
 
 [PR #2](https://github.com/LouisDev314/popbox-studio-next/pull/2) merged this
 change into `main` as `603d3153`. `pnpm check` passed 806 tests, lint, the
