@@ -157,10 +157,13 @@ describe('CheckoutSuccessPage', () => {
     expect(screen.queryByText('Order Details Unavailable')).not.toBeInTheDocument();
   });
 
-  it('renders an invalid-session state without calling the success endpoint', async () => {
+  it('points a shopper without a checkout link to their order, without calling the success endpoint', async () => {
     await renderPage({});
 
-    expect(screen.getByRole('heading', { name: 'Invalid Session' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Looking for your order?' })).toBeInTheDocument();
+    expect(screen.getByText(/open it from the link in your confirmation email/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/account/sign-in?next=%2Faccount%2Forders');
+    expect(screen.getByRole('link', { name: 'Contact Support' })).toHaveAttribute('href', '/contact');
     expect(getPublicCheckoutSuccess).not.toHaveBeenCalled();
   });
 

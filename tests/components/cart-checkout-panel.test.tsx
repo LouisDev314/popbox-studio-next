@@ -301,6 +301,17 @@ async function fillValidCheckoutForm() {
   await userEvent.type(screen.getByLabelText('Postal code'), 'V6B 1A1');
 }
 
+/** What a reload in the same tab brings back. */
+function expectValidCheckoutForm() {
+  expect(screen.getByLabelText('Email')).toHaveValue('customer@example.com');
+  expect(screen.getByLabelText('Phone')).toHaveValue('(780) 555-0100');
+  expect(screen.getByLabelText('Full name')).toHaveValue('Ada Lovelace');
+  expect(screen.getByLabelText('Street address')).toHaveValue('123 Maple Street');
+  expect(screen.getByLabelText('City')).toHaveValue('Vancouver');
+  expect(screen.getByLabelText('Province')).toHaveValue('BC');
+  expect(screen.getByLabelText('Postal code')).toHaveValue('V6B 1A1');
+}
+
 async function fillTorontoCheckoutForm() {
   await userEvent.type(screen.getByLabelText('Email'), 'customer@example.com');
   await userEvent.type(screen.getByLabelText('Phone'), '+1 780 555 0100');
@@ -2077,7 +2088,7 @@ describe('CartCheckoutPanel', { timeout: 15_000 }, () => {
     initialCart.unmount();
 
     renderWithProviders(<CartCheckoutPanel />);
-    await fillValidCheckoutForm();
+    expectValidCheckoutForm();
     if (changeAddress) {
       await userEvent.clear(screen.getByLabelText('City'));
       await userEvent.type(screen.getByLabelText('City'), 'Burnaby');
@@ -2169,13 +2180,14 @@ describe('CartCheckoutPanel', { timeout: 15_000 }, () => {
       return cartPage;
     }
 
-    /** Stripe's own back link loads the cart page again, with an empty form. */
+    /** Stripe's own back link loads the cart page again, with the details this tab saved. */
     async function goToStripeAndReload(city?: string) {
       const cartPage = await goToStripe();
       cartPage.unmount();
       act(() => useCheckoutUiStore.getState().endCheckout());
       renderWithProviders(<CartCheckoutPanel />);
-      fillForm(city);
+      expect(screen.getByLabelText('Street address')).toHaveValue('123 Maple Street');
+      if (city) fireEvent.change(screen.getByLabelText('City'), { target: { value: city } });
     }
 
     /** The browser's Back button brings the page back as it was left. */
@@ -2424,7 +2436,7 @@ describe('CartCheckoutPanel', { timeout: 15_000 }, () => {
     mounted.unmount();
 
     renderWithProviders(<CartCheckoutPanel />);
-    await fillValidCheckoutForm();
+    expectValidCheckoutForm();
     await userEvent.click(await screen.findByRole('button', { name: 'Confirm entered address' }));
     expect(await screen.findByText('We’ll review this address before shipping.')).toBeInTheDocument();
     expect(quoteRequests.at(-1)).toMatchObject({ checkoutDraftId: draft, addressProof: 'manual-proof', confirmedAddress: true });

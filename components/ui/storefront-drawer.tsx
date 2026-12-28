@@ -3,6 +3,7 @@
 import {
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from 'react';
@@ -80,6 +81,10 @@ export function StorefrontDrawer(props: IStorefrontDrawerProps) {
     ? `${triggerButtonId ?? `storefront-drawer-${side}`}-title`
     : undefined;
 
+  // Callers pass a new function on every render. As a dependency it would set the drawer up again, moving focus
+  // back to Close each time the cart changes.
+  const handleClose = useEffectEvent(onClose);
+
   useEffect(() => {
     if (!isOpen) {
       return undefined;
@@ -115,7 +120,7 @@ export function StorefrontDrawer(props: IStorefrontDrawerProps) {
         }
 
         event.preventDefault();
-        onClose();
+        handleClose();
         return;
       }
 
@@ -166,7 +171,7 @@ export function StorefrontDrawer(props: IStorefrontDrawerProps) {
         (triggerButton instanceof HTMLElement ? triggerButton : previouslyFocusedElement)?.focus();
       });
     };
-  }, [canClose, isOpen, onClose, triggerButtonId]);
+  }, [canClose, isOpen, triggerButtonId]);
 
   useEffect(() => {
     if (isOpen) {

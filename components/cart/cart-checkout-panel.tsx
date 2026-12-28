@@ -61,6 +61,9 @@ import {
   formatCanadianPostalCode,
   getProvinceForPostalCode,
   isCanadianPostalCode,
+  isCanadianProvinceCode,
+  readSavedCheckoutDetails,
+  saveCheckoutDetails,
   shouldConfirmSuggestedAddress,
 } from '@/utils/checkout';
 import {
@@ -144,6 +147,31 @@ function getCheckoutDraftId(): string {
     // The persisted destination guard also applies when browser storage is unavailable.
   }
   return draftId;
+}
+
+/** Whatever the shopper has already typed on this page wins over what was saved. */
+function fillBlankCheckoutValues(
+  current: CheckoutFormValues,
+  saved: NonNullable<ReturnType<typeof readSavedCheckoutDetails>>,
+): CheckoutFormValues {
+  const address = current.shippingAddress;
+  const savedAddress = saved.shippingAddress;
+
+  return {
+    customerNote: current.customerNote || saved.customerNote,
+    email: current.email || saved.email,
+    phone: current.phone || saved.phone,
+    shippingAddress: {
+      countryCode: 'CA',
+      fullName: address.fullName || savedAddress.fullName,
+      line1: address.line1 || savedAddress.line1,
+      line2: address.line2 || savedAddress.line2,
+      city: address.city || savedAddress.city,
+      province: address.province
+        || (isCanadianProvinceCode(savedAddress.province) ? savedAddress.province : address.province),
+      postalCode: address.postalCode || savedAddress.postalCode,
+    },
+  };
 }
 
 function addressProofKey(request: CheckoutQuoteRequest, authMode: 'customer' | 'guest', customerId?: string) {
@@ -476,6 +504,9 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
     startCheckout,
   } = useStartCheckout();
   const draftIdRef = useRef<string | null>(null);
+  const hasRestoredDetailsRef = useRef(false);
+  // The account that typed the details. It stays with them if the shopper signs out on this page.
+  const detailsOwnerRef = useRef<string | null>(null);
   const [quoteRefresh, setQuoteRefresh] = useState(0);
   const [quoteNotice, setQuoteNotice] = useState<string | null>(null);
   const [resumableRequest, setResumableRequest] = useState<CheckoutSessionRequest | null>(null);
@@ -614,6 +645,46 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
   useEffect(() => {
     sessionRequestResultRef.current = sessionRequestResult;
   }, [sessionRequestResult]);
+
+  // Runs before the account details below, which only fill what is still empty.
+  useEffect(() => {
+    if (!isAuthResolved || hasRestoredDetailsRef.current) {
+      return;
+    }
+
+    hasRestoredDetailsRef.current = true;
+    const saved = readSavedCheckoutDetails();
+    // Details typed while signed in never show to a guest or to another account.
+    if (!saved || (saved.customerId && saved.customerId !== accountId)) {
+      return;
+    }
+
+    detailsOwnerRef.current = saved.customerId;
+    form.reset(fillBlankCheckoutValues(form.getValues(), saved));
+  }, [accountId, form, isAuthResolved]);
+
+  useEffect(() => {
+    if (!hasRestoredDetailsRef.current) {
+      return;
+    }
+
+    detailsOwnerRef.current ??= accountId ?? null;
+    const { customerNote, email, phone, shippingAddress } = form.getValues();
+    saveCheckoutDetails({
+      customerId: detailsOwnerRef.current,
+      customerNote: customerNote ?? '',
+      email,
+      phone,
+      shippingAddress: {
+        fullName: shippingAddress.fullName,
+        line1: shippingAddress.line1,
+        line2: shippingAddress.line2 ?? '',
+        city: shippingAddress.city,
+        province: shippingAddress.province ?? '',
+        postalCode: shippingAddress.postalCode,
+      },
+    });
+  }, [accountId, form, isAuthResolved, watchedValues]);
 
   useEffect(() => {
     if (auth.status !== 'customer' || !auth.email) {
@@ -1079,7 +1150,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
   return (
     <>
       <form
-        className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,40rem)_22rem] lg:items-start xl:grid-cols-[minmax(0,42rem)_23rem]"
+        className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,40rem)_22rem] lg:items-start lg:justify-center xl:grid-cols-[minmax(0,42rem)_23rem]"
         data-testid="cart-checkout-layout"
         noValidate
         onSubmit={(event) => {
@@ -1312,7 +1383,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
                           aria-invalid={fieldState.invalid}
                           aria-describedby={fieldState.invalid ? 'checkout-province-error' : undefined}
                           className={cn(
-                            'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+                            'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background transition-colors md:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
                             fieldState.invalid && invalidControlClassName,
                           )}
                           onBlur={field.onBlur}

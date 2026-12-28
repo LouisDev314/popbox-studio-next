@@ -183,6 +183,8 @@ function getStickyAddLabel(
 
 const ACTION_COOLDOWN_MS = 300;
 const ACTION_SUCCESS_FEEDBACK_FALLBACK_MS = 1200;
+// A disabled button drops keyboard focus to the top of the page, so buttons that only pause stay focusable.
+const PAUSED_BUTTON_CLASS_NAME = 'aria-disabled:pointer-events-none aria-disabled:opacity-50';
 const SECONDARY_ACTION_BUTTON_CLASS_NAME = 'h-12 w-full rounded-2xl border-border/70 bg-background text-sm font-semibold text-foreground hover:bg-accent/70';
 
 function WishlistActionButton(props: {
@@ -207,10 +209,11 @@ function WishlistActionButton(props: {
       aria-pressed={isSaved}
       className={cn(
         SECONDARY_ACTION_BUTTON_CLASS_NAME,
+        PAUSED_BUTTON_CLASS_NAME,
         'w-auto flex-1',
         isSaved ? 'border-primary/30 bg-accent hover:bg-accent' : undefined,
       )}
-      disabled={props.isBusy}
+      aria-disabled={props.isBusy}
       onClick={props.onClick}
       data-testid="wishlist-toggle"
     >
@@ -261,8 +264,8 @@ function SecondaryActions(props: {
           type="button"
           variant="outline"
           aria-label="Share product"
-          className={cn(SECONDARY_ACTION_BUTTON_CLASS_NAME, 'w-fit')}
-          disabled={props.isShareBusy}
+          className={cn(SECONDARY_ACTION_BUTTON_CLASS_NAME, PAUSED_BUTTON_CLASS_NAME, 'w-fit')}
+          aria-disabled={props.isShareBusy}
           onClick={props.onShare}
         >
           <Share className="size-5" />
@@ -289,8 +292,8 @@ function AddToCartButton(props: {
     <Button
       size="lg"
       aria-label={label}
-      className="mt-5 h-14 w-full rounded-xl text-lg font-semibold"
-      disabled={props.disabled}
+      className={cn(PAUSED_BUTTON_CLASS_NAME, 'mt-5 h-14 w-full rounded-xl text-lg font-semibold')}
+      aria-disabled={props.disabled}
       onClick={props.onClick}
       data-testid="add-to-cart"
     >
@@ -479,6 +482,10 @@ export function ProductActions(props: IProductActionsProps) {
   };
 
   const handleAdd = (event: MouseEvent<HTMLButtonElement>) => {
+    if (actionState.isAddDisabled) {
+      return;
+    }
+
     const sourceElement = event.currentTarget;
 
     void runGuardedAction('cart', () => {

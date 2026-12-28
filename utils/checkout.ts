@@ -28,6 +28,53 @@ export function clearSavedCheckoutAttempt(): void {
   }
 }
 
+export const CHECKOUT_DETAILS_STORAGE_KEY = 'popbox-checkout-details:v1';
+
+// Anything a shopper can type, finished or not. The form checks it again before it is used.
+const savedCheckoutDetailsSchema = z.object({
+  customerId: z.string().nullable(),
+  customerNote: z.string(),
+  email: z.string(),
+  phone: z.string(),
+  shippingAddress: z.object({
+    fullName: z.string(),
+    line1: z.string(),
+    line2: z.string(),
+    city: z.string(),
+    province: z.string(),
+    postalCode: z.string(),
+  }),
+});
+
+type SavedCheckoutDetails = z.infer<typeof savedCheckoutDetailsSchema>;
+
+/** The checkout form as this tab left it, so a reload or a trip to Stripe doesn't empty it. */
+export function readSavedCheckoutDetails(): SavedCheckoutDetails | null {
+  try {
+    const saved: unknown = JSON.parse(window.sessionStorage.getItem(CHECKOUT_DETAILS_STORAGE_KEY) ?? 'null');
+    return savedCheckoutDetailsSchema.safeParse(saved).data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Kept in this tab only: other tabs can't read session storage, and it ends with the tab. */
+export function saveCheckoutDetails(details: SavedCheckoutDetails): void {
+  try {
+    window.sessionStorage.setItem(CHECKOUT_DETAILS_STORAGE_KEY, JSON.stringify(details));
+  } catch {
+    // Without storage, the form only lasts until the page reloads.
+  }
+}
+
+export function clearSavedCheckoutDetails(): void {
+  try {
+    window.sessionStorage.removeItem(CHECKOUT_DETAILS_STORAGE_KEY);
+  } catch {
+    // Nothing could have been saved either.
+  }
+}
+
 const CLEANED_UP_ORDERS_STORAGE_KEY = 'popbox-cleaned-up-orders:v1';
 const MAX_CLEANED_UP_ORDERS = 50;
 

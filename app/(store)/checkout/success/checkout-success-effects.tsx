@@ -21,6 +21,7 @@ import type { IOrderDetail } from '@/interfaces/order';
 import { cn } from '@/lib/utils';
 import {
   clearSavedCheckoutAttempt,
+  clearSavedCheckoutDetails,
   getPurchasedLinesFromOrder,
   getPurchasedProductIdsFromOrder,
   isFinalizedCheckoutOrder,
@@ -219,6 +220,7 @@ export function CheckoutSuccessEffects(props: ICheckoutSuccessEffectsProps) {
     // Once per order: opened again later, the cart and the saved checkout may belong to a new purchase.
     if (!isOrderCleanedUp(props.order.publicId)) {
       clearSavedCheckoutAttempt();
+      clearSavedCheckoutDetails();
       removePurchasedLines(getPurchasedLinesFromOrder(props.order));
       removeWishlistItems(getPurchasedProductIdsFromOrder(props.order));
       markOrderCleanedUp(props.order.publicId);

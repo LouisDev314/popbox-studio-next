@@ -369,7 +369,7 @@ export function CartPageSkeleton() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
+      <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,40rem)_22rem] lg:items-start lg:justify-center xl:grid-cols-[minmax(0,42rem)_23rem]">
         <section className="space-y-4" aria-hidden="true">
           <CartItemSkeleton />
           <CartItemSkeleton />

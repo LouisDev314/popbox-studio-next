@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils"
 export interface IInputProps
   extends InputHTMLAttributes<HTMLInputElement> {}
 
+// 16px text on phones: iPhones zoom the page in when a smaller field is tapped.
 const Input = forwardRef<HTMLInputElement, IInputProps>(
   (props, ref) => {
     const { className, type, ...inputProps } = props
@@ -11,7 +12,7 @@ const Input = forwardRef<HTMLInputElement, IInputProps>(
       <input
         type={type}
         className={cn(
-          "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
           className
         )}
         ref={ref}

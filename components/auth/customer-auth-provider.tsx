@@ -194,6 +194,9 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     queryClient.removeQueries({ queryKey: ['account'] });
     const { signOutSupabaseSession } = await import('@/lib/auth/supabase-logout');
     await signOutSupabaseSession();
+    // Loaded here because most visits never need it.
+    const { clearSavedCheckoutDetails } = await import('@/utils/checkout');
+    clearSavedCheckoutDetails();
   }, [queryClient]);
 
   const accountProfile = profileQuery.data?.data.data ?? null;

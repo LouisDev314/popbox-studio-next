@@ -13,7 +13,7 @@ import { useCheckoutUiStore } from '@/hooks/use-checkout-ui';
 import { useWishlistStore } from '@/hooks/use-wishlist';
 import type { IOrderDetail, IOrderStatus } from '@/interfaces/order';
 import { CART_STORAGE_KEY } from '@/utils/cart-storage';
-import { CHECKOUT_ATTEMPT_STORAGE_KEY } from '@/utils/checkout';
+import { CHECKOUT_ATTEMPT_STORAGE_KEY, CHECKOUT_DETAILS_STORAGE_KEY } from '@/utils/checkout';
 import { WISHLIST_STORAGE_KEY } from '@/utils/wishlist';
 import { resetAnalyticsStateForTests } from '@/lib/analytics';
 import {
@@ -297,9 +297,11 @@ describe('CheckoutSuccessEffects', () => {
 
   it('forgets the paid checkout, so the same cart can be bought again in this tab', async () => {
     window.sessionStorage.setItem(CHECKOUT_ATTEMPT_STORAGE_KEY, '{}');
+    window.sessionStorage.setItem(CHECKOUT_DETAILS_STORAGE_KEY, '{}');
     renderWithProviders(<CheckoutSuccessEffects sessionId="cs_test_123" order={createOrder('paid')} />);
 
     await waitFor(() => expect(window.sessionStorage.getItem(CHECKOUT_ATTEMPT_STORAGE_KEY)).toBeNull());
+    expect(window.sessionStorage.getItem(CHECKOUT_DETAILS_STORAGE_KEY)).toBeNull();
   });
 
   it('keeps polling for about a minute, then offers Refresh and Contact and asks a paid shopper not to pay again', async () => {

@@ -77,7 +77,7 @@ export function MobileSearchPanel(props: IMobileSearchPanelProps) {
                 enterKeyHint="search"
                 placeholder="Search figures, kuji, or series..."
                 value={searchQuery}
-                className="h-12 border-0 bg-transparent px-3 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 [&::-webkit-search-cancel-button]:appearance-none"
+                className="h-12 border-0 bg-transparent px-3 text-base shadow-none md:text-base focus-visible:ring-0 focus-visible:ring-offset-0 [&::-webkit-search-cancel-button]:appearance-none"
                 onChange={(event) => onSearchQueryChange(event.target.value)}
               />
               {searchQuery ? (

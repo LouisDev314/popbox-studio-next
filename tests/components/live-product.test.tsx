@@ -45,7 +45,7 @@ it('switches a kuji to live tickets, prizes and price with one request', async (
   renderWithProviders(<><KujiPurchasePanel product={saved} /><LiveKujiPrizes product={saved} /></>);
 
   expect(screen.getByText('$15.00')).toBeInTheDocument();
-  expect(screen.getByTestId('add-to-cart')).toBeEnabled();
+  expect(screen.getByTestId('add-to-cart')).toHaveAttribute('aria-disabled', 'false');
   expect(await screen.findByText('$18.00')).toBeInTheDocument();
   expect(screen.getByTestId('product-inventory-status')).toHaveAttribute('data-inventory-status', 'sold_out');
   expect(screen.queryByText(/^40/)).not.toBeInTheDocument();
@@ -63,7 +63,7 @@ it('keeps the saved product when live stock can’t be loaded', async () => {
 
   await waitFor(() => expect(requests).toBeGreaterThan(0));
   expect(screen.getByText('$15.00')).toBeInTheDocument();
-  expect(screen.getByTestId('add-to-cart')).toBeEnabled();
+  expect(screen.getByTestId('add-to-cart')).toHaveAttribute('aria-disabled', 'false');
 });
 
 it('shows the chosen variant as sold out instead of switching to another one', async () => {
@@ -73,7 +73,7 @@ it('shows the chosen variant as sold out instead of switching to another one', a
   renderWithProviders(<StandardProductPurchasePanel product={saved} />);
 
   expect(screen.getByRole('radio', { name: 'Small' })).toBeChecked();
-  await waitFor(() => expect(screen.getByTestId('add-to-cart')).toBeDisabled());
+  await waitFor(() => expect(screen.getByTestId('add-to-cart')).toHaveAttribute('aria-disabled', 'true'));
   expect(screen.getByRole('radio', { name: /Small/ })).toBeChecked();
   expect(screen.getByText('$24.99')).toBeInTheDocument();
 });
@@ -85,5 +85,5 @@ it('picks the live default when the saved product had none', async () => {
   renderWithProviders(<StandardProductPurchasePanel product={saved} />);
 
   await waitFor(() => expect(screen.getByRole('radio', { name: 'Large' })).toBeChecked());
-  expect(screen.getByTestId('add-to-cart')).toBeEnabled();
+  expect(screen.getByTestId('add-to-cart')).toHaveAttribute('aria-disabled', 'false');
 });

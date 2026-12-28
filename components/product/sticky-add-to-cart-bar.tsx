@@ -53,8 +53,8 @@ export function StickyAddToCartBar(props: IStickyAddToCartBarProps) {
         <Button
           type="button"
           size="lg"
-          className="h-12 min-w-0 flex-1 rounded-xl px-3 text-base leading-tight font-semibold whitespace-normal"
-          disabled={!props.isAvailable || props.isBusy}
+          className="h-12 min-w-0 flex-1 rounded-xl px-3 text-base leading-tight font-semibold whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50"
+          aria-disabled={!props.isAvailable || props.isBusy}
           onClick={props.onClick}
         >
           {props.label}

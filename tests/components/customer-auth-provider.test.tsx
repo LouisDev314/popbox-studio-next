@@ -219,6 +219,7 @@ describe('CustomerAuthProvider', () => {
     authMocks.getSession.mockResolvedValue({ data: { session: createSession() }, error: null });
     const { queryClient } = renderAuthProvider();
     queryClient.setQueryData(['account', 'orders'], { private: true });
+    window.sessionStorage.setItem('popbox-checkout-details:v1', '{}');
     queryClient.setQueryData(['products'], { public: true });
     const cancelQueries = vi.spyOn(queryClient, 'cancelQueries');
 
@@ -226,6 +227,7 @@ describe('CustomerAuthProvider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
     await waitFor(() => expect(authMocks.signOut).toHaveBeenCalledWith({ scope: 'local' }));
+    await waitFor(() => expect(window.sessionStorage.getItem('popbox-checkout-details:v1')).toBeNull());
     expect(cancelQueries).toHaveBeenCalledWith({ queryKey: ['account'] });
     expect(queryClient.getQueryData(['account', 'orders'])).toBeUndefined();
     expect(queryClient.getQueryData(['account', 'profile', 'customer-user-id'])).toBeUndefined();

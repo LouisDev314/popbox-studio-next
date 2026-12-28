@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CheckCircle2, Ticket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { GuestNotFoundHelp } from '@/app/(store)/orders/[publicId]/guest-not-found-help';
 import { ORDER_STATUS_LABELS } from '@/components/account/order-status-badge';
 import { formatPrice } from '@/lib/utils';
 import type { ICheckoutSuccess } from '@/interfaces/checkout';
@@ -29,6 +30,21 @@ function normalizeSessionId(sessionId: string | string[] | undefined) {
   }
 
   return sessionId ?? null;
+}
+
+/** Opened without the link Stripe sends shoppers back with, such as from a bookmark or browser history. */
+function CheckoutSessionMissingState() {
+  return (
+    <div className="container mx-auto flex flex-col items-center px-4 py-32 text-center">
+      <h1 className="mb-4 text-3xl font-bold text-foreground">Looking for your order?</h1>
+      <GuestNotFoundHelp
+        signedOutMessage="This page only opens right after checkout. If you placed an order, open it from the link in your confirmation email, or sign in if you ordered with an account."
+        signedInMessage="This page only opens right after checkout. Orders placed with your account are in your order history. For a guest order, open the link in your confirmation email."
+        accountHref="/account/orders"
+        accountLabel="View your orders"
+      />
+    </div>
+  );
 }
 
 function CheckoutSuccessRecoveryState(props: { sessionId: string }) {
@@ -154,15 +170,7 @@ export default async function CheckoutSuccessPage(props: { searchParams: Promise
   const sessionId = normalizeSessionId(searchParams.session_id);
 
   if (!sessionId) {
-    return (
-      <div className="container mx-auto flex flex-col items-center px-4 py-32 text-center">
-        <h1 className="mb-4 text-3xl font-bold text-destructive">Invalid Session</h1>
-        <p className="mb-8 text-muted-foreground">No checkout session was found.</p>
-        <Button asChild size="lg" className="rounded-full">
-          <Link href="/">Return to Home</Link>
-        </Button>
-      </div>
-    );
+    return <CheckoutSessionMissingState />;
   }
 
   let successData: ICheckoutSuccess;

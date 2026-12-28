@@ -7,6 +7,7 @@ import { renderWithProviders } from '../test-utils';
 
 function StorefrontDrawerHarness() {
   const [isOpen, setIsOpen] = useState(false);
+  const [presses, setPresses] = useState(0);
 
   return (
     <>
@@ -19,7 +20,7 @@ function StorefrontDrawerHarness() {
         triggerButtonId="drawer-trigger"
         title="Test drawer"
       >
-        <button type="button">First action</button>
+        <button type="button" onClick={() => setPresses(presses + 1)}>First action</button>
         <button type="button">Second action</button>
       </StorefrontDrawer>
     </>
@@ -54,6 +55,22 @@ describe('StorefrontDrawer', () => {
       expect(trigger).toHaveFocus();
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('leaves focus where it is when its owner renders again', async () => {
+    renderWithProviders(<StorefrontDrawerHarness />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open drawer' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Close drawer' })).toHaveFocus());
+
+    const action = screen.getByRole('button', { name: 'First action' });
+    action.focus();
+    await userEvent.keyboard('{Enter}');
+    // Focus would move in the next frames.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await userEvent.keyboard('{Enter}');
+
+    expect(action).toHaveFocus();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('closes when the overlay is clicked', async () => {

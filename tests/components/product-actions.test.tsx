@@ -6,7 +6,7 @@ import { useCartStore } from '@/hooks/use-cart';
 import { useWishlistStore } from '@/hooks/use-wishlist';
 import { type IProduct } from '@/interfaces/product';
 import { mapProductToWishlistItem } from '@/utils/wishlist';
-import { createProductCard } from '../fixtures';
+import { createCartItem, createProductCard } from '../fixtures';
 import { renderWithProviders, resetStores } from '../test-utils';
 
 const flyProductImageToTargetMock = vi.hoisted(() => vi.fn());
@@ -122,7 +122,7 @@ describe('ProductActions', () => {
     }
 
     expect(screen.getByText('Up to 20 tickets per order.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Increase quantity' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Increase quantity' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('says the cart is full, without repeating the cap, once 20 tickets are in the cart', () => {
@@ -138,7 +138,7 @@ describe('ProductActions', () => {
 
     expect(screen.getAllByText('Up to 20 tickets per order.')).toHaveLength(1);
     expect(screen.getByText('Your cart has 20 tickets, the most one order can hold.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Max in Cart' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Max in Cart' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('shows inline success feedback after adding a product to cart', async () => {
@@ -147,7 +147,7 @@ describe('ProductActions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add to Cart' }));
 
-    expect(screen.getByRole('button', { name: 'Added' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Added' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(useCartStore.getState().items).toHaveLength(1);
     expect(flyProductImageToTargetMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -159,7 +159,7 @@ describe('ProductActions', () => {
 
     completeActionFeedback();
 
-    expect(screen.getByRole('button', { name: 'Add to Cart' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add to Cart' })).toHaveAttribute('aria-disabled', 'false');
   });
 
   it('shows inline success feedback when adding to and removing from wishlist', async () => {
@@ -168,7 +168,7 @@ describe('ProductActions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add to Wishlist' }));
 
-    expect(screen.getByRole('button', { name: 'Added' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Added' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(useWishlistStore.getState().items).toHaveLength(1);
     expect(flyProductImageToTargetMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -181,12 +181,12 @@ describe('ProductActions', () => {
     completeActionFeedback();
     flyProductImageToTargetMock.mockClear();
 
-    expect(screen.getByRole('button', { name: 'Remove from Wishlist' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Remove from Wishlist' })).toHaveAttribute('aria-disabled', 'false');
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove from Wishlist' }));
 
     expect(useWishlistStore.getState().items).toHaveLength(0);
-    expect(screen.getByRole('button', { name: 'Removed' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Removed' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(flyProductImageToTargetMock).not.toHaveBeenCalled();
   });
@@ -220,6 +220,48 @@ describe('ProductActions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add to Cart' }));
 
     expect(useCartStore.getState().items[0]?.quantity).toBe(2);
+  });
+
+  it('keeps keyboard focus on the button while and after it adds', () => {
+    vi.useFakeTimers();
+    renderWithProviders(<ProductActions product={createProduct()} />);
+
+    for (const name of ['Add to Cart', 'Add to Wishlist']) {
+      const button = screen.getByRole('button', { name });
+      button.focus();
+      fireEvent.click(button);
+      expect(button).toHaveFocus();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+
+      completeActionFeedback();
+      expect(button).toHaveFocus();
+    }
+  });
+
+  it('keeps keyboard focus on a quantity button that reaches its limit', () => {
+    renderWithProviders(<ProductActions product={createProduct()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Increase quantity' }));
+    const decrease = screen.getByRole('button', { name: 'Decrease quantity' });
+    decrease.focus();
+    fireEvent.click(decrease);
+    fireEvent.click(decrease);
+
+    expect(decrease).toHaveFocus();
+    expect(decrease).toHaveAttribute('aria-disabled', 'true');
+    expect(within(screen.getByTestId('product-actions')).getByText('1')).toBeInTheDocument();
+  });
+
+  it('adds nothing when the cart already holds the most one order can', () => {
+    const product = createProduct({ productType: 'kuji' });
+    useCartStore.setState({ items: [createCartItem({ product, quantity: 20 })] });
+    renderWithProviders(<ProductActions product={product} />);
+
+    const button = screen.getByTestId('add-to-cart');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+
+    expect(useCartStore.getState().items[0]?.quantity).toBe(20);
   });
 
   it('copies the current product URL when Web Share API is unavailable', async () => {
@@ -261,22 +303,22 @@ describe('ProductActions', () => {
 
     fireEvent.click(cartButton);
 
-    expect(cartButton).toBeDisabled();
-    expect(wishlistButton).not.toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Increase quantity' })).not.toBeDisabled();
+    expect(cartButton).toHaveAttribute('aria-disabled', 'true');
+    expect(wishlistButton).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByRole('button', { name: 'Increase quantity' })).toHaveAttribute('aria-disabled', 'false');
 
     completeActionFeedback();
 
-    expect(cartButton).not.toBeDisabled();
+    expect(cartButton).toHaveAttribute('aria-disabled', 'false');
 
     fireEvent.click(wishlistButton);
 
-    expect(screen.getByRole('button', { name: 'Added' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Add to Cart' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Added' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Add to Cart' })).toHaveAttribute('aria-disabled', 'false');
 
     completeActionFeedback();
 
-    expect(screen.getByRole('button', { name: 'Remove from Wishlist' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Remove from Wishlist' })).toHaveAttribute('aria-disabled', 'false');
   });
 
   it('keeps cart and wishlist state updates immediate when decorative animation fails', () => {
@@ -303,7 +345,7 @@ describe('ProductActions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add to Cart' }));
 
     expect(useCartStore.getState().items).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Added' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Added' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('preserves inline cart validation messaging for unsuccessful adds', async () => {
