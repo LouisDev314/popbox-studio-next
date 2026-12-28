@@ -1060,8 +1060,19 @@ timestamps. KV continues supplying about 45 build seeds per deployment, and
 the migration uses the existing queue and tag objects. A deleted seed stays
 hidden until regeneration replaces its marker. Watch the shared SQLite budget
 of 100,000 row writes, 5 million row reads per UTC day, and 5 GB total storage.
-Build-isolated cache records consume storage across deployments. Include that
-growth in usage reviews. [Durable Object pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+[Durable Object pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+
+Every release saves its pages under its own build ID. Before December 28, nothing
+removed the pages of earlier builds, and the renderer grew from 54 MB on December 10
+to 389 MB on December 28. One object holds at most 1 GB on Workers Free, and a full
+object refuses new pages. Now each saved page also removes up to 10 entries of earlier
+builds (`worker-incremental-cache.mjs`), starting one hour after the build. Only one
+version of the renderer runs at a time, so the hour covers a rollout that is still
+settling. Removals count as row writes. Product images are never touched. A rollback
+to an older version starts from its KV build seeds and saves its pages again.
+
+KV build seeds also stay after each release: 94 production builds and 582 MB of the 1 GB Free
+limit on December 28. Nothing removes them yet.
 
 [PR #2](https://github.com/LouisDev314/popbox-studio-next/pull/2) merged this
 change into `main` as `603d3153`. `pnpm check` passed 806 tests, lint, the
