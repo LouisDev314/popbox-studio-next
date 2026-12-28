@@ -10,6 +10,7 @@ vi.mock('@/lib/api/public-storefront', () => ({
   getPublicHomepageData: mocks.getPublicHomepageData,
 }));
 vi.mock('@/lib/api/public-collection-pages', () => ({
+  addCollectionPagePhotos: async () => [],
   getPublicCategoryPages: async () => [],
   getPublicCharacterAndSeriesPages: async () => [],
 }));

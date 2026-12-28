@@ -3,9 +3,17 @@ import 'server-only';
 import type { AxiosRequestConfig } from 'axios';
 import { cache } from 'react';
 import type { ICollection } from '@/interfaces/product';
-import { getPublicCollections, getPublicTagFacets, getPublicTags } from '@/lib/api/public-storefront';
-import type { TCollectionPage, TTagPageGroups } from '@/lib/collection-pages';
+import {
+  getPublicCollections,
+  getPublicProductBySlug,
+  getPublicProductsPage,
+  getPublicTagFacets,
+  getPublicTags,
+} from '@/lib/api/public-storefront';
+import { COLLECTION_PAGE_PHOTO_PICKS } from '@/lib/collection-page-photos';
+import type { TCollectionPage, TCollectionPageCard, TCollectionPagePhoto, TTagPageGroups } from '@/lib/collection-pages';
 import { TagType } from '@/lib/tag-types';
+import { getProductCoverImage, getSortedProductImages } from '@/utils/product-images';
 
 type TRequestOptions = Pick<AxiosRequestConfig, 'signal' | 'timeout'>;
 
@@ -69,6 +77,41 @@ export async function getPublicCharacterAndSeriesPages(): Promise<TCollectionPag
     .map(({ name, productCount, slug }): TCollectionPage => ({ description: null, kind: 'tag', name, productCount, slug }))
     .filter((page) => !isThinCollectionPage(page))
     .sort(compareByProductCount);
+}
+
+async function getPickedPhoto(slug: string): Promise<TCollectionPagePhoto | null> {
+  const pick = COLLECTION_PAGE_PHOTO_PICKS[slug];
+  const product = pick ? await getPublicProductBySlug(pick.productSlug).catch(() => null) : null;
+
+  if (!pick || !product) {
+    return null;
+  }
+
+  const url = pick.prizeCode
+    ? product.kujiPrizes.find((prize) => prize.prizeCode === pick.prizeCode)?.imageUrl
+    : getSortedProductImages(product)[pick.photoIndex ?? 0]?.url;
+
+  return url ? { focus: pick.focus, url, zoom: pick.zoom } : null;
+}
+
+/** Regular products come first, since a kuji photo is usually a poster. */
+async function getFirstProductPhoto(page: TCollectionPage): Promise<TCollectionPagePhoto | null> {
+  const listing = await getPublicProductsPage(
+    page.kind === 'collection' ? { collection: page.slug } : { tag: page.slug },
+  ).catch(() => null);
+  const products = listing?.items.filter((product) => product.images.length > 0) ?? [];
+  const product = products.find(({ productType }) => productType === 'standard') ?? products[0];
+  const url = product && getProductCoverImage(product)?.url;
+
+  return url ? { url } : null;
+}
+
+/** Adds a photo to each page. A page still gets its card when no photo can be loaded. */
+export async function addCollectionPagePhotos(pages: TCollectionPage[]): Promise<TCollectionPageCard[]> {
+  return Promise.all(pages.map(async (page) => ({
+    ...page,
+    photo: await getPickedPhoto(page.slug) ?? await getFirstProductPhoto(page),
+  })));
 }
 
 /** Tag pages worth linking to, biggest first. A tag whose slug belongs to a collection has no page of its own. */

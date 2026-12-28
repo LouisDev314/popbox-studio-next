@@ -29,8 +29,8 @@ export function StorefrontBottomCta() {
         </div>
       </div>
 
-      {/* From sm up, the tickets pop out over the top edge of the banner. */}
-      <div className="relative bg-white">
+      {/* Phones show the whole box. From sm up, the bottom edge cuts the box off and the tickets pop out of the top. */}
+      <div className="relative bg-white sm:[clip-path:inset(-4rem_0_0_0)]">
         <div aria-hidden="true" className="kuji-waves absolute inset-0 opacity-50" />
         <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-8 px-6 pt-12 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-10 sm:px-8 sm:pt-0 lg:px-10">
           <div className="sm:self-center sm:py-14">
@@ -48,7 +48,7 @@ export function StorefrontBottomCta() {
             </Button>
           </div>
 
-          <KujiTicketBox className="mx-auto mb-10 w-65 max-w-full sm:-mt-10 sm:w-70 lg:w-85" />
+          <KujiTicketBox className="mx-auto mb-10 w-65 max-w-full sm:-mt-10 sm:-mb-7 sm:w-70 lg:-mb-8 lg:w-85" />
         </div>
       </div>
     </section>

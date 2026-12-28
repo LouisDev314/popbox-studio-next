@@ -26,7 +26,7 @@ const REGION_PHRASES: Record<ShippingRegion, string> = {
   canada: 'across Canada',
 };
 
-/** Before an address is known: distance to the nationwide threshold. */
+/** Before an address is known: where the order already ships free, then the distance to the nationwide threshold. */
 function getGenericMessage(settings: IShippingSettings, subtotalCents: number | undefined) {
   const progress = subtotalCents === undefined
     ? null
@@ -41,9 +41,19 @@ function getGenericMessage(settings: IShippingSettings, subtotalCents: number | 
   }
 
   // The nationwide threshold is the highest one, so clearing it means free shipping anywhere.
-  return progress.qualified
-    ? 'Free shipping across Canada.'
-    : `You’re ${formatShippingAmount(progress.remainingCents, settings.currency)} away from free shipping across Canada.`;
+  if (progress.qualified || subtotalCents === undefined) {
+    return 'Free shipping across Canada.';
+  }
+
+  const nationwide = `You’re ${formatShippingAmount(progress.remainingCents, settings.currency)} away from free shipping across Canada.`;
+
+  if (subtotalCents >= settings.albertaFreeShippingThresholdCents) {
+    return `Free shipping in Alberta. ${nationwide}`;
+  }
+
+  return subtotalCents >= settings.calgaryFreeShippingThresholdCents
+    ? `Free shipping in Calgary. ${nationwide}`
+    : nationwide;
 }
 
 export function FreeShippingStatus(props: FreeShippingStatusProps) {

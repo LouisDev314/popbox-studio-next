@@ -203,6 +203,20 @@ describe('StorefrontCarousel', () => {
     expect(screen.getByText('Sold out · From $24.99')).toBeInTheDocument();
   });
 
+  it('says a kuji price is per ticket', () => {
+    renderWithProviders(
+      <StorefrontCarousel
+        featuredProducts={[
+          createProductCard({ productType: 'kuji', minPriceCents: 2500, maxPriceCents: 2500 }),
+          createProductCard({ id: 'standard', slug: 'standard', minPriceCents: 1800, maxPriceCents: 1800 }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('$25.00 / ticket')).toBeInTheDocument();
+    expect(screen.getByText('$18.00')).toBeInTheDocument();
+  });
+
   it('keeps looping, one-slide navigation, and autoplay enabled for ten slides', () => {
     const products = Array.from({ length: 10 }, (_, index) => createProductCard({
       id: `product-${index + 1}`,

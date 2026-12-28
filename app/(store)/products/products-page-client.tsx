@@ -33,9 +33,12 @@ import {
   storefrontProductSort,
 } from '@/lib/storefront-product-filters';
 import type { TBreadcrumbItem } from '@/lib/seo';
-import { prefersReducedMotion } from '@/hooks/use-reveal-viewport';
 import { cn } from '@/lib/utils';
 import { getPaginationItems, getTotalPages } from '@/utils/pagination';
+
+// Clears the fixed header, with a promo banner showing.
+const RESULTS_TOP_PX = 128;
+const RESULTS_BOTTOM_GAP_PX = 24;
 
 interface IProductsPageClientProps {
   availableTags: ITag[];
@@ -333,6 +336,29 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const pendingSkeletonCount = props.initialPage?.pageSize ?? LISTING_PAGE_SIZE;
   const hasActiveFilters = optimisticDesktopTags.length > 0;
 
+  // The filter list can be far taller than the results, so short results follow it down the page.
+  // Results taller than the screen stop at their last row, so every row can still be scrolled to.
+  useEffect(() => {
+    const results = resultsRef.current;
+
+    if (!results) {
+      return;
+    }
+
+    const placeResults = () => {
+      const lowestTop = window.innerHeight - results.offsetHeight - RESULTS_BOTTOM_GAP_PX;
+      results.style.top = `${Math.min(RESULTS_TOP_PX, lowestTop)}px`;
+    };
+    const observer = new ResizeObserver(placeResults);
+    observer.observe(results);
+    window.addEventListener('resize', placeResults);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', placeResults);
+    };
+  }, []);
+
   useEffect(() => {
     const mediaQuery = window.matchMedia('(min-width: 640px)');
     const syncDrawerMode = () => {
@@ -368,20 +394,10 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
     });
   };
 
-  /** The filter list can be far taller than the results, so a filter low in it would leave an empty screen. */
-  const showResults = () => {
-    const results = resultsRef.current;
-
-    if (results && results.getBoundingClientRect().top < 0) {
-      results.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
-    }
-  };
-
   const handleDesktopFilterReplace = (
     nextType: productType | undefined,
     nextTags: string[],
   ) => {
-    showResults();
     setDesktopOptimisticFilters({
       baseServerTagKey: serializedSelectedTags,
       baseServerType: props.initialType,
@@ -579,8 +595,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
         </div>
       </div>
 
-      {/* The scroll margin keeps the results clear of the fixed header. */}
-      <div ref={resultsRef} className={cn('scroll-mt-32', layout.gridClassName)}>
+      <div className={layout.gridClassName}>
         {layout.hasFilters ? (
           <div className="hidden lg:block">
             <ProductFilterSidebar
@@ -594,23 +609,25 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
           </div>
         ) : null}
 
-        <ProductsListingSection
-          buildPageHref={buildPageHref}
-          currentPage={currentPage}
-          hasActiveFilters={hasActiveFilters}
-          imageSizes={layout.imageSizes}
-          isInitialError={isInitialError}
-          isRoutePending={isRoutePending}
-          listId={listId}
-          listName={pageTitle}
-          onClearFilters={hasActiveFilters ? handleClearAllFilters : undefined}
-          onRetry={() => startRouteTransition(() => router.refresh())}
-          onPageChange={handlePageChange}
-          pendingSkeletonCount={pendingSkeletonCount}
-          products={products}
-          totalCount={totalCount}
-          totalPages={totalPages}
-        />
+        <div ref={resultsRef} className="min-w-0 lg:sticky lg:self-start">
+          <ProductsListingSection
+            buildPageHref={buildPageHref}
+            currentPage={currentPage}
+            hasActiveFilters={hasActiveFilters}
+            imageSizes={layout.imageSizes}
+            isInitialError={isInitialError}
+            isRoutePending={isRoutePending}
+            listId={listId}
+            listName={pageTitle}
+            onClearFilters={hasActiveFilters ? handleClearAllFilters : undefined}
+            onRetry={() => startRouteTransition(() => router.refresh())}
+            onPageChange={handlePageChange}
+            pendingSkeletonCount={pendingSkeletonCount}
+            products={products}
+            totalCount={totalCount}
+            totalPages={totalPages}
+          />
+        </div>
       </div>
 
       <Drawer

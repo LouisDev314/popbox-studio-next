@@ -31,7 +31,14 @@ export function isPublicProductImage(source, env) {
     && imageUrl.pathname.startsWith(prefix) && /^[a-z0-9-]+(?:\/[a-z0-9_.-]+)+$/i.test(productKey);
 }
 
-function getCacheKeys(request, env) {
+/** OpenNext chooses the first configured format the request accepts. */
+export function getImageFormat(request) {
+  const accept = request.headers.get('Accept') ?? '';
+  const mediaType = nextImageVariants.formats.find((value) => accept.includes(value));
+  return mediaType?.replace('image/', '') ?? 'source';
+}
+
+function getCacheKey(request, env) {
   const url = new URL(request.url);
   if (url.pathname !== '/_next/image' || request.method !== 'GET'
     || originRequestHeaders.some((header) => request.headers.has(header))) {
@@ -47,26 +54,20 @@ function getCacheKeys(request, env) {
     return null;
   }
 
-  // OpenNext chooses the first configured format the request accepts.
-  const accept = request.headers.get('Accept') ?? '';
-  const mediaType = nextImageVariants.formats.find((value) => accept.includes(value));
-  const format = mediaType?.replace('image/', '') ?? 'source';
-  url.search = new URLSearchParams({ url: source, w: width, q: quality, __popbox_image_v1: format }).toString();
-  const variant = new Request(url);
-
-  // Quota fallbacks return the same original for every width and format.
-  url.search = new URLSearchParams({ url: source, __popbox_image_v1: 'quota-fallback' }).toString();
-  return { variant, fallback: new Request(url) };
+  // A quota fallback is stored under its own width only: other widths may still be resized or stored.
+  url.search = new URLSearchParams({
+    url: source, w: width, q: quality, __popbox_image_v1: getImageFormat(request),
+  }).toString();
+  return new Request(url);
 }
 
 export async function fetchWithProductImageCache(request, env, ctx, render, cache = globalThis.caches?.default) {
-  const keys = cache && env.IMAGES && getCacheKeys(request, env);
-  if (!keys) {
+  const key = cache && env.IMAGES && getCacheKey(request, env);
+  if (!key) {
     return render();
   }
 
-  const variant = await cache.match(keys.variant).catch(() => undefined);
-  const cached = variant ?? await cache.match(keys.fallback).catch(() => undefined);
+  const cached = await cache.match(key).catch(() => undefined);
   if (cached) {
     const response = new Response(cached.body, cached);
     response.headers.set(cacheStatusHeader, 'HIT');
@@ -84,7 +85,6 @@ export async function fetchWithProductImageCache(request, env, ctx, render, cach
   const isQuotaFallback = upstream.headers.get(imageFallbackHeader) === 'quota';
   response.headers.set('Cache-Control', isQuotaFallback ? fallbackCacheControl : variantCacheControl);
   response.headers.set(cacheStatusHeader, 'MISS');
-  const key = isQuotaFallback ? keys.fallback : keys.variant;
   ctx.waitUntil(cache.put(key, response.clone()).catch(() => {}));
   return response;
 }

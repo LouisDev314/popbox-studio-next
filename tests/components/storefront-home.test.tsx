@@ -151,8 +151,8 @@ describe('StorefrontHome', () => {
     const homeData = { featured: [], trendingNow: [], allProductsPreview: [] };
     const { rerender } = render(
       <StorefrontHome
-        categoryPages={[{ description: null, kind: 'collection', name: 'Plush', slug: 'plush' }]}
-        characterAndSeriesPages={[{ description: null, kind: 'tag', name: 'Kuromi', productCount: 7, slug: 'kuromi' }]}
+        categoryPages={[{ description: null, kind: 'collection', name: 'Plush', photo: { url: '/plush.webp' }, slug: 'plush' }]}
+        characterAndSeriesPages={[{ description: null, kind: 'tag', name: 'Kuromi', photo: null, productCount: 7, slug: 'kuromi' }]}
         homeData={homeData}
       />,
     );

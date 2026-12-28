@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 import { StorefrontHome } from '@/components/home/storefront-home';
-import { getPublicCategoryPages, getPublicCharacterAndSeriesPages } from '@/lib/api/public-collection-pages';
+import {
+  addCollectionPagePhotos,
+  getPublicCategoryPages,
+  getPublicCharacterAndSeriesPages,
+} from '@/lib/api/public-collection-pages';
 import { getPublicEmailAlertsEnabled, getPublicHomepageData } from '@/lib/api/public-storefront';
 import {
   buildOrganizationJsonLd,
@@ -25,8 +29,8 @@ export default async function StoreRootPage() {
   // Cold failures are handled by the store error boundary, not cached as success.
   const [homeData, categoryPages, characterAndSeriesPages, isEmailSignupOpen] = await Promise.all([
     getPublicHomepageData(),
-    getPublicCategoryPages().catch(() => []),
-    getPublicCharacterAndSeriesPages().catch(() => []),
+    getPublicCategoryPages().then(addCollectionPagePhotos).catch(() => []),
+    getPublicCharacterAndSeriesPages().then(addCollectionPagePhotos).catch(() => []),
     getPublicEmailAlertsEnabled(),
   ]);
 

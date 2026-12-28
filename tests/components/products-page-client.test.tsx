@@ -13,6 +13,11 @@ const navigationMock = vi.hoisted(() => ({
   search: '',
 }));
 
+vi.stubGlobal('ResizeObserver', class {
+  observe = vi.fn();
+  disconnect = vi.fn();
+});
+
 vi.mock('next/navigation', () => ({
   usePathname: () => '/products',
   useRouter: () => navigationMock,
@@ -173,25 +178,24 @@ describe('ProductsPageClient filters', () => {
     expect(navigationMock.replace).not.toHaveBeenCalled();
   });
 
-  it('brings the results back into view when a filter far down the list is ticked', () => {
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
+  it('keeps the results in view beside a long filter list', () => {
     const { container } = renderWithProviders(
       <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage()} initialSort="newest" initialTags={[]} />,
     );
     const results = container.querySelector('section[aria-busy]')?.parentElement as HTMLElement;
-    const setResultsTop = (top: number) => {
-      results.getBoundingClientRect = () => ({ top }) as DOMRect;
+    const setResultsHeight = (height: number) => {
+      Object.defineProperty(results, 'offsetHeight', { configurable: true, value: height });
+      fireEvent(window, new Event('resize'));
     };
+    expect(results).toHaveClass('lg:sticky');
 
-    setResultsTop(240);
-    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Sanrio' })[0]);
-    expect(scrollIntoView).not.toHaveBeenCalled();
+    // Short results stop below the header.
+    setResultsHeight(320);
+    expect(results.style.top).toBe('128px');
 
-    setResultsTop(-900);
-    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Chiikawa' })[0]);
-    expect(scrollIntoView).toHaveBeenCalledOnce();
-    expect(scrollIntoView.mock.contexts[0]).toBe(results);
+    // Results taller than the screen scroll to their last row first.
+    setResultsHeight(window.innerHeight + 500);
+    expect(results.style.top).toBe('-524px');
   });
 
   it('offers Clear filters when filters leave nothing to show', () => {

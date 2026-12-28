@@ -13,8 +13,9 @@ import {
   getSortedProductImages,
 } from '@/utils/product-images';
 
+// 3x phones ask for 62vw, which picks the 828px file instead of the 1280px one, as the home hero does.
 const MAIN_IMAGE_SIZES =
-  '(max-width: 639px) calc(100vw - 32px), (max-width: 767px) calc(100vw - 48px), (max-width: 1023px) 344px, (max-width: 1279px) calc(100vw - 672px), 608px';
+  '(max-width: 639px) and (min-resolution: 2.5dppx) 62vw, (max-width: 639px) calc(100vw - 32px), (max-width: 767px) calc(100vw - 48px), (max-width: 1023px) 344px, (max-width: 1279px) calc(100vw - 672px), 608px';
 
 interface IProductGalleryProps {
   product: IProduct;

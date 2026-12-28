@@ -155,7 +155,7 @@ function KujiPrizeTileCard(props: IKujiPrizeTileCardProps) {
       </div>
 
       <div className={cn(
-        'flex flex-1 flex-col text-center',
+        'flex flex-1 flex-col text-center wrap-anywhere',
         props.compact ? 'gap-1 p-2.5 sm:p-3' : 'gap-2.5 p-4 sm:p-5',
       )}
       >
@@ -224,7 +224,7 @@ function KujiPrizeFeaturedCard(props: {
     <button
       type="button"
       aria-haspopup="dialog"
-      className="group mb-4 grid w-full cursor-pointer overflow-hidden rounded-2xl border border-primary/30 bg-card text-left shadow-sm transition-all duration-300 ease-out hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+      className="group mb-4 grid w-full cursor-pointer grid-cols-1 overflow-hidden rounded-2xl border border-primary/30 bg-card text-left shadow-sm transition-all duration-300 ease-out hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
       onClick={(event) => props.onSelect(event.currentTarget)}
     >
       <div className="relative flex w-full items-center justify-center overflow-hidden bg-card" aria-hidden="true">
@@ -238,7 +238,7 @@ function KujiPrizeFeaturedCard(props: {
         {props.item.isSoldOut ? <SoldOutOverlay /> : null}
       </div>
 
-      <div className="flex flex-col items-start justify-center gap-3 p-5 sm:p-6 lg:p-8">
+      <div className="flex min-w-0 flex-col items-start justify-center gap-3 p-5 wrap-anywhere sm:p-6 lg:p-8">
         {props.item.tierLabel ? (
           <span
             className={cn(

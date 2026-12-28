@@ -10,11 +10,16 @@ describe('FreeShippingStatus', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows only the distance to nationwide free shipping before an address', () => {
-    render(<FreeShippingStatus mode="generic" settings={{ ...DEFAULT_SHIPPING_SETTINGS }} subtotalCents={9198} />);
+  it.each([
+    [7699, 'You’re $72.01 away from free shipping across Canada.'],
+    [7700, 'Free shipping in Calgary. You’re $72 away from free shipping across Canada.'],
+    [8799, 'Free shipping in Calgary. You’re $61.01 away from free shipping across Canada.'],
+    [8800, 'Free shipping in Alberta. You’re $61 away from free shipping across Canada.'],
+    [14899, 'Free shipping in Alberta. You’re $0.01 away from free shipping across Canada.'],
+  ])('says where a %i cent order already ships free before an address', (subtotalCents, message) => {
+    render(<FreeShippingStatus mode="generic" settings={{ ...DEFAULT_SHIPPING_SETTINGS }} subtotalCents={subtotalCents} />);
 
-    expect(screen.getByText('You’re $57.02 away from free shipping across Canada.')).toBeInTheDocument();
-    expect(screen.queryByText(/in Calgary/)).not.toBeInTheDocument();
+    expect(screen.getByText(message)).toBeInTheDocument();
   });
 
   it('drops the cents from whole-dollar amounts', () => {

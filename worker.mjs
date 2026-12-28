@@ -5,7 +5,7 @@ import openNext, {
   DOShardedTagCache,
 } from './.open-next/worker.js';
 import { fetchWithProductImageCache } from './worker-image-cache.mjs';
-import { withStoredOriginal } from './worker-image-originals.mjs';
+import { fetchWithStoredImage } from './worker-image-originals.mjs';
 import { createRendererIncrementalCache } from './worker-incremental-cache.mjs';
 import { fetchWithImageFallback, handleWorkerRequest } from './worker-preview-policy.mjs';
 import { serveKujiVideo } from './worker-video-range.mjs';
@@ -29,8 +29,9 @@ export class PopBoxNextRenderer extends DurableObject {
   }
 
   fetch(request) {
-    const image = withStoredOriginal(request, this.renderEnv, this.ctx.storage.kv);
-    return fetchWithImageFallback(openNext, image.request, image.env, this.ctx);
+    return fetchWithStoredImage(request, this.renderEnv, this.ctx.storage, (imageRequest, env) => (
+      fetchWithImageFallback(openNext, imageRequest, env, this.ctx)
+    ));
   }
 }
 

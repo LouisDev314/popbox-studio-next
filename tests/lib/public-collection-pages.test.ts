@@ -1,10 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getPublicCategoryPages, getPublicCharacterAndSeriesPages } from '@/lib/api/public-collection-pages';
-import { getPublicCollections, getPublicTagFacets, getPublicTags } from '@/lib/api/public-storefront';
+import {
+  addCollectionPagePhotos,
+  getPublicCategoryPages,
+  getPublicCharacterAndSeriesPages,
+} from '@/lib/api/public-collection-pages';
+import {
+  getPublicCollections,
+  getPublicProductBySlug,
+  getPublicProductsPage,
+  getPublicTagFacets,
+  getPublicTags,
+} from '@/lib/api/public-storefront';
+import type { IProduct, IProductCard } from '@/interfaces/product';
+import type { TCollectionPage } from '@/lib/collection-pages';
+import { createProductCard } from '@/tests/fixtures';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/api/public-storefront', () => ({
   getPublicCollections: vi.fn(),
+  getPublicProductBySlug: vi.fn(),
+  getPublicProductsPage: vi.fn(),
   getPublicTagFacets: vi.fn(),
   getPublicTags: vi.fn(),
 }));
@@ -57,5 +72,49 @@ describe('getPublicCharacterAndSeriesPages', () => {
     ]);
 
     expect((await getPublicCharacterAndSeriesPages()).map((page) => page.slug)).toEqual(['kuromi', 'honkai-star-rail', 'chiikawa']);
+  });
+});
+
+describe('addCollectionPagePhotos', () => {
+  const createPage = (slug: string): TCollectionPage => ({ description: null, kind: 'tag', name: slug, slug });
+  const createImages = (...urls: string[]): IProductCard['images'] => urls.map((url, index) => ({
+    id: url, storageKey: url, altText: null, sortOrder: index, url,
+  }));
+
+  beforeEach(() => {
+    vi.mocked(getPublicProductBySlug).mockReset().mockRejectedValue(new Error('Not found'));
+    vi.mocked(getPublicProductsPage).mockReset().mockResolvedValue({ items: [], nextCursor: null });
+  });
+
+  it('uses the picked prize photo, with its crop', async () => {
+    vi.mocked(getPublicProductBySlug).mockResolvedValue({
+      ...createProductCard({ images: createImages('/poster.webp') }),
+      kujiPrizes: [{ prizeCode: 'A', imageUrl: '/conan-plush.webp' }],
+    } as IProduct);
+
+    const [card] = await addCollectionPagePhotos([createPage('detective-conan')]);
+
+    expect(card.photo).toMatchObject({ url: '/conan-plush.webp', zoom: expect.any(Number) });
+    expect(getPublicProductsPage).not.toHaveBeenCalled();
+  });
+
+  it('uses a regular product before a kuji when the picked product is gone or none was picked', async () => {
+    vi.mocked(getPublicProductsPage).mockResolvedValue({
+      items: [
+        createProductCard({ productType: 'kuji', images: createImages('/poster.webp') }),
+        createProductCard({ productType: 'standard', images: createImages('/plush.webp') }),
+      ],
+      nextCursor: null,
+    });
+
+    const cards = await addCollectionPagePhotos([createPage('kuromi'), createPage('new-character')]);
+
+    expect(cards.map((card) => card.photo)).toEqual([{ url: '/plush.webp' }, { url: '/plush.webp' }]);
+  });
+
+  it('keeps the page without a photo when nothing can be loaded', async () => {
+    vi.mocked(getPublicProductsPage).mockRejectedValue(new Error('Unavailable'));
+
+    expect(await addCollectionPagePhotos([createPage('kuromi')])).toEqual([{ ...createPage('kuromi'), photo: null }]);
   });
 });

@@ -6,14 +6,14 @@ import { StorefrontFeaturedCarouselClient } from '@/components/home/storefront-f
 import { StorefrontHero } from '@/components/home/storefront-hero';
 import { StorefrontKujiBanner } from '@/components/home/storefront-kuji-banner';
 import { StorefrontWelcome } from '@/components/home/storefront-welcome';
-import { CollectionPageLinks } from '@/components/storefront/collection-page-links';
+import { CollectionPageCards } from '@/components/storefront/collection-page-cards';
 import { Button } from '@/components/ui/button';
 import type { IHomepageData } from '@/interfaces/home';
-import type { TCollectionPage } from '@/lib/collection-pages';
+import type { TCollectionPageCard } from '@/lib/collection-pages';
 
 interface IStorefrontHomeProps {
-  categoryPages: TCollectionPage[];
-  characterAndSeriesPages: TCollectionPage[];
+  categoryPages: TCollectionPageCard[];
+  characterAndSeriesPages: TCollectionPageCard[];
   homeData: IHomepageData;
   isEmailSignupOpen?: boolean;
 }
@@ -24,7 +24,8 @@ const CAROUSEL_FEATURED_COUNT = 6;
 interface IHomeLinkSectionProps {
   className: string;
   id: string;
-  pages: TCollectionPage[];
+  layout: 'large' | 'small';
+  pages: TCollectionPageCard[];
   title: string;
   viewAllHref?: string;
 }
@@ -51,7 +52,7 @@ function HomeLinkSection(props: IHomeLinkSectionProps) {
           </Link>
         ) : null}
       </div>
-      <CollectionPageLinks pages={props.pages} />
+      <CollectionPageCards layout={props.layout} pages={props.pages} />
     </section>
   );
 }
@@ -101,10 +102,17 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
           revealImmediatelyCount={4}
         />
 
-        <HomeLinkSection id="home-categories" title="Shop by Category" pages={props.categoryPages} className="mb-10" />
+        <HomeLinkSection
+          id="home-categories"
+          title="Shop by Category"
+          layout="large"
+          pages={props.categoryPages}
+          className="mb-10 md:mb-12"
+        />
         <HomeLinkSection
           id="home-characters-series"
           title="Shop by Character & Series"
+          layout="small"
           pages={props.characterAndSeriesPages}
           viewAllHref="/collections"
           className="mb-16"

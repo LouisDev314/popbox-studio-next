@@ -50,11 +50,12 @@ function GoogleAnalyticsPageViews(props: IGoogleAnalyticsProps) {
 function AnalyticsConsentBanner(props: { onConsent: (consent: TAnalyticsConsentDecision) => void }) {
   return (
     <div
-      className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-2xl rounded-2xl border border-border/70 bg-background/95 p-4 shadow-xl backdrop-blur sm:inset-x-6 sm:bottom-6 sm:p-5"
+      className="fixed inset-x-3 bottom-3 z-[100] mx-auto flex max-h-[50dvh] max-w-2xl flex-col rounded-2xl border border-border/70 bg-background/95 p-4 shadow-xl backdrop-blur sm:inset-x-6 sm:bottom-6 sm:p-5"
       role="dialog"
       aria-label="Analytics cookie preferences"
     >
-      <p className="text-sm leading-6 text-foreground">
+      {/* Enlarged text scrolls here, so the banner never covers the page header or hides its buttons. */}
+      <p className="min-h-0 overflow-y-auto text-sm leading-6 text-foreground">
         If you accept, we use Google Analytics cookies to see how our store is used, and save how you found us with
         your order.
         {' '}
@@ -62,18 +63,18 @@ function AnalyticsConsentBanner(props: { onConsent: (consent: TAnalyticsConsentD
           Privacy policy
         </Link>
       </p>
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+      <div className="mt-4 flex shrink-0 gap-2 sm:justify-end">
         <Button
           type="button"
           variant="outline"
-          className="h-10 rounded-full px-5"
+          className="h-10 flex-1 rounded-full px-3 sm:flex-none sm:px-5"
           onClick={() => props.onConsent('declined')}
         >
           Decline
         </Button>
         <Button
           type="button"
-          className="h-10 rounded-full px-5"
+          className="h-10 flex-1 rounded-full px-3 sm:flex-none sm:px-5"
           onClick={() => props.onConsent('accepted')}
         >
           Accept

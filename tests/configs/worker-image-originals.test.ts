@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { withStoredOriginal } from '../../worker-image-originals.mjs';
+import { fetchWithStoredImage } from '../../worker-image-originals.mjs';
 
-type StoredOriginal = { body: ArrayBuffer; storedAt: number };
+type StoredImage = { body: ArrayBuffer };
+type RenderEnv = { ASSETS: { fetch: (url: string) => Promise<Response> } };
 
 const env = { ASSETS: { fetch: vi.fn() }, IMAGES: {}, NEXT_PUBLIC_SUPABASE_URL: 'https://storage.example.com' };
 const path = '/storage/v1/object/public/product-images/products/product-id/front.jpg';
@@ -19,17 +20,28 @@ function original(bytes = 'original bytes') {
 }
 
 function fixture() {
-  const entries = new Map<string, StoredOriginal>();
+  const entries = new Map<string, StoredImage>();
   const storage = {
     get: vi.fn((key: string) => entries.get(key)),
-    put: vi.fn((key: string, value: StoredOriginal) => { entries.set(key, value); }),
+    put: vi.fn((key: string, value: StoredImage) => { entries.set(key, value); }),
     delete: vi.fn((key: string) => entries.delete(key)),
+    list: vi.fn(({ prefix }: { prefix: string }) => [...entries].filter(([key]) => key.startsWith(prefix))),
   };
+  const sql = { databaseSize: 0 };
   const fetchOrigin = vi.fn(async () => original());
+  // Stands in for OpenNext: reads the original through ASSETS and "resizes" it.
+  const render = vi.fn(async (request: Request, renderEnv: RenderEnv) => {
+    const source = await renderEnv.ASSETS.fetch(request.url);
+    const bytes = await source.text();
+    if (!source.ok || bytes.startsWith('<')) {
+      return new Response(null, { status: source.ok ? 400 : source.status });
+    }
+    return new Response(bytes, { headers: { 'Content-Type': 'image/webp', Vary: 'Accept' } });
+  });
   const load = (request = imageRequest()): Promise<Response> => (
-    withStoredOriginal(request, env, storage, fetchOrigin).env.ASSETS.fetch(request.url)
+    fetchWithStoredImage(request, env, { kv: storage, sql }, render, fetchOrigin)
   );
-  return { entries, fetchOrigin, load, storage };
+  return { entries, fetchOrigin, load, render, sql, storage };
 }
 
 describe('Stored product image originals', () => {
@@ -51,15 +63,68 @@ describe('Stored product image originals', () => {
     expect(fetchOrigin).toHaveBeenCalledExactlyOnceWith(image, expect.objectContaining({ redirect: 'manual' }));
   });
 
-  it('hands the renderer a local path and keeps the size, quality and headers', () => {
-    const { storage } = fixture();
+  it('hands the renderer a local path and keeps the size, quality and headers', async () => {
+    const { load, render } = fixture();
 
-    const result = withStoredOriginal(imageRequest('828'), env, storage);
+    await load(imageRequest('828'));
 
-    const url = new URL(result.request.url);
-    expect(Object.fromEntries(url.searchParams)).toEqual({ url: path, w: '828', q: '75' });
-    expect(result.request.headers.get('Accept')).toBe('image/webp');
-    expect(result.env.IMAGES).toBe(env.IMAGES);
+    const [request, renderEnv] = render.mock.calls[0];
+    expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({ url: path, w: '828', q: '75' });
+    expect(request.headers.get('Accept')).toBe('image/webp');
+    expect(renderEnv).toMatchObject({ IMAGES: env.IMAGES });
+  });
+
+  it('resizes each size and format once', async () => {
+    const { load, render } = fixture();
+
+    for (const width of ['414', '640', '414', '640']) {
+      await load(imageRequest(width));
+    }
+    const repeat = await load(imageRequest('414'));
+    expect(await repeat.text()).toBe('original bytes');
+    expect(repeat.headers.get('Content-Type')).toBe('image/webp');
+    expect(repeat.headers.get('Vary')).toBe('Accept');
+    expect(render).toHaveBeenCalledTimes(2);
+
+    await load(imageRequest('414', image, { headers: { Accept: 'image/jpeg' } }));
+    expect(render).toHaveBeenCalledTimes(3);
+  });
+
+  it('still serves a stored size after the original expires unchanged', async () => {
+    const { fetchOrigin, load, render } = fixture();
+    await load();
+    vi.setSystemTime(Date.now() + 40 * day);
+
+    expect(await (await load()).text()).toBe('original bytes');
+
+    expect(fetchOrigin).toHaveBeenCalledTimes(2);
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves room for saved pages once the storage is filling up', async () => {
+    const { entries, load, render, sql } = fixture();
+    sql.databaseSize = 700 * 1024 * 1024;
+
+    await load();
+    expect(await (await load()).text()).toBe('original bytes');
+
+    expect(render).toHaveBeenCalledTimes(2);
+    expect([...entries.keys()]).toEqual([expect.stringContaining('product-image-original/')]);
+  });
+
+  it('does not store a quota fallback or a failed render', async () => {
+    const { load, render } = fixture();
+    render
+      .mockResolvedValueOnce(new Response('original bytes', {
+        headers: { 'Content-Type': 'image/webp', 'X-PopBox-Image-Fallback': 'quota' },
+      }))
+      .mockResolvedValueOnce(new Response(null, { status: 400 }));
+
+    expect((await load()).headers.get('X-PopBox-Image-Fallback')).toBe('quota');
+    expect((await load()).status).toBe(400);
+    expect((await load()).headers.get('X-PopBox-Image-Fallback')).toBeNull();
+
+    expect(render).toHaveBeenCalledTimes(3);
   });
 
   it.each([
@@ -69,19 +134,21 @@ describe('Stored product image originals', () => {
     imageRequest('640', image, { method: 'HEAD' }),
     new Request(`${imageRequest().url}&url=${encodeURIComponent(image)}`),
     new Request('https://www.popboxstudio.com/products'),
-  ])('leaves other requests unchanged', (request) => {
-    const { storage } = fixture();
+  ])('leaves other requests unchanged', async (request) => {
+    const { load, render, storage } = fixture();
+    render.mockResolvedValue(new Response('page'));
 
-    const result = withStoredOriginal(request, env, storage);
+    await load(request);
 
-    expect(result.request).toBe(request);
-    expect(result.env).toBe(env);
+    expect(render).toHaveBeenCalledExactlyOnceWith(request, env);
+    expect(storage.get).not.toHaveBeenCalled();
+    expect(storage.put).not.toHaveBeenCalled();
   });
 
   it('refreshes an original after seven days', async () => {
     const { fetchOrigin, load } = fixture();
     await load();
-    fetchOrigin.mockResolvedValue(original('replaced bytes'));
+    fetchOrigin.mockImplementation(async () => original('replaced bytes'));
 
     vi.setSystemTime(Date.now() + 7 * day - 1);
     expect(await (await load()).text()).toBe('original bytes');
@@ -120,6 +187,7 @@ describe('Stored product image originals', () => {
     fetchOrigin.mockResolvedValue(new Response(null, { status: 400 }));
 
     expect((await load()).status).toBe(400);
+    // The resized copies go with it.
     expect(entries.size).toBe(0);
   });
 

@@ -487,6 +487,9 @@ in its own SQLite storage for seven days (`worker-image-originals.mjs`). New
 sizes, formats and edge locations reuse that copy, so Supabase egress follows
 the catalog instead of traffic. An expired copy still serves while Supabase
 returns an error. A deleted image can stay visible until its copy expires.
+It also keeps every resized copy, so Images counts a photo and width once instead of
+once a month. A copy is tied to the SHA-256 of its original: a photo replaced under
+the same name is resized again.
 The `/media/product-images` route still reads Supabase directly. The Kuji video alone uses Worker-first routing to
 support HTTP byte ranges required by Safari. `workers.dev` allows anonymous
 catalog reads and omits production service credentials from the preview build.

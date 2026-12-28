@@ -16,6 +16,7 @@ import { isProductSoldOut } from '@/utils/product-stock';
 
 const ADDED_FEEDBACK_MS = 1200;
 const PRODUCT_STALE_MS = 60 * 1000;
+const PRICE_UNITS: Record<IWishlistItem['productType'], string | null> = { kuji: ' / ticket', standard: null };
 const ACTION_CLASS_NAME = 'h-9 rounded-full px-3 text-xs font-semibold';
 
 interface IWishlistDrawerItemProps {
@@ -97,6 +98,7 @@ export function WishlistDrawerItem({ item, onClose, onRemove }: IWishlistDrawerI
           </Link>
           <p className="mt-1 text-sm text-muted-foreground">
             {priceLabel}
+            {PRICE_UNITS[item.productType]}
             {statusLabel ? <span className="font-medium text-foreground"> · {statusLabel}</span> : null}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">

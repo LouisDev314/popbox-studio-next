@@ -78,7 +78,7 @@ describe('Cloudflare product image cache', () => {
     expect(cache.put).not.toHaveBeenCalled();
   });
 
-  it('shares a quota fallback across widths and preserves existing resized variants', async () => {
+  it('keeps a quota fallback to its own width, so other widths can still be resized', async () => {
     const { cache, ctx, pending } = fixture();
     await fetchWithProductImageCache(imageRequest(), env, ctx, resizedImage, cache);
     await Promise.all(pending);
@@ -99,12 +99,17 @@ describe('Cloudflare product image cache', () => {
     expect(response.headers.get(cacheHeader)).toBe('MISS');
     await Promise.all(pending);
 
-    const newWidth = imageRequest({ width: '828', accept: 'image/jpeg' });
-    const cachedFallback = await fetchWithProductImageCache(newWidth, env, ctx, render, cache);
-    expect(cachedFallback.headers.get(cacheHeader)).toBe('HIT');
-    expect(cachedFallback.headers.get('X-PopBox-Image-Fallback')).toBe('quota');
-    expect(await cachedFallback.text()).toBe('original bytes');
+    const repeat = await fetchWithProductImageCache(request, env, ctx, render, cache);
+    expect(repeat.headers.get(cacheHeader)).toBe('HIT');
+    expect(repeat.headers.get('X-PopBox-Image-Fallback')).toBe('quota');
+    expect(await repeat.text()).toBe('original bytes');
     expect(worker.fetch).toHaveBeenCalledTimes(2);
+
+    const otherWidth = await fetchWithProductImageCache(
+      imageRequest({ width: '828' }), env, ctx, async () => resizedImage(), cache,
+    );
+    expect(otherWidth.headers.get('X-PopBox-Image-Fallback')).toBeNull();
+    expect(await otherWidth.text()).toBe('resized bytes');
 
     const cachedVariant = await fetchWithProductImageCache(imageRequest(), env, ctx, render, cache);
     expect(cachedVariant.headers.get(cacheHeader)).toBe('HIT');

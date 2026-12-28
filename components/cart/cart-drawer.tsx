@@ -80,9 +80,10 @@ export function CartDrawer(props: ICartDrawerProps) {
       onClose={onClose}
       canClose={!isCheckingOut}
       triggerButtonId={triggerButtonId}
-      contentClassName="overflow-hidden"
-      bodyClassName="p-0"
-      footerClassName="bg-card"
+      // Enlarged text can make the footer fill the drawer, so the items keep a minimum height and the drawer scrolls.
+      contentClassName="overflow-x-hidden overflow-y-auto"
+      bodyClassName="min-h-64 p-0"
+      footerClassName="shrink-0 bg-card"
       title={
         <>
           <ShoppingBag className="h-5 w-5" />
@@ -203,7 +204,8 @@ export function CartDrawer(props: ICartDrawerProps) {
                       const variantName = getVariantDisplayName(item.variant?.name);
 
                       return (
-                        <div className="flex gap-4">
+                        // Enlarged text moves the details under the photo instead of cutting them off.
+                        <div className="flex flex-wrap gap-4">
                           <Link
                             href={productHref}
                             className="block h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-muted/30"
@@ -219,7 +221,7 @@ export function CartDrawer(props: ICartDrawerProps) {
                               sizes="80px"
                             />
                           </Link>
-                          <div className="min-w-0 flex-1">
+                          <div className="min-w-[min(9rem,100%)] flex-1">
                             <Link
                               href={productHref}
                               className="line-clamp-2 text-sm font-semibold leading-5 text-foreground transition-colors hover:text-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -236,7 +238,7 @@ export function CartDrawer(props: ICartDrawerProps) {
                                 Variant: {variantName}
                               </p>
                             ) : null}
-                            <div className="mt-3 flex items-center justify-between gap-3">
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                               <QuantityStepper
                                 size="sm"
                                 decreaseLabel={`Decrease quantity of ${item.product.name}`}

@@ -8,6 +8,15 @@ export type TCollectionPage = {
   slug: string;
 };
 
+export type TCollectionPagePhoto = {
+  focus?: string;
+  url: string;
+  zoom?: number;
+};
+
+/** A page shown as a picture card. */
+export type TCollectionPageCard = TCollectionPage & { photo: TCollectionPagePhoto | null };
+
 export type TTagPageGroups = Record<'brands' | 'characters' | 'series', TCollectionPage[]>;
 
 export function buildCollectionPagePath(slug: string) {
