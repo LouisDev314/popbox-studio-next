@@ -57,7 +57,6 @@ export function CartDrawer(props: ICartDrawerProps) {
   const router = useRouter();
   const invalidItems = useCartStore((state) => state.invalidItems);
   const items = useCartStore((state) => state.items);
-  const clearCart = useCartStore((state) => state.clearCart);
   const removeInvalidItem = useCartStore((state) => state.removeInvalidItem);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const migrationNotice = useCartStore((state) => state.migrationNotice);
@@ -71,7 +70,9 @@ export function CartDrawer(props: ICartDrawerProps) {
   });
   const totalItems = cartSummary.totalItems + invalidItems.reduce((count, item) => count + item.quantity, 0);
 
-  const { removed, remove: handleRemoveItem, undo } = useUndoableCartRemove();
+  const {
+    clear, isCartRestored, removal, remove: handleRemoveItem, restoredLineId, undo,
+  } = useUndoableCartRemove();
 
   return (
     <StorefrontDrawer
@@ -156,7 +157,7 @@ export function CartDrawer(props: ICartDrawerProps) {
                   onDismiss={dismissMigrationNotice}
                 />
               ) : null}
-              {removed ? <RemovedLineNotice item={removed.item} onUndo={undo} /> : null}
+              {removal ? <RemovedLineNotice removal={removal} onUndo={undo} /> : null}
               <StorefrontDrawerEmptyState
                 icon={<ShoppingBag className="h-7 w-7 text-muted-foreground" />}
                 title="Your cart is empty"
@@ -190,7 +191,7 @@ export function CartDrawer(props: ICartDrawerProps) {
               />
               <CartLinesWithUndo
                 items={items}
-                removed={removed}
+                removal={removal}
                 onUndo={undo}
                 renderItem={(item) => (
                   <article key={item.id} className="rounded-[1.75rem] border border-border/70 bg-card p-4">
@@ -248,6 +249,7 @@ export function CartDrawer(props: ICartDrawerProps) {
                                 onIncrease={() => updateQuantity(item.id, item.quantity + 1)}
                               />
                               <Button
+                                autoFocus={item.id === restoredLineId}
                                 type="button"
                                 variant="ghost"
                                 className="h-9 rounded-full px-3 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -270,11 +272,12 @@ export function CartDrawer(props: ICartDrawerProps) {
               />
               <div className="flex justify-center">
                 <Button
+                  autoFocus={isCartRestored}
                   type="button"
                   variant="ghost"
                   className="w-fit rounded-full px-4 text-destructive hover:bg-destructive/10 hover:text-destructive"
                   disabled={isCheckingOut}
-                  onClick={clearCart}
+                  onClick={clear}
                 >
                   <Trash2 className="mr-1.5 h-4 w-4" />
                   Clear cart

@@ -409,7 +409,7 @@ function CheckoutCustomerNoteField(props: {
           <Textarea
             {...field}
             id="checkout-customer-note"
-            placeholder="Add preferred prize variant. Subject to availability."
+            placeholder="Anything we should know about your order?"
             maxLength={200}
             aria-describedby="checkout-customer-note-count"
             disabled={props.disabled}
@@ -1150,7 +1150,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
   return (
     <>
       <form
-        className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,40rem)_22rem] lg:items-start lg:justify-center xl:grid-cols-[minmax(0,42rem)_23rem]"
+        className="mx-auto grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-[minmax(0,40rem)_22rem] lg:items-start lg:justify-center xl:grid-cols-[minmax(0,42rem)_23rem]"
         data-testid="cart-checkout-layout"
         noValidate
         onSubmit={(event) => {
@@ -1474,6 +1474,7 @@ export function CartCheckoutPanel(props: ICartCheckoutPanelProps = {}) {
             summary={summary}
             note={props.summaryNote}
             quote={quote}
+            isQuoteFailed={isQuoteCurrent && quoteState.status === 'error'}
             isQuotePending={isQuotePending}
           />
 

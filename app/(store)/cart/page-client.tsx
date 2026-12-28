@@ -27,7 +27,7 @@ export default function CartPageClient() {
   const isHydrated = useCartStore((state) => state.hasHydrated);
   const summary = getCartSummary();
 
-  const { removed, remove: handleRemoveItem, undo } = useUndoableCartRemove();
+  const { removal, remove: handleRemoveItem, restoredLineId, undo } = useUndoableCartRemove();
 
   if (!isHydrated) {
     return <CartPageSkeleton />;
@@ -44,8 +44,8 @@ export default function CartPageClient() {
             />
           </div>
         ) : null}
-        {removed ? (
-          <RemovedLineNotice item={removed.item} onUndo={undo} className="mx-auto mb-5 w-full max-w-xl bg-card" />
+        {removal ? (
+          <RemovedLineNotice removal={removal} onUndo={undo} className="mx-auto mb-5 w-full max-w-xl bg-card" />
         ) : null}
         <div className="mx-auto flex w-full max-w-xl flex-col items-center rounded-2xl border border-dashed border-border/70 bg-card px-8 py-14 text-center shadow-sm">
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted/60">
@@ -98,7 +98,7 @@ export default function CartPageClient() {
               />
               <CartLinesWithUndo
                 items={items}
-                removed={removed}
+                removal={removal}
                 onUndo={undo}
                 noticeClassName="bg-card"
                 renderItem={(item) => (
@@ -111,6 +111,7 @@ export default function CartPageClient() {
                     onDecrease={() => updateQuantity(item.id, item.quantity - 1)}
                     onIncrease={() => updateQuantity(item.id, item.quantity + 1)}
                     onRemove={() => handleRemoveItem(item.id)}
+                    isRestored={item.id === restoredLineId}
                   />
                 )}
               />

@@ -33,6 +33,7 @@ import {
   storefrontProductSort,
 } from '@/lib/storefront-product-filters';
 import type { TBreadcrumbItem } from '@/lib/seo';
+import { prefersReducedMotion } from '@/hooks/use-reveal-viewport';
 import { cn } from '@/lib/utils';
 import { getPaginationItems, getTotalPages } from '@/utils/pagination';
 
@@ -234,7 +235,7 @@ function ProductsListingSection(props: IProductsListingSectionProps) {
   return (
     <section className="min-w-0" aria-busy={props.isRoutePending}>
       {props.isInitialError || props.hasActiveFilters ? (
-        <div className="mb-4 h-5">
+        <div className="mb-4 h-5" aria-live="polite">
           {props.isRoutePending ? (
             <Skeleton aria-hidden="true" className="h-4 w-24 rounded-full" />
           ) : (
@@ -307,6 +308,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const searchParams = useSearchParams();
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const filtersButtonRef = useRef<HTMLButtonElement | null>(null);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
   const [isDesktopFilterDrawer, setIsDesktopFilterDrawer] = useState(false);
   const [isRoutePending, startRouteTransition] = useTransition();
   const [desktopOptimisticFilters, setDesktopOptimisticFilters] = useState<IDesktopOptimisticFilters | null>(null);
@@ -366,10 +368,20 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
     });
   };
 
+  /** The filter list can be far taller than the results, so a filter low in it would leave an empty screen. */
+  const showResults = () => {
+    const results = resultsRef.current;
+
+    if (results && results.getBoundingClientRect().top < 0) {
+      results.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    }
+  };
+
   const handleDesktopFilterReplace = (
     nextType: productType | undefined,
     nextTags: string[],
   ) => {
+    showResults();
     setDesktopOptimisticFilters({
       baseServerTagKey: serializedSelectedTags,
       baseServerType: props.initialType,
@@ -567,7 +579,8 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
         </div>
       </div>
 
-      <div className={layout.gridClassName}>
+      {/* The scroll margin keeps the results clear of the fixed header. */}
+      <div ref={resultsRef} className={cn('scroll-mt-32', layout.gridClassName)}>
         {layout.hasFilters ? (
           <div className="hidden lg:block">
             <ProductFilterSidebar

@@ -874,7 +874,7 @@ describe('CartCheckoutPanel', { timeout: 15_000 }, () => {
 
     const noteField = screen.getByLabelText('Order Note (optional)');
 
-    expect(noteField).toHaveAttribute('placeholder', 'Add preferred prize variant. Subject to availability.');
+    expect(noteField).toHaveAttribute('placeholder', 'Anything we should know about your order?');
     expect(noteField).toHaveAttribute('maxLength', '200');
     expect(screen.getByText('0 / 200')).toBeInTheDocument();
 

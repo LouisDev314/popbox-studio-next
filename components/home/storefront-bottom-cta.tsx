@@ -16,13 +16,13 @@ export function StorefrontBottomCta() {
         </div>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <Button asChild className="h-12 w-36 rounded-2xl px-8 text-base font-semibold sm:w-auto sm:min-w-44">
+          <Button asChild className="h-12 w-36 max-w-full rounded-2xl px-8 text-base font-semibold sm:w-auto sm:min-w-44">
             <Link href="/contact">Contact Us</Link>
           </Button>
           <Button
             asChild
             variant="outline"
-            className="h-12 w-40 rounded-2xl border-border/80 bg-background text-base font-semibold text-foreground hover:bg-muted/45 sm:w-auto sm:min-w-44"
+            className="h-12 w-40 max-w-full rounded-2xl border-border/80 bg-background text-base font-semibold text-foreground hover:bg-muted/45 sm:w-auto sm:min-w-44"
           >
             <Link href="/products">Browse All</Link>
           </Button>
@@ -32,7 +32,7 @@ export function StorefrontBottomCta() {
       {/* From sm up, the tickets pop out over the top edge of the banner. */}
       <div className="relative bg-white">
         <div aria-hidden="true" className="kuji-waves absolute inset-0 opacity-50" />
-        <div className="relative mx-auto grid max-w-6xl gap-8 px-6 pt-12 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-10 sm:px-8 sm:pt-0 lg:px-10">
+        <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-8 px-6 pt-12 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-10 sm:px-8 sm:pt-0 lg:px-10">
           <div className="sm:self-center sm:py-14">
             <h2 className="text-3xl font-bold leading-[1.05] tracking-tight text-primary-strong sm:text-4xl lg:text-5xl">
               Every ticket wins a prize.
@@ -48,7 +48,7 @@ export function StorefrontBottomCta() {
             </Button>
           </div>
 
-          <KujiTicketBox className="mx-auto mb-10 w-65 sm:-mt-10 sm:w-70 lg:w-85" />
+          <KujiTicketBox className="mx-auto mb-10 w-65 max-w-full sm:-mt-10 sm:w-70 lg:w-85" />
         </div>
       </div>
     </section>

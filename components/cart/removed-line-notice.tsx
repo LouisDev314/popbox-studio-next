@@ -2,23 +2,27 @@
 
 import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { useCartStore } from '@/hooks/use-cart';
-import { type ICartItem } from '@/interfaces/cart';
+import { type IRemovedCartLines, useCartStore } from '@/hooks/use-cart';
 import { cn } from '@/lib/utils';
 
-interface IRemovedLine {
-  index: number;
-  item: ICartItem;
+interface IRemoval extends IRemovedCartLines {
+  message: ReactNode;
 }
 
+const CLEAR_CART_CONTROL = 'clear-cart';
+
 /**
- * Removing a cart line is reversible: the line is replaced by a "Removed … Undo" row that takes
- * focus, so keyboard users stay in place instead of falling back to the page body.
+ * Removing a line, or clearing the cart, is reversible: a "Removed … Undo" row takes its place and
+ * focus. Undo then puts focus back on the button that was pressed, so keyboard users stay in place
+ * instead of falling back to the page body.
  */
 export function useUndoableCartRemove() {
   const removeItem = useCartStore((state) => state.removeItem);
-  const restoreItem = useCartStore((state) => state.restoreItem);
-  const [removed, setRemoved] = useState<IRemovedLine | null>(null);
+  const clearCart = useCartStore((state) => state.clearCart);
+  const restoreLines = useCartStore((state) => state.restoreLines);
+  const [removal, setRemoval] = useState<(IRemoval & { control: string }) | null>(null);
+  /** What Undo brought back: a line id, or the Clear cart button. Its button takes focus as it reappears. */
+  const [restoredControl, setRestoredControl] = useState<string | null>(null);
 
   const remove = (cartItemId: string) => {
     const items = useCartStore.getState().items;
@@ -29,23 +33,53 @@ export function useUndoableCartRemove() {
     removeItem(cartItemId);
 
     if (!useCartStore.getState().items.some((existing) => existing.id === cartItemId)) {
-      setRemoved({ index, item });
+      setRestoredControl(null);
+      setRemoval({
+        control: cartItemId,
+        invalidItems: [],
+        lines: [{ index, item }],
+        message: <>Removed <span className="font-medium text-foreground">{item.product.name}</span>.</>,
+      });
+    }
+  };
+
+  const clear = () => {
+    const { invalidItems, items } = useCartStore.getState();
+    clearCart();
+
+    const cleared = useCartStore.getState();
+    if (cleared.items.length === 0 && cleared.invalidItems.length === 0) {
+      setRestoredControl(null);
+      setRemoval({
+        control: CLEAR_CART_CONTROL,
+        invalidItems,
+        lines: items.map((item, index) => ({ index, item })),
+        message: 'Your cart was cleared.',
+      });
     }
   };
 
   const undo = () => {
-    if (!removed) return;
-    restoreItem(removed.item, removed.index);
-    setRemoved(null);
+    if (!removal) return;
+    setRestoredControl(removal.control);
+    restoreLines(removal);
+    setRemoval(null);
   };
 
-  return { removed, remove, undo, dismiss: () => setRemoved(null) };
+  return {
+    clear,
+    isCartRestored: restoredControl === CLEAR_CART_CONTROL,
+    remove,
+    removal,
+    restoredLineId: restoredControl,
+    undo,
+  };
 }
 
 export function RemovedLineNotice(props: {
   className?: string;
-  item: ICartItem;
   onUndo: () => void;
+  removal: IRemoval;
 }) {
   const undoRef = useRef<HTMLButtonElement>(null);
 
@@ -53,7 +87,7 @@ export function RemovedLineNotice(props: {
   // moves focus to its first control (the close button).
   useLayoutEffect(() => {
     undoRef.current?.focus();
-  }, [props.item.id]);
+  }, [props.removal]);
 
   return (
     <div
@@ -64,7 +98,7 @@ export function RemovedLineNotice(props: {
       data-testid="cart-removed-line"
     >
       <p aria-live="polite" className="min-w-0">
-        Removed <span className="font-medium text-foreground">{props.item.product.name}</span>.
+        {props.removal.message}
       </p>
       <Button ref={undoRef} type="button" variant="outline" size="sm" className="h-9 shrink-0 rounded-full px-4" onClick={props.onUndo}>
         Undo
@@ -76,15 +110,15 @@ export function RemovedLineNotice(props: {
 /** Renders the lines with the Undo row in the removed line's place (or last, if it was last). */
 export function CartLinesWithUndo<TItem extends { id: string }>(props: {
   items: TItem[];
-  removed: IRemovedLine | null;
+  removal: IRemoval | null;
   onUndo: () => void;
   noticeClassName?: string;
   renderItem: (item: TItem) => ReactNode;
 }) {
-  const notice = props.removed ? (
-    <RemovedLineNotice item={props.removed.item} onUndo={props.onUndo} className={props.noticeClassName} />
+  const notice = props.removal ? (
+    <RemovedLineNotice removal={props.removal} onUndo={props.onUndo} className={props.noticeClassName} />
   ) : null;
-  const noticeIndex = props.removed ? Math.min(props.removed.index, props.items.length) : -1;
+  const noticeIndex = props.removal ? Math.min(props.removal.lines[0]?.index ?? 0, props.items.length) : -1;
 
   return (
     <>

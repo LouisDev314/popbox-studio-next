@@ -235,13 +235,14 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
                 inert={index !== selectedIndex}
                 className="relative min-w-0 flex-[0_0_100%]"
               >
-                <div className="relative lg:flex lg:w-full lg:justify-center">
+                <div className="relative h-full lg:flex lg:w-full lg:justify-center">
                   <Link
                     href={`/products/${product.slug}`}
-                    className="group/slide relative block w-full focus-visible:outline-none"
+                    className="group/slide relative flex h-full w-full flex-col focus-visible:outline-none"
                     onClick={() => autoplay.current.stop()}
                   >
-                    <div className="relative aspect-[1.85/1] w-full overflow-hidden sm:aspect-[2/1]">
+                    {/* Clipped, not hidden: that lets the slide grow when enlarged text needs more room. */}
+                    <div className="relative flex aspect-[1.85/1] w-full shrink-0 grow flex-col justify-end overflow-clip sm:aspect-[2/1]">
                       <div className="absolute inset-0">
                         {loadedSlides.has(index) ? (
                           <StorefrontImage
@@ -261,7 +262,7 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
                         )}
                       </div>
                       <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/50 via-50% to-transparent sm:via-black/28 sm:via-45%" />
-                      <div className="absolute inset-x-0 bottom-0 px-4 pb-4 pt-16 text-white sm:px-7 sm:pb-6 sm:pt-20 lg:px-10 lg:pb-9 lg:pt-20 xl:px-12 xl:pb-10">
+                      <div className="relative px-4 pt-4 pb-4 text-white sm:px-7 sm:pb-6 lg:px-10 lg:pb-9 xl:px-12 xl:pb-10">
                         <div className="min-w-0 xl:max-w-2xl">
                           <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-white/80 uppercase sm:mb-3 sm:tracking-[0.28em]">
                             {getCarouselEyebrowLabel(product)}

@@ -173,6 +173,27 @@ describe('ProductsPageClient filters', () => {
     expect(navigationMock.replace).not.toHaveBeenCalled();
   });
 
+  it('brings the results back into view when a filter far down the list is ticked', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { container } = renderWithProviders(
+      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage()} initialSort="newest" initialTags={[]} />,
+    );
+    const results = container.querySelector('section[aria-busy]')?.parentElement as HTMLElement;
+    const setResultsTop = (top: number) => {
+      results.getBoundingClientRect = () => ({ top }) as DOMRect;
+    };
+
+    setResultsTop(240);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Sanrio' })[0]);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    setResultsTop(-900);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Chiikawa' })[0]);
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(scrollIntoView.mock.contexts[0]).toBe(results);
+  });
+
   it('offers Clear filters when filters leave nothing to show', () => {
     navigationMock.search = 'tag=sanrio';
     renderWithProviders(

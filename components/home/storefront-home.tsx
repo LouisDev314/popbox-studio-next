@@ -44,7 +44,7 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
         />
       )}
 
-      <div className="container mx-auto grid grid-cols-2 gap-3 px-4 pt-4 pb-10 sm:flex sm:justify-center sm:px-6 lg:px-8 lg:pb-14">
+      <div className="container mx-auto grid grid-cols-[repeat(auto-fit,minmax(min(9.5rem,100%),1fr))] gap-3 px-4 pt-4 pb-10 sm:flex sm:justify-center sm:px-6 lg:px-8 lg:pb-14">
         <Button asChild className="h-12 rounded-full px-3 font-semibold sm:min-w-52 sm:px-8">
           <Link href="/products?type=kuji">Shop Ichiban Kuji</Link>
         </Button>

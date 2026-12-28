@@ -169,6 +169,14 @@ describe('CartSummary tax display', () => {
     expect(screen.queryByText(/free shipping/i)).not.toBeInTheDocument();
   });
 
+  it('does not ask for the address again when the price check for it failed', () => {
+    renderWithProviders(<CartSummary summary={summary} isQuoteFailed />);
+
+    expect(screen.getByText('Not calculated yet')).toBeInTheDocument();
+    expect(screen.queryByText('Enter address')).not.toBeInTheDocument();
+    expect(screen.queryByText(/free shipping/i)).not.toBeInTheDocument();
+  });
+
   it('shows the distance to free shipping in the quote region', async () => {
     renderWithProviders(<CartSummary
       summary={summary}

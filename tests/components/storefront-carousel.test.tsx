@@ -95,7 +95,7 @@ describe('StorefrontCarousel', () => {
     expect(slide).toHaveClass('flex-[0_0_100%]');
     expect(slide?.className).not.toContain('lg:flex-[0_0_84%]');
     expect(link?.className).not.toContain('lg:opacity-68');
-    expect(link).toHaveClass('group/slide relative block w-full');
+    expect(link).toHaveClass('group/slide relative w-full');
     expect(link?.className).not.toContain('lg:max-w-6xl');
     expect(link?.className).not.toContain('lg:w-auto');
     expect(desktopLayout).toHaveClass('relative lg:flex lg:w-full lg:justify-center');

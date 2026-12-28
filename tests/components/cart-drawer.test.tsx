@@ -224,9 +224,10 @@ describe('CartDrawer', () => {
 
     expect(useCartStore.getState().items).toHaveLength(1);
     expect(screen.queryByTestId('cart-removed-line')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Remove .* from cart$/ })).toHaveFocus();
   });
 
-  it('clears the cart in one press', async () => {
+  it('clears the cart in one press, and Undo brings every line back in order', async () => {
     act(() => {
       useCartStore.setState({
         hasHydrated: true,
@@ -237,10 +238,44 @@ describe('CartDrawer', () => {
 
     renderWithProviders(<CartDrawerHarness />);
 
+    act(() => {
+      useCartStore.setState({
+        items: [
+          createCartItem({ id: 'line-a', product: { id: 'product-a', name: 'Alpha Figure', slug: 'alpha' } }),
+          createCartItem({ id: 'line-b', product: { id: 'product-b', name: 'Beta Plush', slug: 'beta' } }),
+        ],
+      });
+    });
+
     await userEvent.click(screen.getByRole('button', { name: 'Open cart' }));
     await userEvent.click(screen.getByRole('button', { name: 'Clear cart' }));
 
     expect(useCartStore.getState().items).toHaveLength(0);
+    expect(screen.getByTestId('cart-removed-line')).toHaveTextContent('Your cart was cleared.');
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(useCartStore.getState().items.map((item) => item.id)).toEqual(['line-a', 'line-b']);
+    expect(screen.getByRole('button', { name: 'Clear cart' })).toHaveFocus();
+  });
+
+  it('does not duplicate a product that was added again before Undo', async () => {
+    const product = { id: 'product-a', name: 'Alpha Figure', slug: 'alpha' };
+    act(() => {
+      useCartStore.setState({ hasHydrated: true, invalidItems: [], items: [createCartItem({ id: 'line-a', product })] });
+    });
+
+    renderWithProviders(<CartDrawerHarness />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open cart' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear cart' }));
+    act(() => {
+      useCartStore.setState({ items: [createCartItem({ id: 'line-a-again', product })] });
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(useCartStore.getState().items.map((item) => item.id)).toEqual(['line-a-again']);
   });
 
   it('shows a shipping and returns reminder for standard carts in the drawer', async () => {

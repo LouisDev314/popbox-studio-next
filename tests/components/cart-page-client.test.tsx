@@ -264,5 +264,6 @@ describe('CartPageClient', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
 
     expect(useCartStore.getState().items.map((item) => item.id)).toEqual(['line-a', 'line-b']);
+    expect(screen.getByRole('button', { name: 'Remove Alpha Figure from cart' })).toHaveFocus();
   });
 });

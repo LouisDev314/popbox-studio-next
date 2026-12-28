@@ -55,6 +55,11 @@ function clearCheckoutError(): void {
   useCheckoutUiStore.getState().clearCheckoutError();
 }
 
+export interface IRemovedCartLines {
+  invalidItems: ICartInvalidItem[];
+  lines: { index: number; item: ICartItem }[];
+}
+
 interface ICartStore {
   invalidItems: ICartInvalidItem[];
   items: ICartItem[];
@@ -68,8 +73,8 @@ interface ICartStore {
   ) => ICartActionResult;
   dismissMigrationNotice: () => void;
   removeItem: (cartItemId: string) => void;
-  /** Puts a just-removed line back where it was (the cart's Undo). */
-  restoreItem: (item: ICartItem, index: number) => void;
+  /** Puts just-removed lines back where they were (the cart's Undo), except those added again since. */
+  restoreLines: (removed: IRemovedCartLines) => void;
   removeInvalidItem: (cartItemId: string) => void;
   /** Takes bought items out of the cart. More of the same item, added after paying, stays. */
   removePurchasedLines: (lines: IPurchasedLine[]) => void;
@@ -247,20 +252,35 @@ export const useCartStore = create<ICartStore>()(
         }
       },
 
-      restoreItem: (item, index) => {
-        if (isCartInteractionLocked() || get().items.some((existing) => existing.id === item.id)) {
+      restoreLines: (removed) => {
+        if (isCartInteractionLocked()) {
           return;
         }
+
+        const cartKeys = new Set(get().items.map(getCartItemKey));
+        const missingLines = removed.lines.filter((line) => !cartKeys.has(getCartItemKey(line.item)));
 
         clearCheckoutError();
 
         set((state) => {
           const items = [...state.items];
-          items.splice(Math.min(Math.max(index, 0), items.length), 0, item);
-          return { items };
+          for (const line of missingLines) {
+            items.splice(Math.min(line.index, items.length), 0, line.item);
+          }
+
+          const invalidIds = new Set(state.invalidItems.map((item) => item.id));
+          return {
+            items,
+            invalidItems: [
+              ...state.invalidItems,
+              ...removed.invalidItems.filter((item) => !invalidIds.has(item.id)),
+            ],
+          };
         });
 
-        trackAddToCart(item.product, item.quantity, item.variant);
+        for (const { item } of missingLines) {
+          trackAddToCart(item.product, item.quantity, item.variant);
+        }
       },
 
       removeInvalidItem: (cartItemId) => {

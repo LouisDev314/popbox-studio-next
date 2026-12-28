@@ -18,6 +18,8 @@ interface ICartSummaryProps {
   actionLabel?: string;
   className?: string;
   heading?: string | null;
+  /** The address is filled in, but its price check failed. */
+  isQuoteFailed?: boolean;
   isQuotePending?: boolean;
   note?: ReactNode;
   quote?: CheckoutQuoteData | null;
@@ -130,6 +132,7 @@ function BackendQuoteTotals(props: {
 
 function getShippingLabel(params: {
   currency: string;
+  isQuoteFailed: boolean;
   quote: CheckoutQuoteData | null;
 }): string {
   if (params.quote) {
@@ -140,7 +143,7 @@ function getShippingLabel(params: {
     return formatPrice(params.quote.shippingCents, params.currency);
   }
 
-  return 'Enter address';
+  return params.isQuoteFailed ? 'Not calculated yet' : 'Enter address';
 }
 
 export function CartSummary(props: ICartSummaryProps) {
@@ -152,6 +155,7 @@ export function CartSummary(props: ICartSummaryProps) {
   const isQuoteLoading = Boolean(props.isQuotePending) && !quote;
   const shippingLabel = getShippingLabel({
     currency: props.summary.currency,
+    isQuoteFailed: Boolean(props.isQuoteFailed),
     quote,
   });
   const subtotalCents = quote?.subtotalCents ?? props.summary.subtotalCents;
@@ -200,7 +204,7 @@ export function CartSummary(props: ICartSummaryProps) {
           />
         ) : isQuoteLoading ? (
           <Skeleton className="h-11 rounded-2xl" />
-        ) : (
+        ) : props.isQuoteFailed ? null : (
           <FreeShippingStatus
             mode="generic"
             settings={shippingSettings.settings}
