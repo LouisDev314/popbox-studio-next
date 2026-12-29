@@ -38,6 +38,7 @@ import { adminOrderKeys } from '@/lib/admin-query-keys';
 import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminDetailSkeleton } from '@/components/admin/admin-skeletons';
 import { ADMIN_TEXT_LIMITS } from '@/utils/admin';
+import { getFriendlyErrorMessage } from '@/utils/api-errors';
 import { formatLocalDate } from '@/utils/store-date';
 
 const REVIEW_REASONS: Record<ShippingAddressReviewReason, string> = {
@@ -90,33 +91,12 @@ type OrderActionFeedback = {
 };
 
 function getResendConfirmationErrorMessage(error: AxiosError<IBaseApiResponse>): string {
-  const responseStatus = error.response?.status;
-  const responseMessage = error.response?.data?.message?.trim();
+  const isEmailDown = error.response?.status === HttpStatusCode.BadGateway
+    || error.response?.status === HttpStatusCode.ServiceUnavailable;
 
-  if (responseMessage) {
-    return responseMessage;
-  }
-
-  switch (responseStatus) {
-    case HttpStatusCode.NotFound:
-      return 'Order not found.';
-    case HttpStatusCode.Conflict:
-      return 'This order is not eligible for a confirmation email resend.';
-    case HttpStatusCode.UnprocessableEntity:
-      return 'This order is missing a valid customer email address.';
-    case HttpStatusCode.BadGateway:
-    case HttpStatusCode.ServiceUnavailable:
-      return 'Email delivery is temporarily unavailable. Please try again shortly.';
-    default:
-      return 'Failed to resend the confirmation email.';
-  }
-}
-
-function getAdminOrderActionErrorMessage(
-  error: AxiosError<IBaseApiResponse>,
-  fallbackMessage: string,
-): string {
-  return error.response?.data?.message?.trim() || fallbackMessage;
+  return getFriendlyErrorMessage(error, isEmailDown
+    ? 'Email delivery is temporarily unavailable. Please try again shortly.'
+    : 'Failed to resend the confirmation email.');
 }
 
 function getAdminOrderActionSuccessMessage(
@@ -127,15 +107,13 @@ function getAdminOrderActionSuccessMessage(
 }
 
 function getPaymentRecoveryErrorMessage(error: AxiosError<IBaseApiResponse>): string {
-  const responseMessage = error.response?.data?.message?.trim();
   const errorDetails = error.response?.data?.errors as IAdminPaymentRecoveryError | undefined;
 
-  if (responseMessage) return responseMessage;
   if (errorDetails?.code === 'ORDER_RECOVERY_IN_PROGRESS') {
     return 'This order is already being reconciled. Please retry shortly.';
   }
 
-  return 'Payment reconciliation failed. The order was not changed.';
+  return getFriendlyErrorMessage(error, 'Payment reconciliation failed. Refresh the page to check the order, then try again.');
 }
 
 function getPaymentRecoverySuccessFeedback(result: IAdminPaymentRecoveryResponse): OrderActionFeedback {
@@ -902,7 +880,7 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
       setIsCancelDialogOpen(false);
       setActionFeedback({
         type: 'error',
-        message: getAdminOrderActionErrorMessage(error, 'Failed to update order status.'),
+        message: getFriendlyErrorMessage(error, 'Failed to update order status.'),
       });
       // The order may have moved on, e.g. the customer paid while the dialog was open.
       void refreshOrderQueries();
@@ -920,7 +898,7 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
       setIsMarkDeliveredDialogOpen(false);
       setActionFeedback({
         type: 'error',
-        message: getAdminOrderActionErrorMessage(error, 'Failed to mark the order delivered.'),
+        message: getFriendlyErrorMessage(error, 'Failed to mark the order delivered.'),
       });
       void refreshOrderQueries();
     },
@@ -940,7 +918,7 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
       });
     },
     onError: (error) => {
-      setShipmentErrors({ form: getAdminOrderActionErrorMessage(error, 'Failed to update shipment.') });
+      setShipmentErrors({ form: getFriendlyErrorMessage(error, 'Failed to update shipment.') });
     },
   });
 
@@ -981,7 +959,7 @@ export default function AdminOrderDetailPageClient({ adminOrderId }: { adminOrde
       setActionFeedback({ type: 'success', message: 'Shipping address review recorded.' });
     },
     onError: (error) => setActionFeedback({
-      type: 'error', message: getAdminOrderActionErrorMessage(error, 'Failed to review shipping address.'),
+      type: 'error', message: getFriendlyErrorMessage(error, 'Failed to review shipping address.'),
     }),
   });
 

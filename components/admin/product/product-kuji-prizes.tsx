@@ -419,7 +419,7 @@ export function ProductKujiPrizes({ product }: { product: IAdminProductEditor })
       void queryClient.invalidateQueries({ queryKey: adminProductKeys.detail(product.id) });
       void queryClient.invalidateQueries({ queryKey: adminPrizeKeys.byProduct(product.id) });
 
-      showToast('error', error.response?.data?.message ?? 'Failed to save prize order.');
+      showToast('error', getFriendlyErrorMessage(error, 'Failed to save prize order.'));
     },
     onSettled: () => {
       prizeOrderRollbackRef.current = null;

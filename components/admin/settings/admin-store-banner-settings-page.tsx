@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
 import useCustomizeQuery from '@/hooks/use-customize-query';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import type { IStoreBannerSettings, IUpdateStoreBannerSettingsPayload } from '@/interfaces/settings';
 import { cn } from '@/lib/utils';
 import { getFriendlyErrorMessage } from '@/utils/api-errors';
@@ -171,20 +172,31 @@ export function AdminStoreBannerSettingsPage() {
     enabled: false,
     items: [],
   });
+  const [savedForm, setSavedForm] = useState(form);
   const [errors, setErrors] = useState<StoreBannerFormErrors>(emptyErrors);
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
+  const isDirty = JSON.stringify(form) !== JSON.stringify(savedForm);
+
+  useUnsavedChangesGuard(isDirty);
 
   const syncSettings = useCallback((settings: IStoreBannerSettings) => {
-    setForm(settingsToForm(settings));
+    const nextForm = settingsToForm(settings);
+
+    setForm(nextForm);
+    setSavedForm(nextForm);
     setErrors(emptyErrors());
     setRequestErrorMessage(null);
   }, []);
 
   const handleQuerySuccess = useCallback((response: { data: { data: IStoreBannerSettings } }) => {
-    syncSettings(response.data.data);
-  }, [syncSettings]);
+    // A refresh must not replace what the admin is typing.
+    if (!isDirty) {
+      syncSettings(response.data.data);
+    }
+  }, [isDirty, syncSettings]);
 
   const {
+    data: settingsRes,
     error: queryError,
     isError,
     isPending,
@@ -202,8 +214,10 @@ export function AdminStoreBannerSettingsPage() {
   >({
     mutationFn: MutationConfigs.updateAdminStoreBannerSettings,
     onSuccess: (response) => {
+      queryClient.setQueryData(STORE_BANNER_SETTINGS_QUERY_KEY, response);
       syncSettings(response.data.data);
       toast.success('Store banner settings saved.');
+      // Also drops a refresh that started before the save, whose answer would put the old banner back.
       void queryClient.invalidateQueries({ queryKey: STORE_BANNER_SETTINGS_QUERY_KEY });
     },
     onError: (error) => {
@@ -286,7 +300,7 @@ export function AdminStoreBannerSettingsPage() {
 
       {isPending ? (
         <StoreBannerSettingsSkeleton />
-      ) : isError ? (
+      ) : isError && !settingsRes ? (
         <ErrorAlert message={getFriendlyErrorMessage(queryError, 'Unable to load store banner settings. Please refresh and try again.')} />
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">

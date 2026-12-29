@@ -325,7 +325,7 @@ function collectValidationMessages(
   });
 }
 
-export function getFallbackApiErrorMessage(error: AxiosError): string {
+function getFallbackApiErrorMessage(error: AxiosError): string {
   if (isTimeoutAxiosError(error)) {
     return 'The request timed out. Please try again.';
   }
@@ -338,7 +338,7 @@ export function getFallbackApiErrorMessage(error: AxiosError): string {
     return 'The service is temporarily unavailable. Please try again.';
   }
 
-  return error.message.trim() || 'Request failed.';
+  return '';
 }
 
 export function isTimeoutAxiosError(error: AxiosError): boolean {
@@ -359,7 +359,7 @@ export function getApiErrorDetails(
   return {
     code: responseData?.code ?? status ?? HttpStatusCode.InternalServerError,
     message:
-      responseMessage
+      (responseMessage && !isTechnicalMessage(responseMessage) && responseMessage)
       || validationMessages[0]
       || getFallbackApiErrorMessage(error)
       || fallbackMessage,
@@ -370,7 +370,7 @@ export function getApiErrorDetails(
 
 /** Technical text that says nothing useful to a person, so the caller's own message is shown instead. */
 function isTechnicalMessage(message: string): boolean {
-  return /^(request failed with status code \d+|internal server error)$/i.test(message.trim());
+  return /^(request failed with status code \d+|internal server error|bad gateway|service unavailable)$/i.test(message.trim());
 }
 
 export function getFriendlyErrorMessage(
@@ -398,11 +398,7 @@ export function getFriendlyErrorMessage(
       return 'Network error. Please check your connection.';
     }
 
-    const fallbackApiMessage = getFallbackApiErrorMessage(error);
-
-    return isTechnicalMessage(fallbackApiMessage)
-      ? fallbackMessage
-      : fallbackApiMessage;
+    return getFallbackApiErrorMessage(error);
   }
 
   return fallbackMessage;

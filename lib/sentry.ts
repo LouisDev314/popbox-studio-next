@@ -7,6 +7,7 @@ const BROWSER_EXTENSION_OBJECT_NOT_FOUND_PATTERN =
 
 const SENSITIVE_QUERY_KEYS = new Set([
   'token',
+  'token_hash',
   'session_id',
   'key',
   'addressproof',
@@ -15,6 +16,8 @@ const SENSITIVE_QUERY_KEYS = new Set([
   'error',
   'error_code',
   'error_description',
+  // The admin order search takes a customer's name or email.
+  'search',
 ]);
 const SENSITIVE_HEADER_KEYS = new Set([
   'authorization',
@@ -23,7 +26,9 @@ const SENSITIVE_HEADER_KEYS = new Set([
   'x-goog-api-key',
   'idempotency-key',
   'x-storefront-proxy-secret',
+  'x-popbox-request-path',
 ]);
+const SENSITIVE_QUERY_VALUES = new RegExp(`((?:^|[?&])(?:${[...SENSITIVE_QUERY_KEYS].join('|')})=)[^&#\\s]+`, 'gi');
 const URL_SCHEME_PATTERN = /^[a-zA-Z][a-zA-Z\d+\-.]*:/;
 
 export const sentryEnabled = process.env.NODE_ENV === 'production';
@@ -96,6 +101,10 @@ function addFailedLinkContext<T extends Event>(event: T, originalException: unkn
   }
 }
 
+function maskQueryValues(text: string): string {
+  return text.replace(SENSITIVE_QUERY_VALUES, `$1${REDACTED_VALUE}`);
+}
+
 export function sanitizeSentryEvent<T extends Event>(event: T): T {
   let hasChanges = false;
   const nextEvent: T = { ...event };
@@ -118,11 +127,27 @@ export function sanitizeSentryEvent<T extends Event>(event: T): T {
       }
     }
 
-    if (typeof nextRequest.url === 'string' && /\/api\/v1\/checkout\/(?:quote|session)(?:[/?#]|$)/.test(nextRequest.url) && nextRequest.data !== undefined) {
+    // Cookies can open an account or a guest's order, and bodies hold what customers type.
+    if (nextRequest.cookies !== undefined || nextRequest.data !== undefined) {
+      delete nextRequest.cookies;
       delete nextRequest.data;
       hasChanges = true;
     }
+
+    if (typeof nextRequest.query_string === 'string') {
+      nextRequest.query_string = maskQueryValues(nextRequest.query_string);
+      hasChanges = true;
+    }
     nextEvent.request = nextRequest;
+  }
+
+  const nextjsContext = nextEvent.contexts?.nextjs;
+  if (typeof nextjsContext?.request_path === 'string') {
+    nextEvent.contexts = {
+      ...nextEvent.contexts,
+      nextjs: { ...nextjsContext, request_path: maskQueryValues(nextjsContext.request_path) },
+    };
+    hasChanges = true;
   }
 
   if (typeof nextEvent.transaction === 'string') {
@@ -155,11 +180,15 @@ export function sanitizeSentryEvent<T extends Event>(event: T): T {
   return hasChanges ? nextEvent : event;
 }
 
-export function sanitizeGoogleSpan<T extends { data?: Record<string, unknown>; description?: string }>(span: T): T {
+export function sanitizeSentrySpan<T extends { data?: Record<string, unknown>; description?: string }>(span: T): T {
   const data = span.data;
   if (data) {
     for (const field of ['url.full', 'url', 'http.url']) {
       if (typeof data[field] === 'string') data[field] = sanitizeUrlValue(data[field]);
+    }
+    // Private links are in several other fields, such as the request's target and headers.
+    for (const [field, value] of Object.entries(data)) {
+      if (typeof value === 'string') data[field] = maskQueryValues(value);
     }
   }
   if (typeof span.description === 'string' && /googleapis\.com|maps\.google/.test(span.description)) {

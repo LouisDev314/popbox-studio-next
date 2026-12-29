@@ -44,7 +44,8 @@ function createFallbackResponse(error: AxiosError): IBaseApiResponse<null> {
     status: 'error',
     code: (error.response?.status ?? HttpStatusCode.InternalServerError) as HttpStatusCode,
     success: false,
-    message: error.message.trim() || 'Request failed.',
+    // A gateway's error page says nothing useful to a person, so each screen shows its own message.
+    message: '',
     data: null,
   };
 }

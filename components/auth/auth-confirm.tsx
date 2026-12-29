@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -12,6 +13,7 @@ import { Spinner } from '@/components/ui/spinner';
 import type { AuthConfirmType, IAuthConfirmParams } from '@/lib/auth/confirm-link';
 import { createClient } from '@/lib/supabase/client';
 import { completeCustomerSignIn, CUSTOMER_SIGN_IN_FAILURE_MESSAGES } from '@/lib/auth/complete-sign-in';
+import { isAuthRateLimited, isAuthServiceFailure, TOO_MANY_ATTEMPTS_ERROR_MESSAGE } from '@/lib/auth/form-validation';
 
 // The Supabase Auth email buttons link here (see popbox-studio-node
 // src/services/notifications/auth-email-templates.ts) instead of the supabase.co verify URL.
@@ -42,6 +44,12 @@ const CONFIRM_COPY: Record<AuthConfirmType, { title: string; description: string
 };
 
 const INVALID_LINK_MESSAGE = 'This link is invalid or expired.';
+const UNREACHABLE_MESSAGE = 'We couldn’t reach the sign-in service. Your link may still work, so please try again.';
+
+function getVerifyErrorMessage(error: unknown): string {
+  if (isAuthRateLimited(error)) return TOO_MANY_ATTEMPTS_ERROR_MESSAGE;
+  return isAuthServiceFailure(error) ? UNREACHABLE_MESSAGE : INVALID_LINK_MESSAGE;
+}
 
 function InvalidLinkState({ type }: { type?: AuthConfirmType }) {
   const isPasswordLink = type === 'recovery';
@@ -64,12 +72,25 @@ export function AuthConfirmClient({ params }: { params: IAuthConfirmParams | nul
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState('');
   const [isAwaitingOtherEmail, setIsAwaitingOtherEmail] = useState(false);
+  // Set when the link worked but the account couldn't be opened. The link can't be used twice, so only that is retried.
+  const [verifiedUser, setVerifiedUser] = useState<User | null>(null);
 
   if (!params) {
     return <InvalidLinkState />;
   }
 
   const copy = CONFIRM_COPY[params.type];
+
+  const openAccount = async (user: User) => {
+    const failure = await completeCustomerSignIn(user, queryClient);
+    if (failure) {
+      setVerifiedUser(failure === 'unavailable' ? user : null);
+      setError(CUSTOMER_SIGN_IN_FAILURE_MESSAGES[failure]);
+      setIsPending(false);
+      return;
+    }
+    router.replace(params.next);
+  };
 
   const handleConfirm = async () => {
     if (isPending) {
@@ -78,13 +99,18 @@ export function AuthConfirmClient({ params }: { params: IAuthConfirmParams | nul
 
     setIsPending(true);
     setError('');
+    if (verifiedUser) {
+      await openAccount(verifiedUser);
+      return;
+    }
+
     const { data, error: verifyError } = await createClient().auth.verifyOtp({
       token_hash: params.tokenHash,
       type: params.type,
     });
 
     if (verifyError) {
-      setError(INVALID_LINK_MESSAGE);
+      setError(getVerifyErrorMessage(verifyError));
       setIsPending(false);
       return;
     }
@@ -106,13 +132,7 @@ export function AuthConfirmClient({ params }: { params: IAuthConfirmParams | nul
       return;
     }
 
-    const failure = await completeCustomerSignIn(data.session.user, queryClient);
-    if (failure) {
-      setError(CUSTOMER_SIGN_IN_FAILURE_MESSAGES[failure]);
-      setIsPending(false);
-      return;
-    }
-    router.replace(params.next);
+    await openAccount(data.session.user);
   };
 
   if (isAwaitingOtherEmail) {

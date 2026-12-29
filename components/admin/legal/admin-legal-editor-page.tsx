@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
+import type { AxiosResponse } from 'axios';
 import { ArrowLeft, History, Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,7 @@ import QueryConfigs from '@/configs/api/query-config';
 import MutationConfigs from '@/configs/api/mutation-config';
 import useCustomizeQuery from '@/hooks/use-customize-query';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
+import type { IBaseApiResponse } from '@/interfaces/api-response';
 import type {
   AdminLegalType,
   IAdminFaqCreate,
@@ -29,6 +31,7 @@ import { cn } from '@/lib/utils';
 import { AdminLoadError } from '@/components/admin/admin-load-error';
 import { AdminDetailSkeleton } from '@/components/admin/admin-skeletons';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import { LEAVE_MESSAGE } from '@/lib/unsaved-changes';
 import { getFriendlyErrorMessage } from '@/utils/api-errors';
 import { ADMIN_TEXT_LIMITS } from '@/utils/admin';
 import { formatLocalDate } from '@/utils/store-date';
@@ -292,7 +295,7 @@ function AdminFaqEditor() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'legal'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'legal', 'faq'] });
-      startCreatingNewItem();
+      openForm();
       toast.success('FAQ item created.');
     },
     onError: handleSaveError,
@@ -303,7 +306,15 @@ function AdminFaqEditor() {
     { id: string; data: IAdminFaqUpdate }
   >({
     mutationFn: MutationConfigs.updateAdminFaqItem,
-    onSuccess: () => {
+    onSuccess: (response) => {
+      const savedItem = response.data.data;
+      queryClient.setQueryData<AxiosResponse<IBaseApiResponse<IAdminFaqListResponse>>>(['admin', 'legal', 'faq'], (current) => current && {
+        ...current,
+        data: {
+          ...current.data,
+          data: { items: current.data.data.items.map((item) => (item.id === savedItem.id ? savedItem : item)) },
+        },
+      });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'legal'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'legal', 'faq'] });
       toast.success('FAQ item saved.');
@@ -314,7 +325,9 @@ function AdminFaqEditor() {
   const isCreatingNewItem = editingItemId === null;
   const selectedItem = faqItems.find((item) => item.id === editingItemId);
 
-  useUnsavedChangesGuard(hasFaqChanges(formState, selectedItem));
+  const isDirty = hasFaqChanges(formState, selectedItem);
+
+  useUnsavedChangesGuard(isDirty);
 
   function handleSaveError(error: unknown) {
     setSaveError(getFriendlyErrorMessage(error, 'This FAQ item could not be saved. Please try again.'));
@@ -330,18 +343,18 @@ function AdminFaqEditor() {
     });
   }
 
-  function startCreatingNewItem() {
-    setEditingItemId(null);
+  function openForm(item?: IAdminFaqItem) {
+    setEditingItemId(item?.id ?? null);
     setSaveError(null);
-    setFormState(createDefaultFaqFormState());
+    setFormState(item ? getFaqFormState(item) : createDefaultFaqFormState());
     focusFaqForm();
   }
 
-  function startEditingItem(item: IAdminFaqItem) {
-    setEditingItemId(item.id);
-    setSaveError(null);
-    setFormState(getFaqFormState(item));
-    focusFaqForm();
+  /** Opens another item, or a blank one, in the same form. */
+  function switchForm(item?: IAdminFaqItem) {
+    if (!isDirty || window.confirm(LEAVE_MESSAGE)) {
+      openForm(item);
+    }
   }
 
   function handleSubmit() {
@@ -421,7 +434,7 @@ function AdminFaqEditor() {
         </div>
       </div>
 
-      {isError ? (
+      {isError && !data ? (
         <div className="mt-8 rounded-xl bg-destructive/5 py-16 text-center">
           <p className="font-medium text-destructive">
             Failed to load FAQ items. Please try again.
@@ -437,7 +450,7 @@ function AdminFaqEditor() {
                   Published items appear on the storefront FAQ page in sort order.
                 </p>
               </div>
-              <Button type="button" variant="outline" onClick={startCreatingNewItem}>
+              <Button type="button" variant="outline" onClick={() => switchForm()}>
                 <Plus className="mr-2 h-4 w-4" />
                 New FAQ Item
               </Button>
@@ -487,7 +500,7 @@ function AdminFaqEditor() {
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          <Button type="button" variant="outline" size="sm" onClick={() => startEditingItem(item)}>
+                          <Button type="button" variant="outline" size="sm" onClick={() => switchForm(item)}>
                             <Pencil className="mr-2 h-3.5 w-3.5" />
                             Edit
                           </Button>
@@ -529,7 +542,7 @@ function AdminFaqEditor() {
                   </p>
                 </div>
                 {!isCreatingNewItem ? (
-                  <Button type="button" variant="outline" onClick={startCreatingNewItem}>
+                  <Button type="button" variant="outline" onClick={() => switchForm()}>
                     Create New Instead
                   </Button>
                 ) : null}

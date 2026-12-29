@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AxiosError, AxiosHeaders } from 'axios';
@@ -6,6 +6,7 @@ import MutationConfigs from '@/configs/api/mutation-config';
 import QueryConfigs from '@/configs/api/query-config';
 import { AdminStoreBannerSettingsPage } from '@/components/admin/settings/admin-store-banner-settings-page';
 import type { IStoreBannerItem, IStoreBannerSettings } from '@/interfaces/settings';
+import { createApiError as createRejectedRequest } from '../api-error';
 import { renderWithProviders } from '../test-utils';
 
 const toastSuccess = vi.fn();
@@ -80,6 +81,13 @@ function createApiError(message = 'Request failed with status code 500') {
   });
 }
 
+/** Whether closing the tab now would ask first. */
+function asksBeforeLeaving() {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
 describe('AdminStoreBannerSettingsPage', () => {
   beforeEach(() => {
     toastSuccess.mockReset();
@@ -122,6 +130,59 @@ describe('AdminStoreBannerSettingsPage', () => {
     expect(screen.queryByLabelText('Link label')).not.toBeInTheDocument();
     expect(screen.getAllByLabelText('Link href')[0]).toHaveValue('/first');
     expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('keeps unsaved edits when the settings are refreshed, and asks before losing them', async () => {
+    const { queryClient } = renderWithProviders(<AdminStoreBannerSettingsPage />);
+    const message = await screen.findByLabelText('Message');
+    expect(asksBeforeLeaving()).toBe(false);
+
+    await userEvent.type(message, ' Ends Sunday.');
+    expect(asksBeforeLeaving()).toBe(true);
+
+    await act(() => queryClient.refetchQueries());
+    expect(message).toHaveValue('Free shipping across Canada this weekend. Ends Sunday.');
+
+    vi.mocked(QueryConfigs.fetchAdminStoreBannerSettings).mockRejectedValue(createRejectedRequest(429, null, 'Too many requests.'));
+    await act(() => queryClient.refetchQueries());
+    expect(screen.getByLabelText('Message')).toHaveValue('Free shipping across Canada this weekend. Ends Sunday.');
+
+    vi.mocked(MutationConfigs.updateAdminStoreBannerSettings).mockResolvedValueOnce(
+      createApiResponse(createStoreBannerSettings({
+        items: [createStoreBannerItem({ message: 'Free shipping across Canada this weekend. Ends Sunday.' })],
+      })),
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Save store banner/i }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Store banner settings saved.'));
+    expect(screen.getByLabelText('Message')).toHaveValue('Free shipping across Canada this weekend. Ends Sunday.');
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
+  it('keeps the saved banner when an older refresh answers after the save', async () => {
+    const { queryClient } = renderWithProviders(<AdminStoreBannerSettingsPage />);
+    const message = await screen.findByLabelText('Message');
+    const saved = createApiResponse(createStoreBannerSettings({
+      items: [createStoreBannerItem({ message: 'Free shipping across Canada this weekend. Ends Sunday.' })],
+    }));
+    let answerOldRefresh = () => {};
+    vi.mocked(QueryConfigs.fetchAdminStoreBannerSettings)
+      .mockReturnValueOnce(new Promise((resolve) => {
+        answerOldRefresh = () => resolve(createApiResponse(createStoreBannerSettings()));
+      }))
+      .mockResolvedValue(saved);
+    vi.mocked(MutationConfigs.updateAdminStoreBannerSettings).mockResolvedValueOnce(saved);
+
+    act(() => void queryClient.refetchQueries());
+    await userEvent.type(message, ' Ends Sunday.');
+    await userEvent.click(screen.getByRole('button', { name: /Save store banner/i }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Store banner settings saved.'));
+    await act(async () => {
+      answerOldRefresh();
+      await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+
+    expect(screen.getByLabelText('Message')).toHaveValue('Free shipping across Canada this weekend. Ends Sunday.');
   });
 
   it('adds a new banner item', async () => {

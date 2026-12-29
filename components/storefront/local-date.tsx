@@ -17,8 +17,11 @@ type LocalDateProps = {
 
 /**
  * Renders a timestamp in the customer's own time zone. The server and the
- * hydration pass render store time (identical text, no mismatch); the browser
- * then re-renders with local time.
+ * hydration pass render store time; the browser then re-renders with local time.
+ *
+ * The browser's store time can differ from the server's: Safari words it
+ * differently, and either side can have older clock-change rules. That mismatch
+ * is allowed, and the key makes React replace the server's text.
  */
 export function LocalDate({ value, withTime = false, fallback = '' }: LocalDateProps) {
   const isBrowser = useSyncExternalStore(
@@ -33,5 +36,9 @@ export function LocalDate({ value, withTime = false, fallback = '' }: LocalDateP
       ? formatStoreDateTime(value)
       : formatStoreDate(value);
 
-  return text ?? fallback;
+  return (
+    <span key={isBrowser ? 'local' : 'store'} suppressHydrationWarning>
+      {text ?? fallback}
+    </span>
+  );
 }

@@ -117,6 +117,49 @@ describe('AuthConfirmClient', () => {
     expect(navigationMocks.replace).not.toHaveBeenCalled();
   });
 
+  it('keeps the button when the sign-in service could not be reached, because the link still works', async () => {
+    const user = userEvent.setup();
+    authMocks.verifyOtp.mockResolvedValueOnce({
+      data: { session: null, user: null },
+      error: { name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 },
+    });
+    render(<AuthConfirmClient params={linkParams()} />);
+
+    await user.click(screen.getByRole('button', { name: 'Confirm Email' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your link may still work, so please try again.');
+    expect(screen.queryByText('This link is invalid or expired.')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Confirm Email' }));
+    await waitFor(() => expect(navigationMocks.replace).toHaveBeenCalledWith('/account/orders'));
+  });
+
+  it('retries only the account step after the link was used, because the link works once', async () => {
+    const user = userEvent.setup();
+    queryMocks.fetchQuery.mockRejectedValueOnce(new Error('Network Error'));
+    render(<AuthConfirmClient params={linkParams()} />);
+
+    await user.click(screen.getByRole('button', { name: 'Confirm Email' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not open your account right now. Please try again.');
+
+    await user.click(screen.getByRole('button', { name: 'Confirm Email' }));
+    await waitFor(() => expect(navigationMocks.replace).toHaveBeenCalledWith('/account/orders'));
+    expect(authMocks.verifyOtp).toHaveBeenCalledOnce();
+  });
+
+  it('asks the customer to wait after too many attempts, and keeps the button', async () => {
+    const user = userEvent.setup();
+    authMocks.verifyOtp.mockResolvedValue({
+      data: { session: null, user: null },
+      error: { code: 'over_request_rate_limit', message: 'Request rate limit reached', status: 429 },
+    });
+    render(<AuthConfirmClient params={linkParams()} />);
+
+    await user.click(screen.getByRole('button', { name: 'Confirm Email' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts. Please wait a moment and try again.');
+    expect(screen.getByRole('button', { name: 'Confirm Email' })).toBeEnabled();
+  });
+
   it('asks for the second link when a secure email change is half confirmed', async () => {
     const user = userEvent.setup();
     authMocks.verifyOtp.mockResolvedValue({ data: { session: null, user: null }, error: null });

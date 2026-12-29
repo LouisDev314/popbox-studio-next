@@ -1,11 +1,13 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProductKujiPrizes } from '@/components/admin/product/product-kuji-prizes';
 import type { IAdminProductEditor, IKujiPrize } from '@/interfaces/product';
+import { createApiError } from '@/tests/api-error';
 import { renderWithProviders } from '@/tests/test-utils';
 
 const mutation = vi.hoisted(() => vi.fn());
+const mutationErrors = vi.hoisted(() => [] as Array<((error: unknown) => void) | undefined>);
 
 const prize: IKujiPrize = vi.hoisted(() => ({
   id: '22222222-2222-4222-8222-222222222222',
@@ -28,10 +30,10 @@ vi.mock('@/hooks/use-customize-query', () => ({
 }));
 
 vi.mock('@/hooks/use-customize-mutation', () => ({
-  default: () => ({
-    mutation,
-    isPending: false,
-  }),
+  default: ({ onError }: { onError?: (error: unknown) => void }) => {
+    mutationErrors.push(onError);
+    return { mutation, isPending: false };
+  },
 }));
 
 const product: IAdminProductEditor = {
@@ -59,6 +61,7 @@ const product: IAdminProductEditor = {
 describe('ProductKujiPrizes', () => {
   beforeEach(() => {
     mutation.mockReset();
+    mutationErrors.length = 0;
   });
 
   afterEach(() => {
@@ -70,6 +73,15 @@ describe('ProductKujiPrizes', () => {
 
     expect(screen.getByRole('button', { name: 'Edit prize A' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Delete prize A' })).toBeVisible();
+  });
+
+  it('says in plain words that a prize order was not saved', () => {
+    renderWithProviders(<ProductKujiPrizes product={product} />);
+
+    // Saving the order is the last of the component's requests.
+    act(() => mutationErrors.at(-1)?.(createApiError(503, null, 'Request failed with status code 503')));
+
+    expect(screen.getByText('Failed to save prize order.')).toBeInTheDocument();
   });
 
   it('does not delete a prize when the confirmation is cancelled', () => {

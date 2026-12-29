@@ -304,7 +304,7 @@ describe('guest order pages', () => {
     expect(screen.getByText('Order delivered')).toBeInTheDocument();
     expect(screen.getByText(/^Your order has been delivered\. If anything is missing/)).toBeInTheDocument();
     expect(screen.queryByText(/^Your order will be processed/)).not.toBeInTheDocument();
-    expect(screen.getByText('Delivered Jan 3, 2026')).toBeInTheDocument();
+    expect(screen.getByText('Jan 3, 2026').closest('p')).toHaveTextContent('Delivered Jan 3, 2026');
   });
 
   it('links shipped guest orders to the carrier tracking page, https only', async () => {

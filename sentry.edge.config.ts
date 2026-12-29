@@ -4,6 +4,7 @@ import {
   getServerSentryDsn,
   sanitizeBreadcrumb,
   sanitizeSentryEvent,
+  sanitizeSentrySpan,
   sentryEnabled,
   sentryTracesSampleRate,
 } from '@/lib/sentry';
@@ -16,4 +17,5 @@ Sentry.init({
   beforeSend: filterAndSanitizeSentryEvent,
   beforeSendTransaction: sanitizeSentryEvent,
   beforeBreadcrumb: sanitizeBreadcrumb,
+  beforeSendSpan: sanitizeSentrySpan,
 });

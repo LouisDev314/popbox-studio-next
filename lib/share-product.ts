@@ -7,6 +7,7 @@ interface IShareProductInput {
 type TShareProductResult =
   | { status: 'shared' }
   | { status: 'copied' }
+  | { status: 'cancelled' }
   | { status: 'failed' };
 
 function getShareText(title: string, description?: string | null) {
@@ -38,8 +39,9 @@ export async function shareProduct({ title, description, url }: IShareProductInp
 
       return { status: 'copied' };
     }
-  } catch {
-    return { status: 'failed' };
+  } catch (error) {
+    // Closing the share sheet is a choice, not a failure.
+    return { status: error instanceof DOMException && error.name === 'AbortError' ? 'cancelled' : 'failed' };
   }
 
   return { status: 'failed' };

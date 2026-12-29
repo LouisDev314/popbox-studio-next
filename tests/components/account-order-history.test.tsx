@@ -228,7 +228,7 @@ describe('account order detail', () => {
     renderWithQueryClient(<OrderDetail order={order} />);
 
     expect(screen.getByText('Delivered', { selector: '[data-slot="badge"]' })).toBeInTheDocument();
-    expect(screen.getByText(/^Delivered Jul 16, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/^Delivered/, { selector: 'p' })).toHaveTextContent(/^Delivered Jul 16, 2026/);
     expect(screen.getByText(deliveredBy)).toBeInTheDocument();
     expect(screen.queryByText('Carrier pending')).not.toBeInTheDocument();
   });

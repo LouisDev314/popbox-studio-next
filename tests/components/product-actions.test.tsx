@@ -294,6 +294,21 @@ describe('ProductActions', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Please copy the URL from your browser.');
   });
 
+  it('stays quiet when the shopper closes the share sheet', async () => {
+    const share = vi.fn().mockRejectedValue(new DOMException('Share canceled', 'AbortError'));
+    const writeText = vi.fn();
+
+    mockNavigatorShare(share);
+    mockNavigatorClipboard(writeText);
+    renderWithProviders(<ProductActions product={createProduct()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /share product/i }));
+
+    expect(share).toHaveBeenCalledOnce();
+    expect(writeText).not.toHaveBeenCalled();
+    expect(screen.queryByText('Product not shared')).not.toBeInTheDocument();
+  });
+
   it('disables the action buttons during their guarded interaction window', async () => {
     vi.useFakeTimers();
     renderWithProviders(<ProductActions product={createProduct()} />);

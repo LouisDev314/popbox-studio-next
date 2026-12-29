@@ -489,6 +489,17 @@ describe('AdminOrderDetailPageClient', () => {
     expect(screen.queryAllByText('The confirmation email hasn’t been sent.')).toHaveLength(shown ? 1 : 0);
   });
 
+  it('says in plain words that the email service is down', async () => {
+    vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(createResponse(createOrder()));
+    vi.spyOn(MutationConfigs, 'resendAdminOrderConfirmation').mockRejectedValue(createApiError(502, null, 'Bad gateway'));
+    renderWithProviders(<AdminOrderDetailPageClient adminOrderId="order-1" />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resend confirmation email' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email delivery is temporarily unavailable. Please try again shortly.');
+    expect(screen.queryByText('Bad gateway')).not.toBeInTheDocument();
+  });
+
   it('only offers the confirmation email for paid orders', async () => {
     vi.spyOn(QueryConfigs, 'fetchAdminOrder').mockResolvedValue(
       createResponse(createOrder({ status: 'cancelled', paidAt: null })),

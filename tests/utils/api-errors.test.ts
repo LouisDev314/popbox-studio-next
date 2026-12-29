@@ -7,6 +7,7 @@ import {
   getFriendlyErrorMessage,
   getAccountApiErrorCode,
   getApiErrorCode,
+  getApiErrorDetails,
   getApiErrorNumber,
 } from '@/utils/api-errors';
 
@@ -78,6 +79,29 @@ describe('getFriendlyErrorMessage', () => {
     const error = new AxiosError('Network Error');
 
     expect(getFriendlyErrorMessage(error)).toBe('Network error. Please check your connection.');
+  });
+});
+
+describe('getApiErrorDetails', () => {
+  it.each(['Request failed with status code 503', 'Internal server error', 'Service unavailable', 'Bad gateway', ''])(
+    'says the service is down instead of "%s"',
+    (message) => {
+      const error = createAxiosError({ code: 503, success: false, message }, 503);
+
+      expect(getApiErrorDetails(error).message).toBe('The service is temporarily unavailable. Please try again.');
+    },
+  );
+
+  it('uses the page’s own message for a refusal without a reason', () => {
+    const error = createAxiosError({ code: 413, success: false, message: '' }, 413, 'Request failed with status code 413');
+
+    expect(getApiErrorDetails(error, 'Your message could not be sent.').message).toBe('Your message could not be sent.');
+  });
+
+  it('keeps the reason the backend gave', () => {
+    const error = createAxiosError({ code: 409, success: false, message: 'This order was already refunded.' }, 409);
+
+    expect(getApiErrorDetails(error).message).toBe('This order was already refunded.');
   });
 });
 

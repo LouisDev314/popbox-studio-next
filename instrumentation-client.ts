@@ -3,8 +3,8 @@ import {
   filterAndSanitizeSentryEvent,
   getClientSentryDsn,
   sanitizeBreadcrumb,
-  sanitizeGoogleSpan,
   sanitizeSentryEvent,
+  sanitizeSentrySpan,
   sentryEnabled,
   sentryTracesSampleRate,
 } from '@/lib/sentry';
@@ -18,7 +18,7 @@ Sentry.init({
   beforeSend: filterAndSanitizeSentryEvent,
   beforeSendTransaction: sanitizeSentryEvent,
   beforeBreadcrumb: sanitizeBreadcrumb,
-  beforeSendSpan: sanitizeGoogleSpan,
+  beforeSendSpan: sanitizeSentrySpan,
 });
 
 // Must run before the Next.js router starts listening for the Back button.

@@ -2,6 +2,7 @@ import * as z from 'zod';
 
 export const SIGN_IN_CREDENTIAL_ERROR_MESSAGE = 'Incorrect email or password.';
 export const SIGN_IN_AVAILABILITY_ERROR_MESSAGE = 'Unable to sign in right now. Please try again.';
+export const TOO_MANY_ATTEMPTS_ERROR_MESSAGE = 'Too many attempts. Please wait a moment and try again.';
 export const PASSWORD_RESET_AVAILABILITY_ERROR_MESSAGE = 'Unable to send a reset link right now. Please try again.';
 
 export const emailSchema = z
@@ -85,9 +86,15 @@ export function isAuthServiceFailure(error: unknown): boolean {
     || message.includes('network request failed');
 }
 
+export function isAuthRateLimited(error: unknown): boolean {
+  const { code, message, status } = getAuthErrorDetails(error);
+
+  return status === 429 || code.includes('rate_limit') || message.includes('rate limit');
+}
+
 // Auth errors are normalized in one boundary so provider-specific details never leak into the UI.
 export function getCustomerAuthErrorMessage(error: unknown, context: AuthErrorContext): string {
-  const { code, message, status } = getAuthErrorDetails(error);
+  const { code, message } = getAuthErrorDetails(error);
 
   if (context === 'signIn') {
     return isAuthServiceFailure(error)
@@ -95,8 +102,8 @@ export function getCustomerAuthErrorMessage(error: unknown, context: AuthErrorCo
       : SIGN_IN_CREDENTIAL_ERROR_MESSAGE;
   }
 
-  if (status === 429 || code.includes('rate_limit') || message.includes('rate limit')) {
-    return 'Too many attempts. Please wait a moment and try again.';
+  if (isAuthRateLimited(error)) {
+    return TOO_MANY_ATTEMPTS_ERROR_MESSAGE;
   }
 
   if (code === 'email_not_confirmed' || message.includes('email not confirmed')) {

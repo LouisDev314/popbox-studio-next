@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -71,6 +71,55 @@ describe('AdminLegalEditorPage', () => {
     await waitFor(() => expect(route.push).toHaveBeenCalledWith('/admin/legal'));
     expect(update).toHaveBeenCalledTimes(2);
     expect(toastMocks.success).toHaveBeenCalledOnce();
+  });
+
+  it('keeps an unsaved FAQ answer when the list cannot be refreshed or another item is opened by mistake', async () => {
+    route.type = 'faq';
+    const fetchItems = vi.spyOn(QueryConfigs, 'fetchAdminFaqItems').mockResolvedValue(response({
+      items: [faqItem, { ...faqItem, id: 'faq-2', question: 'Do you ship abroad?', answer: 'Not yet.', sortOrder: 1 }],
+    }));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { queryClient } = renderWithProviders(<AdminLegalEditorPage />);
+
+    const [editFirst, editSecond] = await screen.findAllByRole('button', { name: 'Edit' });
+    await userEvent.click(editFirst!);
+    await waitFor(() => expect(screen.getByLabelText('Question')).toHaveFocus());
+    await userEvent.type(screen.getByLabelText('Answer'), ' Really.');
+
+    fetchItems.mockRejectedValue(createApiError(429, null, 'Too many requests.'));
+    await act(() => queryClient.refetchQueries());
+    expect(screen.getByLabelText('Answer')).toHaveValue('Soon. Really.');
+
+    await userEvent.click(editSecond!);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText('Answer')).toHaveValue('Soon. Really.');
+
+    confirm.mockReturnValue(true);
+    await userEvent.click(editSecond!);
+    expect(screen.getByLabelText('Answer')).toHaveValue('Not yet.');
+  });
+
+  it('does not ask about unsaved changes once an FAQ item is saved, even while the list is still loading', async () => {
+    route.type = 'faq';
+    vi.spyOn(QueryConfigs, 'fetchAdminFaqItems')
+      .mockResolvedValueOnce(response({
+        items: [faqItem, { ...faqItem, id: 'faq-2', question: 'Do you ship abroad?', answer: 'Not yet.', sortOrder: 1 }],
+      }))
+      .mockReturnValue(new Promise(() => {}));
+    vi.spyOn(MutationConfigs, 'updateAdminFaqItem').mockResolvedValue(response({ ...faqItem, answer: 'Soon. Really.' }));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderWithProviders(<AdminLegalEditorPage />);
+
+    const [editFirst, editSecond] = await screen.findAllByRole('button', { name: 'Edit' });
+    await userEvent.click(editFirst!);
+    await waitFor(() => expect(screen.getByLabelText('Question')).toHaveFocus());
+    await userEvent.type(screen.getByLabelText('Answer'), ' Really.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save FAQ Item' }));
+    await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith('FAQ item saved.'));
+
+    await userEvent.click(editSecond!);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Answer')).toHaveValue('Not yet.');
   });
 
   it('says why an FAQ item could not be saved or unpublished', async () => {

@@ -29,6 +29,21 @@ function rejectStatus(config: InternalAxiosRequestConfig, status: number): never
   );
 }
 
+it('leaves the message to the screen when a gateway answers with an error page', async () => {
+  const client = axios.create();
+  responseInterceptor(client);
+  const adapter = async (config: InternalAxiosRequestConfig) => {
+    throw new AxiosError('Request failed with status code 503', undefined, config, undefined, {
+      ...response(config, 503),
+      data: '<html>503 Service Temporarily Unavailable</html>',
+    });
+  };
+
+  await expect(client.get('/api/v1/contact', { adapter })).rejects.toMatchObject({
+    response: { data: { code: 503, success: false, message: '' } },
+  });
+});
+
 describe('admin response authentication interceptor', () => {
   beforeEach(() => {
     adminAuthMocks.getAdminAccessToken.mockReset();

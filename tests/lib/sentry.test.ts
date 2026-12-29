@@ -1,6 +1,6 @@
 import type { Event } from '@sentry/nextjs';
 import { describe, expect, it } from 'vitest';
-import { filterAndSanitizeSentryEvent, sanitizeSentryEvent } from '@/lib/sentry';
+import { filterAndSanitizeSentryEvent, sanitizeSentryEvent, sanitizeSentrySpan } from '@/lib/sentry';
 
 const ignoredMessage = 'Non-Error promise rejection captured with value: Object Not Found Matching Id:5, MethodName:update, ParamCount:4';
 
@@ -120,6 +120,7 @@ describe('filterAndSanitizeSentryEvent', () => {
       'user-agent': 'browser',
       'x-storefront-proxy-secret': 'gateway-secret',
       'Idempotency-Key': 'checkout-key',
+      'x-popbox-request-path': '/orders/PBX-1?token=private',
       Referer: 'https://www.popboxstudio.com/checkout/success?session_id=cs_1',
     };
 
@@ -127,7 +128,53 @@ describe('filterAndSanitizeSentryEvent', () => {
       'user-agent': 'browser',
       'x-storefront-proxy-secret': '[REDACTED]',
       'Idempotency-Key': '[REDACTED]',
+      'x-popbox-request-path': '[REDACTED]',
       Referer: 'https://www.popboxstudio.com/checkout/success?session_id=%5BREDACTED%5D',
+    });
+  });
+
+  it('never sends cookies or what a customer typed', () => {
+    const request = {
+      url: 'https://www.popboxstudio.com/contact',
+      cookies: { 'guest_order_session_PBX-1': 'private' },
+      data: { name: 'Ada Lovelace', message: 'Where is my order?' },
+    };
+
+    expect(sanitizeSentryEvent({ request }).request).toEqual({ url: 'https://www.popboxstudio.com/contact' });
+    expect(filterAndSanitizeSentryEvent({ request })?.request).toEqual({ url: 'https://www.popboxstudio.com/contact' });
+  });
+
+  it('masks what the store team searched for and one-time sign-in codes, wherever the server SDK puts the address', () => {
+    const event = sanitizeSentryEvent({
+      request: { query_string: 'search=ada%40example.com&status=paid' },
+      contexts: { nextjs: { request_path: '/auth/callback?code=private&next=%2Faccount', router_kind: 'App Router' } },
+    });
+
+    expect(event.request?.query_string).toBe('search=[REDACTED]&status=paid');
+    expect(event.contexts?.nextjs).toEqual({
+      request_path: '/auth/callback?code=[REDACTED]&next=%2Faccount',
+      router_kind: 'App Router',
+    });
+  });
+
+  it('masks private links in every field of a request sample', () => {
+    const span = sanitizeSentrySpan({
+      description: 'GET /orders/[publicId]',
+      data: {
+        'http.target': '/orders/PBX-1?token=private&from=email',
+        'http.query': 'token_hash=private&type=email',
+        'url.query': '?search=ada%40example.com&page=2',
+        'http.request.header.referer': 'https://www.popboxstudio.com/checkout/success?session_id=private',
+        'http.response.status_code': 200,
+      },
+    });
+
+    expect(span.data).toEqual({
+      'http.target': '/orders/PBX-1?token=[REDACTED]&from=email',
+      'http.query': 'token_hash=[REDACTED]&type=email',
+      'url.query': '?search=[REDACTED]&page=2',
+      'http.request.header.referer': 'https://www.popboxstudio.com/checkout/success?session_id=[REDACTED]',
+      'http.response.status_code': 200,
     });
   });
 

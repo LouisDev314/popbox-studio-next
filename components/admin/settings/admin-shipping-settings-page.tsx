@@ -9,6 +9,7 @@ import MutationConfigs from '@/configs/api/mutation-config';
 import useCustomizeQuery from '@/hooks/use-customize-query';
 import useCustomizeMutation from '@/hooks/use-customize-mutation';
 import { PUBLIC_SHIPPING_SETTINGS_QUERY_KEY } from '@/hooks/use-public-shipping-settings';
+import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { Button } from '@/components/ui/button';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { Input } from '@/components/ui/input';
@@ -127,6 +128,9 @@ export function AdminShippingSettingsPage() {
   const [errors, setErrors] = useState<ShippingFormErrors>({});
   const [currentPolicy, setCurrentPolicy] = useState<IShippingSettings | null>(null);
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
+  const isDirty = currentPolicy !== null && JSON.stringify(form) !== JSON.stringify(settingsToForm(currentPolicy));
+
+  useUnsavedChangesGuard(isDirty);
 
   const syncSettings = useCallback((nextSettings: IShippingSettings) => {
     setForm(settingsToForm(nextSettings));
@@ -136,15 +140,21 @@ export function AdminShippingSettingsPage() {
   }, []);
 
   const handleQuerySuccess = useCallback((response: { data: { data: IShippingSettings } }) => {
+    // A refresh must not replace what the admin is typing.
+    if (isDirty) {
+      return;
+    }
+
     if (!isValidShippingSettings(response.data.data)) {
       setRequestErrorMessage('Shipping settings are invalid. Please refresh or contact support.');
       return;
     }
 
     syncSettings(response.data.data);
-  }, [syncSettings]);
+  }, [isDirty, syncSettings]);
 
   const {
+    data: settingsRes,
     error: queryError,
     isError,
     isPending,
@@ -162,10 +172,10 @@ export function AdminShippingSettingsPage() {
   >({
     mutationFn: MutationConfigs.updateAdminShippingSettings,
     onSuccess: (response) => {
-      const savedSettings = response.data.data;
-
-      syncSettings(savedSettings);
+      queryClient.setQueryData(SHIPPING_SETTINGS_QUERY_KEY, response);
+      syncSettings(response.data.data);
       toast.success('Shipping settings saved.');
+      // Also drops a refresh that started before the save, whose answer would put the old values back.
       void queryClient.invalidateQueries({ queryKey: SHIPPING_SETTINGS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: PUBLIC_SHIPPING_SETTINGS_QUERY_KEY });
     },
@@ -209,7 +219,7 @@ export function AdminShippingSettingsPage() {
 
       {isPending ? (
         <ShippingSettingsSkeleton />
-      ) : isError ? (
+      ) : isError && !settingsRes ? (
         <ErrorAlert message={getFriendlyErrorMessage(queryError, 'Unable to load shipping settings. Please refresh and try again.')} />
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">

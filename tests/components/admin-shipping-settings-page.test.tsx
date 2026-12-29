@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AxiosError, AxiosHeaders } from 'axios';
@@ -6,6 +6,7 @@ import QueryConfigs from '@/configs/api/query-config';
 import MutationConfigs from '@/configs/api/mutation-config';
 import { AdminShippingSettingsPage } from '@/components/admin/settings/admin-shipping-settings-page';
 import type { IShippingSettings } from '@/interfaces/shipping';
+import { createApiError as createRejectedRequest } from '../api-error';
 import { renderWithProviders } from '../test-utils';
 
 const toastSuccess = vi.fn();
@@ -96,6 +97,13 @@ function expectPolicySummary({
   ))).toBeInTheDocument();
 }
 
+/** Whether closing the tab now would ask first. */
+function asksBeforeLeaving() {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
 describe('AdminShippingSettingsPage', () => {
   beforeEach(() => {
     toastSuccess.mockReset();
@@ -164,6 +172,68 @@ describe('AdminShippingSettingsPage', () => {
       );
     });
     expect(toastSuccess).toHaveBeenCalledWith('Shipping settings saved.');
+  });
+
+  it('keeps unsaved edits when the settings are refreshed, and asks before losing them', async () => {
+    const { queryClient } = renderWithProviders(<AdminShippingSettingsPage />);
+    const flatShippingInput = await screen.findByLabelText('Flat shipping rate');
+    expect(asksBeforeLeaving()).toBe(false);
+
+    await userEvent.clear(flatShippingInput);
+    await userEvent.type(flatShippingInput, '12.00');
+    expect(asksBeforeLeaving()).toBe(true);
+
+    await act(() => queryClient.refetchQueries());
+    expect(flatShippingInput).toHaveValue('12.00');
+
+    vi.mocked(QueryConfigs.fetchAdminShippingSettings).mockRejectedValue(createRejectedRequest(429, null, 'Too many requests.'));
+    await act(() => queryClient.refetchQueries());
+    expect(screen.getByLabelText('Flat shipping rate')).toHaveValue('12.00');
+
+    vi.mocked(MutationConfigs.updateAdminShippingSettings).mockResolvedValueOnce(
+      createApiResponse(createShippingSettings({ flatShippingCents: 1200 })),
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Save shipping settings/i }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Shipping settings saved.'));
+    expect(screen.getByLabelText('Flat shipping rate')).toHaveValue('12.00');
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
+  it('keeps the saved settings when an older refresh answers after the save', async () => {
+    const { queryClient } = renderWithProviders(<AdminShippingSettingsPage />);
+    const flatShippingInput = await screen.findByLabelText('Flat shipping rate');
+    const saved = createApiResponse(createShippingSettings({ flatShippingCents: 1200 }));
+    let answerOldRefresh = () => {};
+    vi.mocked(QueryConfigs.fetchAdminShippingSettings)
+      .mockReturnValueOnce(new Promise((resolve) => {
+        answerOldRefresh = () => resolve(createApiResponse(createShippingSettings()));
+      }))
+      .mockResolvedValue(saved);
+    vi.mocked(MutationConfigs.updateAdminShippingSettings).mockResolvedValueOnce(saved);
+
+    act(() => void queryClient.refetchQueries());
+    await userEvent.clear(flatShippingInput);
+    await userEvent.type(flatShippingInput, '12.00');
+    await userEvent.click(screen.getByRole('button', { name: /Save shipping settings/i }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Shipping settings saved.'));
+    await act(async () => {
+      answerOldRefresh();
+      await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+
+    expect(screen.getByLabelText('Flat shipping rate')).toHaveValue('12.00');
+  });
+
+  it('shows newer settings when there is nothing unsaved', async () => {
+    const { queryClient } = renderWithProviders(<AdminShippingSettingsPage />);
+    expect(await screen.findByLabelText('Flat shipping rate')).toHaveValue('15.99');
+
+    vi.mocked(QueryConfigs.fetchAdminShippingSettings).mockResolvedValue(
+      createApiResponse(createShippingSettings({ flatShippingCents: 1800 })),
+    );
+    await act(() => queryClient.refetchQueries());
+    expect(screen.getByLabelText('Flat shipping rate')).toHaveValue('18.00');
   });
 
   it('blocks invalid money inputs before mutation', async () => {

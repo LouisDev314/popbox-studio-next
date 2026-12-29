@@ -141,8 +141,8 @@ test('admin reorders then removes a Featured product without reloading', async (
 
   await page.goto('/');
   const carouselProducts = page.locator('main section').first().locator('a[href^="/products/"]');
-  // The carousel shows the first six; the Featured grid below continues with the rest.
-  await expect(carouselProducts).toHaveCount(6);
+  // The carousel shows up to 10 products, and one of the 10 was just removed.
+  await expect(carouselProducts).toHaveCount(9);
   expect(await carouselProducts.evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual([
     '/products/final-featured-plush',
     '/products/first-featured-figure',
@@ -150,6 +150,9 @@ test('admin reorders then removes a Featured product without reloading', async (
     '/products/featured-character-badge',
     '/products/featured-prize-kuji',
     '/products/featured-art-board',
+    '/products/featured-mascot-plush',
+    '/products/featured-towel-set',
+    '/products/featured-anniversary-kuji',
   ]);
   const firstCarouselProduct = carouselProducts.first();
   await expect(firstCarouselProduct).toHaveAttribute('href', '/products/final-featured-plush');
