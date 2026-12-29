@@ -105,7 +105,7 @@ describe('Cloudflare Worker request handling', () => {
     const headers = { 'CF-Connecting-IP': '203.0.113.7', 'X-Storefront-Client-IP': '198.51.100.1' };
 
     await handleWorkerRequest(worker, new Request(`${productionOrigin}/api/v1/checkout/quote`, {
-      method: 'POST', body: '{"items":[]}', headers,
+      method: 'POST', body: '{"items":[]}', headers: { ...headers, 'Content-Type': 'application/json' },
     }), env, {});
     await handleWorkerRequest(worker, new Request(`${productionOrigin}/products`, { headers }), env, {});
 

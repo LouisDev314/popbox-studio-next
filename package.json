@@ -71,7 +71,13 @@
     "msw": "^2.12.2",
     "tailwindcss": "^4.2.2",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.4",
+    "vitest": "^4.1.12",
     "wrangler": "4.176.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@node-minify/terser@10>terser": "^5.51.3",
+      "@sentry/bundler-plugins@10>glob": "^14.0.6"
+    }
   }
 }

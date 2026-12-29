@@ -123,7 +123,9 @@ interface MockGooglePlaces {
 }
 
 function installMockGooglePlaces(): MockGooglePlaces {
-  const AutocompleteSessionToken = vi.fn(() => ({}));
+  const AutocompleteSessionToken = vi.fn(function () {
+    return {};
+  });
   const fetchFields = vi.fn(async () => undefined);
   const place = {
     addressComponents: [

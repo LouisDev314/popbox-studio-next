@@ -24,6 +24,8 @@ afterEach(() => {
   cleanup();
   resetStores();
   server.resetHandlers();
+  // Vitest 4 only restores spies here, so mock functions need their own reset between tests.
+  vi.resetAllMocks();
   vi.restoreAllMocks();
 });
 
