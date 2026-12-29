@@ -261,19 +261,19 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
                           <div className={SLIDE_BACKDROP_CLASS_NAME} />
                         )}
                       </div>
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/50 via-50% to-transparent sm:via-black/28 sm:via-45%" />
-                      {/* The extra shade is as tall as the text, so the small label stays readable on bright photos. */}
-                      <div className="relative isolate px-4 pt-4 pb-4 text-white before:absolute before:inset-x-0 before:-top-6 before:bottom-0 before:-z-10 before:bg-gradient-to-t before:from-black/45 before:via-black/45 before:via-70% before:to-transparent sm:px-7 sm:pb-6 lg:px-10 lg:pb-9 xl:px-12 xl:pb-10">
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 via-40% to-transparent lg:from-black/88 lg:via-black/28 lg:via-45%" />
+                      {/* The extra shade is as tall as the text, so it stays readable on bright photos. */}
+                      <div className="relative isolate px-4 pb-3 text-white before:absolute before:inset-x-0 before:-top-4 before:bottom-0 before:-z-10 before:bg-gradient-to-t before:from-black/45 before:via-black/45 before:via-70% before:to-transparent sm:px-7 sm:pb-4 lg:before:-top-6 lg:px-10 lg:pb-9 xl:px-12 xl:pb-10">
                         <div className="min-w-0 xl:max-w-2xl">
-                          <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-white uppercase sm:mb-3 sm:tracking-[0.28em]">
+                          <p className="mb-1 text-[10px] font-semibold tracking-[0.2em] text-white uppercase sm:text-xs lg:mb-3 lg:text-xs lg:tracking-[0.28em]">
                             {getCarouselEyebrowLabel(product)}
                           </p>
-                          <p className="mr-12 -mb-[0.15em] line-clamp-2 pb-[0.15em] text-2xl leading-[0.98] font-semibold tracking-[-0.03em] sm:mr-14 sm:text-3xl md:text-4xl">
+                          <p className="-mb-[0.15em] line-clamp-2 pb-[0.15em] text-base leading-tight font-semibold tracking-[-0.02em] sm:text-2xl lg:mr-14 lg:text-4xl lg:leading-[0.98] lg:tracking-[-0.03em]">
                             {product.name}
                           </p>
-                          {/* Beside the price on phones, where the slide is short; under it from sm up. */}
-                          <div className="mt-1.5 flex items-center justify-between gap-3 sm:mt-2 sm:flex-col sm:items-start sm:gap-4">
-                            <p className="text-sm font-medium text-white/78 sm:text-base">
+                          {/* Beside the price on phones and tablets, where the slide is short; under it on desktop. */}
+                          <div className="mt-1 flex items-center justify-between gap-3 lg:mt-2 lg:flex-col lg:items-start lg:gap-4">
+                            <p className="text-xs font-medium text-white/78 sm:text-base">
                               {pricePresentation.availabilityLabel
                                 ? [
                                   pricePresentation.availabilityLabel,
@@ -283,7 +283,7 @@ export function StorefrontCarousel(props: IStorefrontCarouselProps) {
                               {product.productType === 'kuji' && pricePresentation.priceLabel ? ' / ticket' : null}
                             </p>
                             {/* The whole slide is the link, so this only looks like a button. */}
-                            <span className="inline-flex h-9 shrink-0 items-center rounded-full bg-white px-4 text-sm font-semibold text-foreground transition-colors duration-150 group-hover/slide:bg-primary sm:h-11 sm:px-6 sm:text-base">
+                            <span className="inline-flex h-8 shrink-0 items-center rounded-full bg-white px-3.5 text-xs font-semibold text-foreground transition-colors duration-150 group-hover/slide:bg-primary sm:h-10 sm:px-5 sm:text-base lg:h-11 lg:px-6">
                               Shop now
                             </span>
                           </div>
