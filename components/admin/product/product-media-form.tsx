@@ -94,7 +94,7 @@ function SortableProductImageCard({
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">{label}</p>
+        <p className="truncate text-sm font-medium text-foreground" title={label}>{label}</p>
         {image.altText ? <p className="mt-0.5 truncate text-xs text-muted-foreground">{image.altText}</p> : null}
       </div>
 
@@ -333,7 +333,7 @@ export function ProductMediaForm({ product, onProductChange }: IProductMediaForm
             items={images.map((image) => image.id)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="grid gap-3">
+            <div className="grid grid-cols-1 gap-3">
               {images.map((image, index) => {
                 const label = getImageLabel(image.storageKey, image.url, index);
 
