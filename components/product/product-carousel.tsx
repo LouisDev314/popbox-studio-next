@@ -2,8 +2,10 @@ import type { ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
+// The page stops widening at its max width but vw does not, so desktop tiles never pass a quarter of the row
+// (less its three 0.75rem gaps). Without that limit, ultra-wide screens crop the fourth tile.
 const DEFAULT_ITEM_CLASS_NAME =
-  'min-w-[10.5rem] shrink-0 snap-start basis-[44vw] sm:basis-[31vw] md:basis-[23vw] lg:basis-[18vw] xl:basis-[15vw]';
+  'min-w-[10.5rem] shrink-0 snap-start basis-[44vw] sm:basis-[31vw] md:basis-[23vw] lg:basis-[18vw] xl:basis-[min(15vw,calc((100%-2.25rem)/4))]';
 
 interface IProductCarouselProps<TItem> {
   items: TItem[];

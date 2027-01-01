@@ -833,6 +833,15 @@ function createRequestHandler(state: IAuthMockState) {
       return;
     }
 
+    if (pathname === `/api/v1/products/${standardVariantProduct.slug}/recommendations` && request.method === 'GET') {
+      const items = adminCatalogProducts
+        .filter((product) => product.id !== standardVariantProduct.id)
+        .slice(0, 4)
+        .map((product) => storefrontProductCard(product.id));
+      sendJson(response, apiData({ items, meta: { count: items.length, limit: 4 } }));
+      return;
+    }
+
     if (pathname === `/api/v1/products/${compatibilityKujiProduct.slug}` && request.method === 'GET') {
       sendJson(response, apiData(compatibilityKujiProduct));
       return;
