@@ -26,7 +26,7 @@ interface IGuestOrderStatusCopy {
 const THANK_YOU_TITLE = 'Thank you for your order!';
 
 // The page is bookmarked and revisited, so the headline follows where the order is now, not just the moment it was placed.
-function getGuestOrderStatusCopy(status: IOrderStatus): IGuestOrderStatusCopy {
+export function getGuestOrderStatusCopy(status: IOrderStatus): IGuestOrderStatusCopy {
   switch (status) {
     case 'delivered':
       return {

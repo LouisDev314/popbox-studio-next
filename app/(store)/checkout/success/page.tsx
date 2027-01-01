@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CheckCircle2, Ticket } from 'lucide-react';
+import { CheckCircle2, Ticket, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { getGuestOrderStatusCopy } from '@/app/(store)/orders/[publicId]/guest-order-detail';
 import { GuestNotFoundHelp } from '@/app/(store)/orders/[publicId]/guest-not-found-help';
 import { ORDER_STATUS_LABELS } from '@/components/account/order-status-badge';
 import { formatPrice } from '@/lib/utils';
@@ -116,15 +117,33 @@ function CheckoutLoadErrorState(props: { error: unknown; sessionId: string }) {
   );
 }
 
-function getSuccessIntro(order: IOrderDetail, needsAttention: boolean) {
+function isAwaitingShipment(order: IOrderDetail) {
+  return order.status === 'paid' || order.status === 'packed';
+}
+
+function getSuccessCopy(order: IOrderDetail, needsAttention: boolean) {
   if (needsAttention) {
-    return `Order ${order.publicId} requires a review before fulfillment. You do not need to pay again; please contact support if you need assistance.`;
+    return {
+      title: 'Payment Received',
+      body: `Order ${order.publicId} requires a review before fulfillment. You do not need to pay again; please contact support if you need assistance.`,
+    };
+  }
+
+  // Opened again later, this page says the same as the order page. Only that one has the tracking details.
+  if (!isAwaitingShipment(order)) {
+    const copy = getGuestOrderStatusCopy(order.status);
+    return order.status === 'shipped'
+      ? { ...copy, body: 'Your order has shipped. Open your order details for tracking when the carrier provides it.' }
+      : copy;
   }
 
   const email = order.customer?.email;
-  return email
-    ? `Thank you for your purchase. We’ll email your confirmation to ${email}, with a link back to this order.`
-    : 'Thank you for your purchase. We’ll email your confirmation, with a link back to this order.';
+  return {
+    title: 'Order Confirmed!',
+    body: email
+      ? `Thank you for your purchase. We’ll email your confirmation to ${email}, with a link back to this order.`
+      : 'Thank you for your purchase. We’ll email your confirmation, with a link back to this order.',
+  };
 }
 
 function OrderDetailsCard({ order, needsAttention }: { order: IOrderDetail; needsAttention: boolean }) {
@@ -149,14 +168,14 @@ function OrderDetailsCard({ order, needsAttention }: { order: IOrderDetail; need
           {formatPrice(order.totalCents, order.currency)}
         </div>
 
-        {shipTo ? (
+        {shipTo && order.status !== 'refunded' ? (
           <>
             <div className="text-muted-foreground">Ships to</div>
             <div className="text-right font-medium text-foreground">{shipTo}</div>
           </>
         ) : null}
       </div>
-      {needsAttention ? null : (
+      {needsAttention || !isAwaitingShipment(order) ? null : (
         <p className="mt-5 border-t border-border/50 pt-4 text-sm text-muted-foreground">
           Your order will be {SHIPPED_WITHIN_TEXT}. We’ll email you as soon as it ships.
         </p>
@@ -191,8 +210,11 @@ export default async function CheckoutSuccessPage(props: { searchParams: Promise
     return <CheckoutSuccessRecoveryState sessionId={sessionId} />;
   }
 
-  const hasKujiTickets = Boolean(order?.tickets?.length);
   const needsAttention = successData.needsAttention || order.status === 'paid_needs_attention';
+  const isRefunded = order.status === 'refunded';
+  const canRevealTickets = Boolean(order.tickets?.length) && !needsAttention && !isRefunded;
+  const copy = getSuccessCopy(order, needsAttention);
+  const StatusIcon = isRefunded ? Undo2 : CheckCircle2;
   const publicOrderUrl = `/orders/${order.publicId}`;
   const publicTicketsUrl = `/orders/${order.publicId}/tickets`;
 
@@ -200,21 +222,21 @@ export default async function CheckoutSuccessPage(props: { searchParams: Promise
     <CheckoutSuccessEffects sessionId={sessionId} order={order}>
       <div className="container mx-auto flex max-w-3xl flex-col items-center px-4 py-20 text-center">
         <div className="mb-8 flex h-20 w-20 items-center justify-center rounded-full bg-accent text-primary shadow-sm">
-          <CheckCircle2 className="h-10 w-10" />
+          <StatusIcon className="h-10 w-10" />
         </div>
 
         <h1 className="mb-4 text-4xl font-extrabold tracking-tight text-foreground md:text-5xl">
-          {needsAttention ? 'Payment Received' : 'Order Confirmed!'}
+          {copy.title}
         </h1>
 
         <p className="mb-8 max-w-xl text-xl leading-relaxed text-muted-foreground">
-          {getSuccessIntro(order, needsAttention)}
+          {copy.body}
         </p>
 
         <OrderDetailsCard order={order} needsAttention={needsAttention} />
 
         <div className="flex w-full flex-col justify-center gap-4 sm:flex-row">
-          {hasKujiTickets && !needsAttention ? (
+          {canRevealTickets ? (
             <Button asChild size="lg" className="h-14 rounded-xl px-8 text-lg font-semibold">
               <OrderAccessLink href={publicTicketsUrl} sessionId={sessionId}>
                 <Ticket className="mr-2 h-5 w-5" />
@@ -231,7 +253,7 @@ export default async function CheckoutSuccessPage(props: { searchParams: Promise
           </Button>
         </div>
 
-        {hasKujiTickets && !needsAttention ? (
+        {canRevealTickets ? (
           <OrderAccessLink
             href={publicOrderUrl}
             sessionId={sessionId}
