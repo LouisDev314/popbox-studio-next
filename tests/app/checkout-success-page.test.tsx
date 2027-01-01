@@ -68,6 +68,25 @@ function createOrder(overrides: Partial<IOrderDetail> = {}): IOrderDetail {
   };
 }
 
+function createTicket(): IOrderDetail['tickets'][number] {
+  return {
+    id: 'ticket-1',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    kujiProduct: {
+      id: 'kuji-1',
+      imageAltText: null,
+      imageUrl: null,
+      name: 'Kuji Collection',
+      slug: 'kuji-collection',
+    },
+    prize: null,
+    revealedAt: null,
+    ticketNumber: '1',
+    voidedAt: null,
+    voidReason: null,
+  };
+}
+
 async function renderPage(searchParams: Record<string, string | string[] | undefined> = { session_id: 'cs_test_123' }) {
   return render(await CheckoutSuccessPage({
     searchParams: Promise.resolve(searchParams),
@@ -103,28 +122,40 @@ describe('CheckoutSuccessPage', () => {
       pending: false,
       needsAttention: false,
       publicId: 'pbs-ORDER',
-      order: createOrder({ tickets: [{
-        id: 'ticket-1',
-        createdAt: '2026-01-01T00:00:00.000Z',
-        kujiProduct: {
-          id: 'kuji-1',
-          imageAltText: null,
-          imageUrl: null,
-          name: 'Kuji Collection',
-          slug: 'kuji-collection',
-        },
-        prize: null,
-        revealedAt: null,
-        ticketNumber: '1',
-        voidedAt: null,
-        voidReason: null,
-      }] }),
+      order: createOrder({ tickets: [createTicket()] }),
     });
 
     await renderPage();
 
     expect(screen.getByRole('link', { name: 'Reveal My Tickets!' })).toHaveAttribute('href', '/orders/pbs-ORDER/tickets');
     expect(screen.getByRole('link', { name: 'View order details' })).toHaveAttribute('href', '/orders/pbs-ORDER');
+  });
+
+  it.each([
+    ['shipped', 'Your order is on its way', true],
+    ['delivered', 'Thank you for your order!', true],
+    ['refunded', 'This order was refunded', false],
+  ] as const)('follows the order when the confirmation of a %s order is opened again', async (status, title, offersReveal) => {
+    vi.mocked(getPublicCheckoutSuccess).mockResolvedValue({
+      pending: false,
+      needsAttention: false,
+      publicId: 'pbs-ORDER',
+      order: createOrder({ status, tickets: [createTicket()] }),
+    });
+
+    await renderPage();
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(title);
+    expect(screen.queryByText(/We’ll email/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/shipped within/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/below/)).not.toBeInTheDocument();
+    if (offersReveal) {
+      expect(screen.getByRole('link', { name: 'Reveal My Tickets!' })).toBeInTheDocument();
+    } else {
+      expect(screen.queryByRole('link', { name: 'Reveal My Tickets!' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Ships to')).not.toBeInTheDocument();
+    }
+    expect(screen.getByRole('link', { name: /view order details/i })).toHaveAttribute('href', '/orders/pbs-ORDER');
   });
 
   it('renders a customer-safe paid-needs-attention confirmation', async () => {

@@ -546,6 +546,14 @@ describe('CheckoutSuccessEffects', () => {
     },
   );
 
+  it('brings the store header back for a refunded order', async () => {
+    renderWithProviders(<CheckoutSuccessEffects sessionId="cs_test_123" order={createOrder('refunded')} />);
+
+    await waitFor(() => {
+      expect(useCheckoutUiStore.getState().checkoutSuccessCleanupSessionId).toBe('cs_test_123');
+    });
+  });
+
   it('ends a stale checkout lock before removing purchased cart items', async () => {
     act(() => {
       addCartItem();

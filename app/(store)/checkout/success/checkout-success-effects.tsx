@@ -209,9 +209,14 @@ export function CheckoutSuccessEffects(props: ICheckoutSuccessEffectsProps) {
     if (
       hasCleanedUp.current ||
       !hasCartHydrated ||
-      !hasWishlistHydrated ||
-      !isFinalizedOrder
+      !hasWishlistHydrated
     ) {
+      return;
+    }
+
+    // A refunded order leaves the cart alone, but the header still has to come back.
+    if (!isFinalizedOrder) {
+      markCheckoutSuccessCleanupComplete(props.sessionId);
       return;
     }
 
