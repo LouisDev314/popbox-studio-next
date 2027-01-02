@@ -159,20 +159,20 @@ it('stays within the daily delete limit across runs', async () => {
     .reduce((total, [, names]) => total + (names as string[]).length, 0);
 
   await cloudflare.clean();
-  expect(countDeletes()).toBe(900);
+  expect(countDeletes()).toBe(800);
   await cloudflare.clean();
-  expect(countDeletes()).toBe(900);
+  expect(countDeletes()).toBe(800);
 
-  expect(cloudflare.put).toHaveBeenCalledExactlyOnceWith(countPath, '900', expect.anything());
+  expect(cloudflare.put).toHaveBeenCalledExactlyOnceWith(countPath, '800', expect.anything());
 });
 
 it('counts deletes of earlier runs that day', async () => {
-  const cloudflare = createCloudflare({ deletedToday: '897' });
+  const cloudflare = createCloudflare({ deletedToday: '797' });
 
   await cloudflare.clean();
 
   expect(cloudflare.post).toHaveBeenCalledExactlyOnceWith(`${kvPath}/bulk/delete`, expect.objectContaining({ length: 3 }));
-  expect(cloudflare.state.count).toBe('900');
+  expect(cloudflare.state.count).toBe('800');
 });
 
 it('makes room even when a full KV refuses to save the count', async () => {

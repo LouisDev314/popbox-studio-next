@@ -885,7 +885,9 @@ Cloudflare's default update mode lets an active Durable Object serve its
 previous code for up to 300 seconds after the gateway and static assets switch.
 Production now uses `durable_objects.code_update_strategy` with `mode: immediate`
 so the renderer and static assets update together. An immediate update can
-interrupt in-flight renderer or cache queue requests. After each deployment,
+interrupt in-flight renderer or cache queue requests. `worker-renderer-retry.mjs`
+sends an interrupted page view once more. It never repeats a request that can
+change data, and it can't help a page that had already started to arrive. After each deployment,
 check that the homepage and the account forms load their referenced JS and CSS
 assets from the canonical hostname. [Durable Objects code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/).
 
@@ -1087,8 +1089,8 @@ would therefore block releases, while the live site keeps running.
 
 `pnpm deploy:cloudflare` now first runs `scripts/clean-kv-seeds.mjs --delete`. It asks Cloudflare
 which version is live, reads the build ID from that version's code, and keeps the live build and
-the newest five. It removes at most 900 seeds per UTC day, because Workers Free allows 1,000
-deletes. The day's count is kept in KV under `seed-cleanup/<date>` and expires after two days.
+the newest five. It removes at most 800 seeds per UTC day, because Workers Free allows 1,000
+deletes and emails a warning at 90%. The day's count is kept in KV under `seed-cleanup/<date>` and expires after two days.
 When anything is unclear it removes nothing, and the release goes on either way. It never touches
 other prefixes, such as `renderer-preview`. Rolling back to a build without seeds still
 works: a local Worker with an empty KV rendered each page on its first visit.

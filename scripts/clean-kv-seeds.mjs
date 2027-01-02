@@ -7,8 +7,8 @@ import axios from 'axios';
 // Removes those of old builds. `pnpm deploy:cloudflare` runs it before each upload.
 // Without --delete it only lists what it would remove.
 const KEPT_BUILDS = 5;
-// Workers Free allows 1,000 deletes per UTC day. A larger backlog continues on a later day.
-const DAILY_DELETES = 900;
+// Workers Free allows 1,000 deletes per UTC day and emails a warning at 90%. A larger backlog continues on a later day.
+const DAILY_DELETES = 800;
 const PARALLEL_READS = 8;
 const REQUEST_TIMEOUT_MS = 60_000;
 const RUN_TIMEOUT_MS = 5 * 60_000;

@@ -9,6 +9,7 @@ import { fetchWithStoredImage } from './worker-image-originals.mjs';
 import { createRendererIncrementalCache } from './worker-incremental-cache.mjs';
 import './worker-pending-pages.mjs';
 import { fetchWithImageFallback, handleWorkerRequest } from './worker-preview-policy.mjs';
+import { fetchWithRendererRetry } from './worker-renderer-retry.mjs';
 import { serveKujiVideo } from './worker-video-range.mjs';
 
 export { BucketCachePurge, DOShardedTagCache };
@@ -43,10 +44,9 @@ const storefront = {
       return video;
     }
     // One fixed renderer bounds aggregate compute duration on Workers Free.
-    return fetchWithProductImageCache(request, env, ctx, () => {
-      const renderer = env.POPBOX_NEXT_RENDERER.getByName('storefront');
-      return renderer.fetch(request);
-    });
+    return fetchWithProductImageCache(request, env, ctx, () => (
+      fetchWithRendererRetry(request, () => env.POPBOX_NEXT_RENDERER.getByName('storefront'))
+    ));
   },
 };
 
