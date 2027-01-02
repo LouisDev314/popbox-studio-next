@@ -7,6 +7,7 @@ import openNext, {
 import { fetchWithProductImageCache } from './worker-image-cache.mjs';
 import { fetchWithStoredImage } from './worker-image-originals.mjs';
 import { createRendererIncrementalCache } from './worker-incremental-cache.mjs';
+import './worker-pending-pages.mjs';
 import { fetchWithImageFallback, handleWorkerRequest } from './worker-preview-policy.mjs';
 import { serveKujiVideo } from './worker-video-range.mjs';
 

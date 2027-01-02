@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "next dev -p 3001",
     "build": "next build",
-    "build:cloudflare": "opennextjs-cloudflare build",
+    "build:cloudflare": "opennextjs-cloudflare build && node scripts/patch-worker-build.mjs",
     "preview:cloudflare": "opennextjs-cloudflare preview",
     "deploy:cloudflare": "node scripts/clean-kv-seeds.mjs --delete; opennextjs-cloudflare deploy",
     "smoke:cloudflare": "node tests/production/cloudflare-smoke.mjs",

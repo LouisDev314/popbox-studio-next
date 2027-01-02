@@ -744,6 +744,13 @@ uses its own cache prefix. These explicit values replace the corresponding
 preview settings when `keep_vars` preserves other dashboard-managed values.
 The `workers.dev` host still enforces read-only behavior.
 
+`pnpm build:cloudflare` also runs `scripts/patch-worker-build.mjs`. Next shares one
+pending promise between visitors who open the same page, and that promise outlives the
+`PopBoxNextRenderer` Durable Object. On January 2, 2027 (UTC) the renderer was replaced while
+the homepage was loading, so the homepage returned 500 until a rollback. The patch gives each
+renderer its own pending pages (`worker-pending-pages.mjs`). The build stops if a Next update
+changes the patched code.
+
 Native Workers Builds connects `LouisDev314/popbox-studio-next` to
 `popboxstudio-web`. Pushes to `main` deploy automatically. Preview branch builds
 are disabled. The production build configuration uses
