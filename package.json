@@ -77,7 +77,8 @@
   "pnpm": {
     "overrides": {
       "@node-minify/terser@10>terser": "^5.51.3",
-      "@sentry/bundler-plugins@10>glob": "^14.0.6"
+      "@sentry/bundler-plugins@10>glob": "^14.0.6",
+      "miniflare@5>ws": "^8.23.4"
     }
   }
 }
