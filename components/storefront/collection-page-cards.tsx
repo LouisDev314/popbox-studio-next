@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils';
 interface ICollectionPageCardsProps {
   /** `large` fits three across at every width. `small` swipes sideways until there is room for a grid. */
   layout: 'large' | 'small';
+  /** Without a Featured carousel, the first row can be visible on the initial screen. */
+  eagerCount?: number;
   pages: TCollectionPageCard[];
 }
 
@@ -40,11 +42,12 @@ function getPhotoStyle(photo: TCollectionPagePhoto | null) {
 /** Links to category, character and series pages, each with a photo. */
 export function CollectionPageCards(props: ICollectionPageCardsProps) {
   const layout = LAYOUTS[props.layout];
+  const eagerCount = props.eagerCount ?? 0;
 
   return (
     // The padding leaves room for a card's focus ring, which the scroll area would crop.
     <ul className={cn('surface-scrollbar -m-1 flex snap-x scroll-px-1 overflow-x-auto overscroll-x-contain p-1 pb-3', layout.list)}>
-      {props.pages.map(({ name, photo, slug }) => (
+      {props.pages.map(({ name, photo, slug }, index) => (
         <li key={slug} className={cn('min-w-24 shrink-0 snap-start', layout.item)}>
           <Link
             href={buildCollectionPagePath(slug)}
@@ -57,6 +60,8 @@ export function CollectionPageCards(props: ICollectionPageCardsProps) {
                   src={photo?.url}
                   alt=""
                   label={name}
+                  loading={index < eagerCount ? 'eager' : undefined}
+                  revealImmediately={index < eagerCount}
                   sizes={photo?.zoom ? ZOOMED_SIZES : layout.sizes}
                   imageClassName="object-(--photo-focus) transition-transform duration-200 ease-out group-hover:scale-[1.03]"
                 />

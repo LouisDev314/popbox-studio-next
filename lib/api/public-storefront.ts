@@ -12,7 +12,7 @@ import {
 import { serverApiClient } from '@/lib/api/server-client';
 import type { IBaseApiResponse } from '@/interfaces/api-response';
 import type { ICheckoutSuccess } from '@/interfaces/checkout';
-import type { IHomepageData } from '@/interfaces/home';
+import type { IHomepageData, IHomepagePhotos } from '@/interfaces/home';
 import type { IFaqListResponse, IPublicFaqItem, IPublicLegalDocument, LegalDocumentType } from '@/interfaces/legal';
 import type { IGuestOrderDetail, IGuestTicketView } from '@/interfaces/order';
 import type {
@@ -105,6 +105,19 @@ function cachePublicRead<TArgs extends unknown[], TData>(
 export const getPublicHomepageData = cache(async (): Promise<IHomepageData> => {
   return readPublicData<IHomepageData>('/api/v1/home');
 });
+
+// Photo choices change less often than inventory. Keep the batch on the store's invalidation tag.
+export const getPublicHomepagePhotos = cache(cachePublicRead(
+  'storefront-home-photos-v1',
+  async (slugs: string) => {
+    const photos = await readPublicData<IHomepagePhotos>('/api/v1/home/photos', { params: { slugs } });
+    if (!Array.isArray(photos?.images) || !Array.isArray(photos?.prizes)) {
+      throw new Error('Invalid homepage photos response.');
+    }
+    return photos;
+  },
+  3600,
+));
 
 async function readProductsPage(
   filters: PublicProductListFilters,

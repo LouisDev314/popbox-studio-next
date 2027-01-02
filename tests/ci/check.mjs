@@ -4,11 +4,18 @@ import { createServer } from 'node:http';
 
 // CI validates prerendering against a local fixture, independent of backend uptime.
 // Production builds still use the configured backend and preserve ISR error handling.
+const character = { id: 'character', slug: 'kuromi', name: 'Kuromi', tagType: 'character', productCount: 2 };
+const plushSlug = 'sanrio-baby-plush-mascot-keychain';
+const kuromiSlug = 'kuji-my-melody-kuromi-sweet-afternoon-tea';
 const fixtures = new Map([
   ['/api/v1/home', { featured: [], trendingNow: [], allProductsPreview: [] }],
-  ['/api/v1/collections', []],
-  ['/api/v1/tags', []],
-  ['/api/v1/tags/facets', []],
+  ['/api/v1/home/photos', {
+    images: [{ slug: plushSlug, url: '/store-logo.png' }],
+    prizes: [{ slug: kuromiSlug, prizeCode: 'B', url: '/kuji-prizes-abc.webp' }],
+  }],
+  ['/api/v1/collections', [{ id: 'category', slug: 'plush', name: 'Plush', description: null, isActive: true, sortOrder: 0 }]],
+  ['/api/v1/tags', [character]],
+  ['/api/v1/tags/facets', [character]],
   ['/api/v1/products', { items: [], nextCursor: null }],
   ['/api/v1/legal/faq', { items: [] }],
   ['/api/v1/settings/store-banner', { enabled: false, items: [] }],
@@ -23,8 +30,10 @@ const fixtures = new Map([
   }],
 ]);
 const unexpectedRequests = new Set();
+const photoBatches = [];
 const origin = createServer((request, response) => {
-  const path = new URL(request.url, 'http://localhost').pathname;
+  const { pathname: path, searchParams } = new URL(request.url, 'http://localhost');
+  if (path === '/api/v1/home/photos') photoBatches.push(searchParams.get('slugs'));
   const known = request.method === 'GET' && fixtures.has(path);
   if (!known) unexpectedRequests.add(`${request.method} ${path}`);
   const status = known ? 200 : 404;
@@ -60,6 +69,7 @@ try {
     });
   });
   assert.equal(unexpectedRequests.size, 0, `Missing CI fixtures: ${[...unexpectedRequests].join(', ')}`);
+  assert.deepEqual(photoBatches, [[plushSlug, kuromiSlug].sort().join(',')], 'Both homepage sections must share one photo request');
 } finally {
   origin.closeAllConnections();
   await new Promise((resolve) => origin.close(resolve));

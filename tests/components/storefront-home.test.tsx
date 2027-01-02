@@ -147,6 +147,21 @@ describe('StorefrontHome', () => {
     expect(screen.queryByTestId('product-section-Featured')).not.toBeInTheDocument();
   });
 
+  it.each([0, 14])('only loads the first category row eagerly without a carousel (%i featured)', (count) => {
+    const pages = ['plush', 'figures', 'charms', 'posters'].map((slug) => ({
+      description: null, kind: 'collection' as const, name: slug, photo: { url: `/${slug}.webp` }, slug,
+    }));
+    render(<StorefrontHome categoryPages={pages} characterAndSeriesPages={[]}
+      homeData={{ featured: createFeatured(count), trendingNow: [], allProductsPreview: [] }} />);
+
+    pages.forEach(({ slug }, index) => {
+      const image = screen.getByRole('link', { name: slug }).querySelector('img');
+      const eager = !count && index < 3;
+      expect(image).toHaveAttribute('loading', eager ? 'eager' : 'lazy');
+      expect(image).toHaveClass(eager ? 'opacity-100' : 'opacity-0');
+    });
+  });
+
   it('links to each category, character and series page, and hides the sections when there are none', () => {
     const homeData = { featured: [], trendingNow: [], allProductsPreview: [] };
     const { rerender } = render(

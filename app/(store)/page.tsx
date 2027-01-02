@@ -24,13 +24,24 @@ export const metadata: Metadata = createPageMetadata({
   path: '/',
 });
 
+async function getHomepageLinks() {
+  const [categories, characters] = await Promise.all([
+    getPublicCategoryPages().catch(() => []),
+    getPublicCharacterAndSeriesPages().catch(() => []),
+  ]);
+  const cards = await addCollectionPagePhotos([...categories, ...characters]);
+  return {
+    categoryPages: cards.slice(0, categories.length),
+    characterAndSeriesPages: cards.slice(categories.length),
+  };
+}
+
 export default async function StoreRootPage() {
   // Let failed regeneration reject so ISR retains the last successful homepage.
   // Cold failures are handled by the store error boundary, not cached as success.
-  const [homeData, categoryPages, characterAndSeriesPages, isEmailSignupOpen] = await Promise.all([
+  const [homeData, { categoryPages, characterAndSeriesPages }, isEmailSignupOpen] = await Promise.all([
     getPublicHomepageData(),
-    getPublicCategoryPages().then(addCollectionPagePhotos).catch(() => []),
-    getPublicCharacterAndSeriesPages().then(addCollectionPagePhotos).catch(() => []),
+    getHomepageLinks(),
     getPublicEmailAlertsEnabled(),
   ]);
 

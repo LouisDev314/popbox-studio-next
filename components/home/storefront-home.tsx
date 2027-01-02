@@ -24,6 +24,7 @@ const FEATURED_GRID_COUNT = 4;
 
 interface IHomeLinkSectionProps {
   className: string;
+  eagerCount?: number;
   id: string;
   layout: 'large' | 'small';
   pages: TCollectionPageCard[];
@@ -53,7 +54,7 @@ function HomeLinkSection(props: IHomeLinkSectionProps) {
           </Link>
         ) : null}
       </div>
-      <CollectionPageCards layout={props.layout} pages={props.pages} />
+      <CollectionPageCards layout={props.layout} pages={props.pages} eagerCount={props.eagerCount} />
     </section>
   );
 }
@@ -108,6 +109,7 @@ export function StorefrontHome(props: IStorefrontHomeProps) {
           title="Shop by Category"
           layout="large"
           pages={props.categoryPages}
+          eagerCount={hasFeatured ? 0 : 3}
           className="mb-10 md:mb-12"
         />
         <HomeLinkSection

@@ -6,19 +6,19 @@ import {
 } from '@/lib/api/public-collection-pages';
 import {
   getPublicCollections,
-  getPublicProductBySlug,
+  getPublicHomepagePhotos,
   getPublicProductsPage,
   getPublicTagFacets,
   getPublicTags,
 } from '@/lib/api/public-storefront';
-import type { IProduct, IProductCard } from '@/interfaces/product';
+import type { IProductCard } from '@/interfaces/product';
 import type { TCollectionPage } from '@/lib/collection-pages';
 import { createProductCard } from '@/tests/fixtures';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/api/public-storefront', () => ({
   getPublicCollections: vi.fn(),
-  getPublicProductBySlug: vi.fn(),
+  getPublicHomepagePhotos: vi.fn(),
   getPublicProductsPage: vi.fn(),
   getPublicTagFacets: vi.fn(),
   getPublicTags: vi.fn(),
@@ -86,20 +86,54 @@ describe('addCollectionPagePhotos', () => {
   }));
 
   beforeEach(() => {
-    vi.mocked(getPublicProductBySlug).mockReset().mockRejectedValue(new Error('Not found'));
+    vi.mocked(getPublicHomepagePhotos).mockReset().mockResolvedValue({ images: [], prizes: [] });
     vi.mocked(getPublicProductsPage).mockReset().mockResolvedValue({ items: [], nextCursor: null });
   });
 
   it('uses the picked prize photo, with its crop', async () => {
-    vi.mocked(getPublicProductBySlug).mockResolvedValue({
-      ...createProductCard({ images: createImages('/poster.webp') }),
-      kujiPrizes: [{ prizeCode: 'A', imageUrl: '/conan-plush.webp' }],
-    } as IProduct);
+    vi.mocked(getPublicHomepagePhotos).mockResolvedValue({
+      images: [{ slug: 'kuji-detective-conan-best-rivals-collection', url: '/poster.webp' }],
+      prizes: [
+        { slug: 'other', prizeCode: 'A', url: '/wrong.webp' },
+        { slug: 'kuji-detective-conan-best-rivals-collection', prizeCode: 'A', url: '/conan-plush.webp' },
+      ],
+    });
 
     const [card] = await addCollectionPagePhotos([createPage('detective-conan')]);
 
     expect(card.photo).toMatchObject({ url: '/conan-plush.webp', zoom: expect.any(Number) });
     expect(getPublicProductsPage).not.toHaveBeenCalled();
+  });
+
+  it('batches both sections, preserves order and uses the chosen image index and crop', async () => {
+    const plush = 'sanrio-baby-plush-mascot-keychain';
+    const box = 'skullpanda-winter-symphony-series-plush';
+    vi.mocked(getPublicHomepagePhotos).mockResolvedValue({
+      images: [
+        { slug: plush, url: '/baby.webp' },
+        { slug: box, url: '/first.webp' },
+        { slug: box, url: '/second.webp' },
+      ],
+      prizes: [{ slug: 'ichiban-kuji-chiikawa-sweets-shop', prizeCode: 'A', url: '/prize.webp' }],
+    });
+
+    const cards = await addCollectionPagePhotos([
+      { ...createPage('blind-boxes'), kind: 'collection' },
+      createPage('chiikawa'), createPage('plush'), createPage('plush'),
+    ]);
+
+    expect(getPublicHomepagePhotos).toHaveBeenCalledExactlyOnceWith(
+      ['ichiban-kuji-chiikawa-sweets-shop', plush, box].join(','),
+    );
+    expect(cards.map((card) => card.photo?.url)).toEqual(['/second.webp', '/prize.webp', '/baby.webp', '/baby.webp']);
+    expect(cards[2].photo?.focus).toBe('50% 66%');
+    expect(getPublicProductsPage).not.toHaveBeenCalled();
+  });
+
+  it('skips the batch when none of the pages have a pick', async () => {
+    await addCollectionPagePhotos([createPage('unknown')]);
+    expect(getPublicHomepagePhotos).not.toHaveBeenCalled();
+    expect(getPublicProductsPage).toHaveBeenCalledWith({ tag: 'unknown' });
   });
 
   it('uses a regular product before a kuji when the picked product is gone or none was picked', async () => {
@@ -116,9 +150,26 @@ describe('addCollectionPagePhotos', () => {
     expect(cards.map((card) => card.photo)).toEqual([{ url: '/plush.webp' }, { url: '/plush.webp' }]);
   });
 
-  it('keeps the page without a photo when nothing can be loaded', async () => {
+  it('falls back to the collection listing if the photo request fails', async () => {
+    vi.mocked(getPublicHomepagePhotos).mockRejectedValue(new Error('Unavailable'));
+    vi.mocked(getPublicProductsPage).mockResolvedValue({
+      items: [createProductCard({ images: createImages('/fallback.webp') })],
+      nextCursor: null,
+    });
+
+    const [card] = await addCollectionPagePhotos([{ ...createPage('plush'), kind: 'collection' }]);
+
+    expect(getPublicProductsPage).toHaveBeenCalledWith({ collection: 'plush' });
+    expect(card.photo).toEqual({ url: '/fallback.webp' });
+  });
+
+  it('keeps every link and stops after one failed group of fallback lookups', async () => {
+    vi.mocked(getPublicHomepagePhotos).mockRejectedValue(new Error('Unavailable'));
     vi.mocked(getPublicProductsPage).mockRejectedValue(new Error('Unavailable'));
 
-    expect(await addCollectionPagePhotos([createPage('kuromi')])).toEqual([{ ...createPage('kuromi'), photo: null }]);
+    const pages = ['kuromi', 'chiikawa', 'pompompurin', 'usahana', 'new-character'].map(createPage);
+
+    expect(await addCollectionPagePhotos(pages)).toEqual(pages.map((page) => ({ ...page, photo: null })));
+    expect(getPublicProductsPage).toHaveBeenCalledTimes(3);
   });
 });

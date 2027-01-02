@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  getPublicHomepagePhotos,
   getPublicListingTags,
   getPublicProductBySlug,
   getPublicProductsPage,
@@ -34,6 +35,28 @@ describe('saved store data', () => {
   beforeEach(() => {
     copies.clear();
     vi.useRealTimers();
+  });
+
+  it('caches the photo batch by its requested product slugs', async () => {
+    const photos = { images: [{ slug: 'a', url: '/a.webp' }], prizes: [] };
+    const requests = countRequests('/api/v1/home/photos', () => success(photos));
+
+    await getPublicHomepagePhotos('a,b');
+    await expect(getPublicHomepagePhotos('a,b')).resolves.toEqual(photos);
+    await getPublicHomepagePhotos('a,c');
+
+    expect(requests.map((query) => new URLSearchParams(query).get('slugs'))).toEqual(['a,b', 'a,c']);
+  });
+
+  it('does not cache an incomplete photo response', async () => {
+    const photos = { images: [], prizes: [] };
+    let answer: () => Response = () => success({ images: [] });
+    const requests = countRequests('/api/v1/home/photos', () => answer());
+
+    await expect(getPublicHomepagePhotos('plush')).rejects.toThrow('Invalid homepage photos response.');
+    answer = () => success(photos);
+    await expect(getPublicHomepagePhotos('plush')).resolves.toEqual(photos);
+    expect(requests).toHaveLength(2);
   });
 
   it('asks the backend for a product once', async () => {

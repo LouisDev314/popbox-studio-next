@@ -2,10 +2,11 @@ import 'server-only';
 
 import type { AxiosRequestConfig } from 'axios';
 import { cache } from 'react';
+import type { IHomepagePhotos } from '@/interfaces/home';
 import type { ICollection } from '@/interfaces/product';
 import {
   getPublicCollections,
-  getPublicProductBySlug,
+  getPublicHomepagePhotos,
   getPublicProductsPage,
   getPublicTagFacets,
   getPublicTags,
@@ -13,7 +14,7 @@ import {
 import { COLLECTION_PAGE_PHOTO_PICKS } from '@/lib/collection-page-photos';
 import type { TCollectionPage, TCollectionPageCard, TCollectionPagePhoto, TTagPageGroups } from '@/lib/collection-pages';
 import { TagType } from '@/lib/tag-types';
-import { getProductCoverImage, getSortedProductImages } from '@/utils/product-images';
+import { getProductCoverImage } from '@/utils/product-images';
 
 type TRequestOptions = Pick<AxiosRequestConfig, 'signal' | 'timeout'>;
 
@@ -82,17 +83,13 @@ export async function getPublicCharacterAndSeriesPages(): Promise<TCollectionPag
     .sort(compareByProductCount));
 }
 
-async function getPickedPhoto(slug: string): Promise<TCollectionPagePhoto | null> {
+function getPickedPhoto(slug: string, photos: IHomepagePhotos | null): TCollectionPagePhoto | null {
   const pick = COLLECTION_PAGE_PHOTO_PICKS[slug];
-  const product = pick ? await getPublicProductBySlug(pick.productSlug).catch(() => null) : null;
-
-  if (!pick || !product) {
-    return null;
-  }
+  if (!pick || !photos) return null;
 
   const url = pick.prizeCode
-    ? product.kujiPrizes.find((prize) => prize.prizeCode === pick.prizeCode)?.imageUrl
-    : getSortedProductImages(product)[pick.photoIndex ?? 0]?.url;
+    ? photos.prizes.find((prize) => prize.slug === pick.productSlug && prize.prizeCode === pick.prizeCode)?.url
+    : photos.images.filter((image) => image.slug === pick.productSlug)[pick.photoIndex ?? 0]?.url;
 
   return url ? { focus: pick.focus, url, zoom: pick.zoom } : null;
 }
@@ -101,8 +98,8 @@ async function getPickedPhoto(slug: string): Promise<TCollectionPagePhoto | null
 async function getFirstProductPhoto(page: TCollectionPage): Promise<TCollectionPagePhoto | null> {
   const listing = await getPublicProductsPage(
     page.kind === 'collection' ? { collection: page.slug } : { tag: page.slug },
-  ).catch(() => null);
-  const products = listing?.items.filter((product) => product.images.length > 0) ?? [];
+  );
+  const products = listing.items.filter((product) => product.images.length > 0);
   const product = products.find(({ productType }) => productType === 'standard') ?? products[0];
   const url = product && getProductCoverImage(product)?.url;
 
@@ -111,10 +108,25 @@ async function getFirstProductPhoto(page: TCollectionPage): Promise<TCollectionP
 
 /** Adds a photo to each page. A page still gets its card when no photo can be loaded. */
 export async function addCollectionPagePhotos(pages: TCollectionPage[]): Promise<TCollectionPageCard[]> {
-  return Promise.all(pages.map(async (page) => ({
-    ...page,
-    photo: await getPickedPhoto(page.slug) ?? await getFirstProductPhoto(page),
-  })));
+  const slugs = pages.flatMap(({ slug }) => {
+    const pick = COLLECTION_PAGE_PHOTO_PICKS[slug];
+    return pick ? [pick.productSlug] : [];
+  });
+  const batch = [...new Set(slugs)].sort().join(',');
+  const photos = batch ? await getPublicHomepagePhotos(batch).catch(() => null) : null;
+  const cards = pages.map((page) => ({ ...page, photo: getPickedPhoto(page.slug, photos) }));
+
+  // A missing batch must not turn into a burst of simultaneous listing requests.
+  const missing = cards.filter((card) => !card.photo);
+  const concurrency = 3;
+  for (let i = 0; i < missing.length; i += concurrency) {
+    const results = await Promise.allSettled(missing.slice(i, i + concurrency).map(async (card) => {
+      card.photo = await getFirstProductPhoto(card);
+    }));
+    // If the entire group failed, keep the links and avoid waiting through more timeouts.
+    if (results.every(({ status }) => status === 'rejected')) break;
+  }
+  return cards;
 }
 
 /** Tag pages worth linking to, biggest first. A tag whose slug belongs to a collection has no page of its own. */

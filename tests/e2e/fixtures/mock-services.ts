@@ -819,6 +819,11 @@ function createRequestHandler(state: IAuthMockState) {
       return;
     }
 
+    if (pathname === '/api/v1/home/photos' && request.method === 'GET') {
+      sendJson(response, apiData({ images: [], prizes: [] }));
+      return;
+    }
+
     if (pathname === '/api/v1/home' && request.method === 'GET') {
       const featured = state.featuredOrderIds.flatMap((productId) => {
         const product = storefrontProductCard(productId);
