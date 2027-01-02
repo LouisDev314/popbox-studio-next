@@ -10,6 +10,10 @@ const resizedPrefix = 'product-image-resized/v1';
 const maxStorageBytesForResized = 700 * 1024 * 1024;
 const freshForMs = 7 * 24 * 60 * 60 * 1000;
 const originTimeoutMs = 7000;
+// Search engines, product feeds and share previews use these links to the full-size photo.
+const publicLinkPrefix = '/media/product-images/';
+// The types app/media/product-images serves.
+const publicLinkType = /^image\/(?:avif|jpeg|png|webp)$/i;
 // Supabase Storage answers 400 for a missing public object.
 const missingStatuses = new Set([400, 404, 410]);
 
@@ -54,12 +58,20 @@ function asLocalImage(request, env, pathname, getOriginal) {
   ];
 }
 
+function getOriginalHeaders(origin) {
+  return ['Content-Type', 'ETag', 'Last-Modified'].flatMap((name) => {
+    const value = origin.headers.get(name);
+    return value ? [[name, value]] : [];
+  });
+}
+
 async function loadOriginal(source, storage, fetchOrigin) {
   const { pathname } = new URL(source);
   const key = `${originalPrefix}${pathname}`;
   const stored = readStored(storage, key);
-  if (stored && Date.now() - stored.storedAt < freshForMs) {
-    return new Response(stored.body);
+  // Copies saved before headers were kept are downloaded once more.
+  if (stored?.headers && Date.now() - stored.storedAt < freshForMs) {
+    return new Response(stored.body, { headers: stored.headers });
   }
 
   try {
@@ -69,10 +81,11 @@ async function loadOriginal(source, storage, fetchOrigin) {
     });
     if (origin.ok) {
       const body = await origin.arrayBuffer();
+      const headers = getOriginalHeaders(origin);
       if (body.byteLength && cacheableImageType.test(origin.headers.get('Content-Type') ?? '')) {
-        updateStorage(() => storage.put(key, { body, storedAt: Date.now() }));
+        updateStorage(() => storage.put(key, { body, headers, storedAt: Date.now() }));
       }
-      return new Response(body);
+      return new Response(body, { headers });
     }
 
     if (missingStatuses.has(origin.status)) {
@@ -82,10 +95,10 @@ async function loadOriginal(source, storage, fetchOrigin) {
       return origin;
     }
     // Keep known images visible while Supabase is restricted, rate limited or down.
-    return stored ? new Response(stored.body) : origin;
+    return stored ? new Response(stored.body, { headers: stored.headers }) : origin;
   } catch (error) {
     if (stored) {
-      return new Response(stored.body);
+      return new Response(stored.body, { headers: stored.headers });
     }
     if (error?.name === 'TimeoutError') {
       return new Response(null, { status: 504 });
@@ -94,8 +107,45 @@ async function loadOriginal(source, storage, fetchOrigin) {
   }
 }
 
+/** The stored photo behind a public link, or null when the route has to answer, such as for a renamed photo. */
+async function getPublicLinkImage(request, env, storage, fetchOrigin) {
+  const { pathname } = new URL(request.url);
+  if (request.method !== 'GET' || !pathname.startsWith(publicLinkPrefix) || !env.NEXT_PUBLIC_SUPABASE_URL) {
+    return null;
+  }
+
+  const bucket = env.NEXT_PUBLIC_SUPABASE_STORAGE_BUCKET?.trim() || 'product-images';
+  const source = `${env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/+$/, '')}/storage/v1/object/public/${bucket}/${
+    pathname.slice(publicLinkPrefix.length)}`;
+  if (!isPublicProductImage(source, env)) {
+    return null;
+  }
+
+  const original = await loadOriginal(source, storage, fetchOrigin).catch(() => null);
+  if (!original?.ok || !publicLinkType.test(original.headers.get('Content-Type') ?? '')) {
+    return null;
+  }
+
+  const body = await original.arrayBuffer();
+  if (!body.byteLength) {
+    return null;
+  }
+  const headers = new Headers(original.headers);
+  headers.set('Cache-Control', 'public, max-age=3600');
+  headers.set('Content-Disposition', 'inline');
+  headers.set('Content-Length', String(body.byteLength));
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('X-Robots-Tag', 'all');
+  return new Response(body, { headers });
+}
+
 /** Serves a product image from the stored copies, and renders only sizes that are not stored yet. */
 export async function fetchWithStoredImage(request, env, { kv: storage, sql }, render, fetchOrigin = fetch) {
+  const publicLinkImage = await getPublicLinkImage(request, env, storage, fetchOrigin);
+  if (publicLinkImage) {
+    return publicLinkImage;
+  }
+
   const url = new URL(request.url);
   const sources = url.searchParams.getAll('url');
   if (request.method !== 'GET' || url.pathname !== '/_next/image'

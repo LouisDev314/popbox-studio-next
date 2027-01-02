@@ -490,7 +490,9 @@ returns an error. A deleted image can stay visible until its copy expires.
 It also keeps every resized copy, so Images counts a photo and width once instead of
 once a month. A copy is tied to the SHA-256 of its original: a photo replaced under
 the same name is resized again.
-The `/media/product-images` route still reads Supabase directly. The Kuji video alone uses Worker-first routing to
+Public `/media/product-images` links, used by search engines, feeds and share previews, are
+served from the same stored originals. Renamed, missing and `HEAD` requests still go to the
+route, which reads Supabase directly. The Kuji video alone uses Worker-first routing to
 support HTTP byte ranges required by Safari. `workers.dev` allows anonymous
 catalog reads and omits production service credentials from the preview build.
 Its pages carry `X-Robots-Tag: noindex`. [OpenNext caching](https://opennext.js.org/cloudflare/caching) ·

@@ -215,6 +215,92 @@ describe('Stored product image originals', () => {
     await expect(load()).rejects.toThrow('network failure');
   });
 
+  describe('public photo links', () => {
+    const link = 'https://www.popboxstudio.com/media/product-images/products/product-id/front.jpg';
+
+    it('serves the stored original that the store pages use', async () => {
+      const { fetchOrigin, load, render } = fixture();
+      fetchOrigin.mockImplementation(async () => new Response('original bytes', {
+        headers: { 'Content-Type': 'image/jpeg', ETag: '"photo"', 'Set-Cookie': 'a=b' },
+      }));
+      await load();
+      render.mockClear();
+
+      for (const url of [link, `${link}?v=2`]) {
+        const response = await load(new Request(url));
+        expect(response.status).toBe(200);
+        expect(await response.text()).toBe('original bytes');
+        expect(Object.fromEntries(response.headers)).toEqual({
+          'cache-control': 'public, max-age=3600',
+          'content-disposition': 'inline',
+          'content-length': '14',
+          'content-type': 'image/jpeg',
+          etag: '"photo"',
+          'x-content-type-options': 'nosniff',
+          'x-robots-tag': 'all',
+        });
+      }
+
+      expect(fetchOrigin).toHaveBeenCalledExactlyOnceWith(image, expect.anything());
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it('downloads a copy saved without its headers once more', async () => {
+      const { entries, fetchOrigin, load } = fixture();
+      await load(new Request(link));
+      for (const entry of entries.values()) {
+        delete (entry as { headers?: unknown }).headers;
+      }
+
+      await load(new Request(link));
+      expect((await load(new Request(link))).headers.get('Content-Type')).toBe('image/jpeg');
+
+      expect(fetchOrigin).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps serving an expired photo while Supabase is restricted', async () => {
+      const { fetchOrigin, load } = fixture();
+      await load(new Request(link));
+      vi.setSystemTime(Date.now() + 8 * day);
+      fetchOrigin.mockResolvedValue(new Response(null, { status: 402 }));
+
+      const response = await load(new Request(link));
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Content-Type')).toBe('image/jpeg');
+    });
+
+    it.each([
+      ['missing', async () => new Response(null, { status: 400 })],
+      ['not a photo', async () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } })],
+      ['unreachable', async () => { throw new TypeError('network failure'); }],
+    ])('lets the route answer when the photo is %s', async (_reason, origin) => {
+      const { fetchOrigin, load, render, storage } = fixture();
+      fetchOrigin.mockImplementation(origin);
+      render.mockResolvedValue(new Response(null, { status: 308 }));
+      const request = new Request(link);
+
+      expect((await load(request)).status).toBe(308);
+
+      expect(render).toHaveBeenCalledExactlyOnceWith(request, env);
+      expect(storage.put).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      new Request(link, { method: 'HEAD' }),
+      new Request(link.replace('/products/', '/private/')),
+      new Request(link.replace('front.jpg', 'front%20photo.jpg')),
+    ])('leaves other photo links to the route', async (request) => {
+      const { fetchOrigin, load, render } = fixture();
+      render.mockResolvedValue(new Response('route'));
+
+      await load(request);
+
+      expect(render).toHaveBeenCalledExactlyOnceWith(request, env);
+      expect(fetchOrigin).not.toHaveBeenCalled();
+    });
+  });
+
   it('still serves the image when storage fails', async () => {
     const { load, storage } = fixture();
     storage.get.mockImplementation(() => { throw new Error('storage unavailable'); });
