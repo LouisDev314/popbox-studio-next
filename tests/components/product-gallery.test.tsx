@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { forwardRef, type ImgHTMLAttributes } from 'react';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import useEmblaCarousel from 'embla-carousel-react';
@@ -204,5 +204,47 @@ describe('ProductGallery', () => {
     });
     expect(screen.getByText('2 / 4')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'View image 2 of 4' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('enlarges the photo, zooms, moves between photos and gives focus back', async () => {
+    vi.mocked(useEmblaCarousel).mockReturnValue([vi.fn(), undefined] as unknown as ReturnType<typeof useEmblaCarousel>);
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ProductGallery
+        product={createProduct({
+          name: 'Hello Kitty Plush',
+          images: ['front', 'back'].map((name, index) => ({
+            id: name,
+            storageKey: `products/${name}.jpg`,
+            altText: `Photo ${name}`,
+            sortOrder: index,
+            url: `https://example.com/products/${name}.jpg`,
+          })),
+        })}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Enlarge photo 1 of 2' }));
+    const viewer = screen.getByRole('dialog', { name: 'Hello Kitty Plush photos' });
+    const photo = within(viewer).getByAltText('Photo front');
+
+    // A tall photo gets a tall frame, so nothing is cropped or padded.
+    Object.defineProperties(photo, { naturalHeight: { value: 1200 }, naturalWidth: { value: 600 } });
+    fireEvent.load(photo);
+    expect(within(viewer).getByRole('button', { name: 'Zoom in' }).style.aspectRatio).toContain('0.5');
+
+    await user.click(within(viewer).getByRole('button', { name: 'Zoom in' }));
+    await user.keyboard('{ArrowRight}');
+    expect(within(viewer).getByRole('button', { name: 'Zoom out' })).toBeInTheDocument();
+    expect(within(viewer).getByText('1 / 2')).toBeInTheDocument();
+
+    await user.click(within(viewer).getByRole('button', { name: 'Zoom out' }));
+    await user.keyboard('{ArrowRight}');
+    expect(within(viewer).getByAltText('Photo back')).toBeInTheDocument();
+    expect(within(viewer).getByText('2 / 2')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Enlarge photo 2 of 2' })).toHaveFocus();
   });
 });

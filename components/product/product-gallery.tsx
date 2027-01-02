@@ -1,7 +1,9 @@
 'use client';
 
 import useEmblaCarousel from 'embla-carousel-react';
-import { useEffect, useMemo, useState } from 'react';
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { Maximize2 } from 'lucide-react';
+import { type IPhotoPreview, ProductPhotoViewer } from '@/components/product/product-photo-viewer';
 import { StorefrontImage } from '@/components/ui/storefront-image';
 import { useLoadedSlides } from '@/hooks/use-loaded-slides';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
@@ -26,6 +28,9 @@ export function ProductGallery(props: IProductGalleryProps) {
   const images = getSortedProductImages(props.product);
   const [initialIndex] = useState(() => getProductCoverImageIndex(props.product));
   const [activeIndex, setActiveIndex] = useState(initialIndex);
+  const mainFrameRef = useRef<HTMLDivElement | null>(null);
+  const [isViewerOpen, setIsViewerOpen] = useState(false);
+  const [viewerPreview, setViewerPreview] = useState<IPhotoPreview | null>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
   const hasMultipleImages = images.length > 1;
   const emblaOptions = useMemo(
@@ -53,9 +58,18 @@ export function ProductGallery(props: IProductGalleryProps) {
     emblaApi?.scrollTo(index, prefersReducedMotion);
   };
 
+  const openViewer = (event: MouseEvent<HTMLButtonElement>, imageId: string) => {
+    const photo = event.currentTarget.querySelector('img');
+
+    setViewerPreview(photo && photo.naturalWidth > 0 && photo.naturalHeight > 0
+      ? { imageId, ratio: photo.naturalWidth / photo.naturalHeight, src: photo.currentSrc || photo.src }
+      : null);
+    setIsViewerOpen(true);
+  };
+
   return (
     <div className="flex flex-col gap-2 md:gap-4">
-      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border/50 bg-muted/20">
+      <div ref={mainFrameRef} className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border/50 bg-muted/20">
         {images.length === 0 ? (
           <StorefrontImage
             alt={getProductImageAltText(props.product.name, undefined)}
@@ -72,19 +86,35 @@ export function ProductGallery(props: IProductGalleryProps) {
               {images.map((image, index) => (
                 <div key={image.id} className="h-full min-w-0 flex-[0_0_100%]" inert={index !== activeIndex}>
                   {loadedSlides.has(index) || index === activeIndex ? (
-                    <StorefrontImage
-                      src={image.url}
-                      alt={getProductImageAltText(props.product.name, image.altText, index + 1)}
-                      label={props.product.name}
-                      priority={props.priority && index === initialIndex}
-                      sizes={MAIN_IMAGE_SIZES}
-                    />
+                    <button
+                      type="button"
+                      aria-label={hasMultipleImages ? `Enlarge photo ${index + 1} of ${images.length}` : 'Enlarge photo'}
+                      aria-haspopup="dialog"
+                      className="relative block h-full w-full cursor-zoom-in rounded-2xl focus-visible:outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-2xl after:ring-ring after:ring-inset focus-visible:after:ring-3"
+                      onClick={(event) => openViewer(event, image.id)}
+                    >
+                      <StorefrontImage
+                        src={image.url}
+                        alt={getProductImageAltText(props.product.name, image.altText, index + 1)}
+                        label={props.product.name}
+                        priority={props.priority && index === initialIndex}
+                        sizes={MAIN_IMAGE_SIZES}
+                      />
+                    </button>
                   ) : null}
                 </div>
               ))}
             </div>
           </div>
         )}
+        {images.length > 0 ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-4 right-4 flex size-9 items-center justify-center rounded-full bg-background text-foreground shadow-sm"
+          >
+            <Maximize2 className="size-4" />
+          </span>
+        ) : null}
         {hasMultipleImages ? (
           <div className="pointer-events-none absolute right-4 bottom-4 rounded-full bg-background px-3 py-1 text-xs font-medium text-foreground shadow-sm">
             {activeIndex + 1} / {images.length}
@@ -132,6 +162,18 @@ export function ProductGallery(props: IProductGalleryProps) {
           })}
         </div>
       ) : null}
+
+      <ProductPhotoViewer
+        activeIndex={activeIndex}
+        images={images}
+        isOpen={isViewerOpen}
+        onActiveIndexChange={showImage}
+        // The shopper may have moved to another photo, so the one that opened the viewer can be off screen.
+        onClosed={() => mainFrameRef.current?.querySelector<HTMLElement>(':scope :not([inert]) > button')?.focus()}
+        onOpenChange={setIsViewerOpen}
+        preview={viewerPreview}
+        productName={props.product.name}
+      />
     </div>
   );
 }
