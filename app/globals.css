@@ -118,6 +118,7 @@ body {
 @media (width < 64rem) {
   html:has([data-sticky-cta]) {
     --sticky-cta-height: 4.5rem;
+    --sticky-cta-offset: calc(var(--sticky-cta-height) + env(safe-area-inset-bottom, 0px));
   }
 
   html:has([data-sticky-cta]) body {

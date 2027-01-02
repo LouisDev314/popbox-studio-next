@@ -61,4 +61,25 @@ test.describe('analytics consent hydration', () => {
     await expect(page.locator('main')).toBeVisible();
     expect(await readSource()).toMatchObject({ source: 'tiktok', campaign: 'bio' });
   });
+
+  test('keeps the phone Add to Cart bar clear while the banner waits for an answer', async ({ page }) => {
+    test.skip(test.info().project.name !== 'mobile', 'The bar shows on phones and tablets only.');
+
+    await page.goto('/products/first-featured-figure');
+    const banner = page.getByRole('dialog', { name: 'Analytics cookie preferences' });
+    const bar = page.getByTestId('sticky-add-to-cart');
+    await expect(banner).toBeVisible();
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(bar).toBeVisible();
+
+    // Polled, because the bar slides in.
+    await expect.poll(async () => {
+      const [bannerBox, barBox] = await Promise.all([banner.boundingBox(), bar.boundingBox()]);
+      return bannerBox && barBox ? barBox.y - (bannerBox.y + bannerBox.height) : null;
+    }).toBeGreaterThanOrEqual(0);
+
+    await bar.getByRole('button', { name: /^Add to Cart/ }).click();
+    await expect(banner).toBeVisible();
+  });
 });

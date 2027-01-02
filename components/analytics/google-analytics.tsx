@@ -50,7 +50,8 @@ function GoogleAnalyticsPageViews(props: IGoogleAnalyticsProps) {
 function AnalyticsConsentBanner(props: { onConsent: (consent: TAnalyticsConsentDecision) => void }) {
   return (
     <div
-      className="fixed inset-x-3 bottom-3 z-[100] mx-auto flex max-h-[50dvh] max-w-2xl flex-col rounded-2xl border border-border/70 bg-background/95 p-4 shadow-xl backdrop-blur sm:inset-x-6 sm:bottom-6 sm:p-5"
+      // Sits above the phone and tablet Add to Cart bar, so shoppers can buy before they answer.
+      className="fixed inset-x-3 bottom-[calc(var(--sticky-cta-offset,0px)+0.75rem)] z-[100] mx-auto flex max-h-[50dvh] max-w-2xl flex-col rounded-2xl border border-border/70 bg-background/95 p-4 shadow-xl backdrop-blur sm:inset-x-6 sm:bottom-[calc(var(--sticky-cta-offset,0px)+1.5rem)] sm:p-5"
       role="dialog"
       aria-label="Analytics cookie preferences"
     >
