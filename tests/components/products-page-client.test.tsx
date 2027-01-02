@@ -24,6 +24,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(navigationMock.search),
 }));
 
+const NO_FILTERS = { inStock: false, tags: [] };
 const BREADCRUMBS = [{ name: 'Home', path: '/' }, { name: 'Products', path: '/products' }];
 
 function renderListing(page: IProductListPage, initialPageNumber?: number, initialTags: string[] = []) {
@@ -36,7 +37,8 @@ function renderListing(page: IProductListPage, initialPageNumber?: number, initi
       initialPage={page}
       initialPageNumber={initialPageNumber}
       initialSort="newest"
-      initialTags={initialTags}
+      filterOptions={null}
+      filters={{ ...NO_FILTERS, tags: initialTags }}
     />,
   );
 }
@@ -68,11 +70,12 @@ describe('ProductsPageClient pagination', () => {
       <ProductsPageClient
         availableTags={[]}
         breadcrumbs={BREADCRUMBS}
-        hasFilters={false}
+        hasTagFilter={false}
         headingTitle="Kuromi"
         initialPage={createListPage()}
         initialSort="newest"
-        initialTags={[]}
+        filterOptions={null}
+        filters={NO_FILTERS}
       />,
     );
 
@@ -158,7 +161,7 @@ describe('ProductsPageClient filters', () => {
 
   it('lists filter options without product counts', () => {
     renderWithProviders(
-      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage()} initialSort="newest" initialTags={[]} />,
+      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage()} initialSort="newest" filterOptions={null} filters={NO_FILTERS} />,
     );
 
     expect(screen.getAllByText('Sanrio')[0].closest('label')).toHaveTextContent(/^Sanrio$/);
@@ -167,7 +170,7 @@ describe('ProductsPageClient filters', () => {
 
   it('pushes filter changes onto history so Back returns to the previous filters', () => {
     renderWithProviders(
-      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage()} initialSort="newest" initialTags={[]} />,
+      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage()} initialSort="newest" filterOptions={null} filters={NO_FILTERS} />,
     );
 
     fireEvent.click(screen.getAllByRole('checkbox', { name: 'Sanrio' })[0]);
@@ -178,7 +181,7 @@ describe('ProductsPageClient filters', () => {
 
   it('keeps the results in view beside a long filter list', () => {
     const { container } = renderWithProviders(
-      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage()} initialSort="newest" initialTags={[]} />,
+      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage()} initialSort="newest" filterOptions={null} filters={NO_FILTERS} />,
     );
     const results = container.querySelector('section[aria-busy]')?.parentElement as HTMLElement;
     const setResultsHeight = (height: number) => {
@@ -196,6 +199,39 @@ describe('ProductsPageClient filters', () => {
     expect(results.style.top).toBe('-524px');
   });
 
+  const options = { types: ['standard' as const], minPriceCents: 1399, maxPriceCents: 18800, hasInStock: true, hasSoldOut: true };
+
+  it('adds price and stock to the address and keeps the sort', () => {
+    navigationMock.search = 'sort=trending&page=3';
+    renderWithProviders(
+      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} filterOptions={options} filters={{ ...NO_FILTERS, price: '20-40' }} initialPage={createListPage()} initialSort="trending" />,
+    );
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'In stock only' }));
+    expect(navigationMock.push).toHaveBeenLastCalledWith('/products?sort=trending&price=20-40&stock=in', { scroll: false });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Any price' }));
+    expect(navigationMock.push).toHaveBeenLastCalledWith('/products?sort=trending', { scroll: false });
+  });
+
+  it('leaves out filters that would change nothing', () => {
+    renderWithProviders(
+      <ProductsPageClient
+        availableTags={tags}
+        breadcrumbs={BREADCRUMBS}
+        filterOptions={{ ...options, minPriceCents: 2000, maxPriceCents: 2500, hasSoldOut: false }}
+        filters={NO_FILTERS}
+        initialPage={createListPage()}
+        initialSort="featured"
+      />,
+    );
+
+    expect(screen.getByRole('checkbox', { name: 'Sanrio' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Product type filters' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Price filters' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'In stock only' })).not.toBeInTheDocument();
+  });
+
   it('offers Clear filters when filters leave nothing to show', () => {
     navigationMock.search = 'tag=sanrio';
     renderWithProviders(
@@ -204,7 +240,8 @@ describe('ProductsPageClient filters', () => {
         breadcrumbs={BREADCRUMBS}
         initialPage={createListPage({ items: [], totalCount: 0 })}
         initialSort="newest"
-        initialTags={['sanrio']}
+        filterOptions={null}
+        filters={{ ...NO_FILTERS, tags: ['sanrio'] }}
       />,
     );
 
@@ -215,14 +252,14 @@ describe('ProductsPageClient filters', () => {
 
   it('does not offer Clear filters on an empty listing without filters', () => {
     renderWithProviders(
-      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage({ items: [], totalCount: 0 })} initialSort="newest" initialTags={[]} />,
+      <ProductsPageClient availableTags={tags} breadcrumbs={BREADCRUMBS} initialPage={createListPage({ items: [], totalCount: 0 })} initialSort="newest" filterOptions={null} filters={NO_FILTERS} />,
     );
 
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   });
 
   it('loads the products again after a failed load', async () => {
-    renderWithProviders(<ProductsPageClient availableTags={[]} breadcrumbs={BREADCRUMBS} initialPage={null} initialSort="newest" initialTags={[]} />);
+    renderWithProviders(<ProductsPageClient availableTags={[]} breadcrumbs={BREADCRUMBS} initialPage={null} initialSort="newest" filterOptions={null} filters={NO_FILTERS} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(navigationMock.refresh).toHaveBeenCalledOnce();

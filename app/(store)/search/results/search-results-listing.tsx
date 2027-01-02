@@ -4,8 +4,8 @@ import { type ReactNode, useOptimistic, useRef, useState, useTransition } from '
 import { useRouter } from 'next/navigation';
 import { FilterDrawer } from '@/components/product/filter-drawer';
 import { FiltersButton, SortSelect } from '@/components/product/listing-controls';
+import { ListingFilterPanel } from '@/components/product/listing-filter-panel';
 import { ProductGridDenseSkeleton } from '@/components/product/product-grid-dense';
-import { SearchFilterPanel } from '@/components/product/search-filter-panel';
 import { useStickyResults } from '@/hooks/use-sticky-results';
 import type { ITag } from '@/interfaces/product';
 import {
@@ -83,10 +83,11 @@ export function SearchResultsListing(props: ISearchResultsListingProps) {
 
       <div className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-10">
         <aside className="hidden lg:block">
-          <SearchFilterPanel
+          <ListingFilterPanel
             availableTags={props.availableTags}
             filters={filters}
             onChange={applyFilters}
+            onClear={() => applyFilters(clearSearchFilters(filters))}
             variant="sidebar"
           />
         </aside>
@@ -112,10 +113,11 @@ export function SearchResultsListing(props: ISearchResultsListingProps) {
         onOpenChange={handleDrawerOpenChange}
         triggerRef={filtersButtonRef}
       >
-        <SearchFilterPanel
+        <ListingFilterPanel
           availableTags={props.availableTags}
           filters={draftFilters}
           onChange={setDraftFilters}
+          onClear={() => setDraftFilters(clearSearchFilters)}
           variant="drawer"
         />
       </FilterDrawer>

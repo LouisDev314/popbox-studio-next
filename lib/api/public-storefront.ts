@@ -23,6 +23,7 @@ import type {
   ICollection,
   ITag,
   ITagFacet,
+  IProductFilterOptions,
   productSort,
   productType,
 } from '@/interfaces/product';
@@ -39,6 +40,9 @@ export type PublicProductListFilters = {
   sort?: productSort;
   tag?: string;
   type?: productType;
+  minPriceCents?: number;
+  maxPriceCents?: number;
+  inStock?: true;
 };
 
 const publicApiBaseUrl = getPublicEnvConfig().apiBaseUrl;
@@ -133,6 +137,9 @@ async function readProductsPage(
       sort: filters.sort,
       tag: filters.tag,
       type: filters.type,
+      minPriceCents: filters.minPriceCents,
+      maxPriceCents: filters.maxPriceCents,
+      inStock: filters.inStock,
     },
   });
 }
@@ -147,8 +154,9 @@ const MAX_CACHED_LISTING_PAGE = 20;
  */
 async function isCacheableListing(filters: PublicProductListFilters): Promise<boolean> {
   const { collection, cursor, page = 1, tag } = filters;
+  const hasPriceOrStock = filters.minPriceCents !== undefined || filters.maxPriceCents !== undefined || filters.inStock;
 
-  if (cursor || page > MAX_CACHED_LISTING_PAGE || (collection && tag)) {
+  if (cursor || page > MAX_CACHED_LISTING_PAGE || (collection && tag) || hasPriceOrStock) {
     return false;
   }
 
@@ -318,12 +326,15 @@ export const getPublicTagFacets = cache(async (requestOptions?: PublicRequestOpt
 
 const getCachedListingTags = cachePublicRead('storefront-listing-tags-v1', readListingTags, 300);
 
-async function readListingTags(filters: Pick<PublicProductListFilters, 'collection' | 'tag' | 'type'>): Promise<ITag[]> {
+async function readListingTags(filters: Omit<PublicProductListFilters, 'cursor' | 'page' | 'sort'>): Promise<ITag[]> {
   return readPublicData<ITag[]>('/api/v1/tags/facets', {
     params: {
       collection: filters.collection,
       tag: filters.tag,
       type: filters.type,
+      minPriceCents: filters.minPriceCents,
+      maxPriceCents: filters.maxPriceCents,
+      inStock: filters.inStock,
     },
   });
 }
@@ -333,14 +344,36 @@ async function readListingTags(filters: Pick<PublicProductListFilters, 'collecti
  * full tag list (no counts) if that request fails, so filters never disappear.
  */
 export async function getPublicListingTags(
-  filters: Pick<PublicProductListFilters, 'collection' | 'tag' | 'type'>,
+  filters: Omit<PublicProductListFilters, 'cursor' | 'page' | 'sort'>,
 ): Promise<ITag[]> {
   try {
+    if (!await isCacheableListing(filters)) {
+      return await readListingTags(filters);
+    }
+
     const { collection, tag, type } = filters;
-    const read = await isCacheableListing({ collection, tag }) ? getCachedListingTags : readListingTags;
-    return await read({ collection, tag, type });
+    return await getCachedListingTags({ collection, tag, type });
   } catch {
     return getPublicTags();
+  }
+}
+
+type PublicListingScope = Pick<PublicProductListFilters, 'collection' | 'tag' | 'type'>;
+
+async function readFilterOptions(scope: PublicListingScope): Promise<IProductFilterOptions> {
+  return readPublicData<IProductFilterOptions>('/api/v1/products/filter-options', { params: scope });
+}
+
+const getCachedFilterOptions = cachePublicRead('storefront-filter-options-v1', readFilterOptions, 300);
+
+/** What a page's products differ in, or null if that can't be loaded, so the page still works without it. */
+export async function getPublicFilterOptions(scope: PublicListingScope): Promise<IProductFilterOptions | null> {
+  try {
+    const { collection, tag, type } = scope;
+    const read = await isCacheableListing({ collection, tag }) ? getCachedFilterOptions : readFilterOptions;
+    return await read({ collection, tag, type });
+  } catch {
+    return null;
   }
 }
 

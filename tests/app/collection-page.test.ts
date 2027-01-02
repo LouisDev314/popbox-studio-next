@@ -27,6 +27,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/api/public-storefront', () => ({
   getPublicApiErrorStatus: vi.fn(),
   getPublicCollections: vi.fn(),
+  getPublicFilterOptions: vi.fn(),
   getPublicProductsPage: vi.fn(),
   getPublicListingTags: vi.fn(),
   getPublicTagFacets: vi.fn(),
@@ -161,7 +162,7 @@ describe('collection page metadata', () => {
     // Filter options are scoped to the same listing, so they only offer tags that have products here.
     expect(getPublicListingTags).toHaveBeenCalledWith({ collection: 'featured', tag: 'anime', type: 'kuji' });
     expect(ProductsPageClient).toHaveBeenCalledWith(expect.objectContaining({
-      availableTags: [], initialPage: { items: [], nextCursor: null }, initialType: 'kuji', initialSort: 'price_asc', initialTags: ['anime'],
+      availableTags: [], initialPage: { items: [], nextCursor: null }, initialSort: 'price_asc', filters: { inStock: false, price: undefined, tags: ['anime'], type: 'kuji' },
     }), undefined);
   });
 
@@ -210,17 +211,18 @@ describe('collection page metadata', () => {
       await expect(getMetadata()).rejects.toThrow('NEXT_NOT_FOUND');
     });
 
-    it('lists the tag’s products without filters and ignores filter params', async () => {
+    it('narrows the tag’s products by everything but another tag', async () => {
       render(await CollectionSlugPage({
         params: Promise.resolve({ slug: 'kuromi' }),
-        searchParams: Promise.resolve({ sort: 'price_asc', tag: 'anime', type: 'kuji' }),
+        searchParams: Promise.resolve({ sort: 'price_asc', tag: 'anime', type: 'kuji', price: '20-40', stock: 'in' }),
       }));
 
-      expect(getPublicProductsPage).toHaveBeenCalledWith(expect.objectContaining({ sort: 'price_asc', tag: 'kuromi' }));
-      expect(vi.mocked(getPublicProductsPage).mock.calls[0]?.[0]).not.toMatchObject({ type: 'kuji' });
+      expect(getPublicProductsPage).toHaveBeenCalledWith(expect.objectContaining({
+        sort: 'price_asc', tag: 'kuromi', type: 'kuji', minPriceCents: 2000, maxPriceCents: 4000, inStock: true,
+      }));
       expect(getPublicListingTags).not.toHaveBeenCalled();
       expect(ProductsPageClient).toHaveBeenCalledWith(expect.objectContaining({
-        hasFilters: false, headingTitle: 'Kuromi', initialTags: [],
+        hasTagFilter: false, headingTitle: 'Kuromi', filters: expect.objectContaining({ tags: [] }),
       }), undefined);
     });
   });

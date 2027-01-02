@@ -25,6 +25,15 @@ export interface ITagFacet extends ITag {
   productCount: number;
 }
 
+/** What the products on a listing differ in, before the shopper filters it. */
+export interface IProductFilterOptions {
+  types: productType[];
+  minPriceCents: number | null;
+  maxPriceCents: number | null;
+  hasInStock: boolean;
+  hasSoldOut: boolean;
+}
+
 export interface IProductImage {
   id: string;
   storageKey: string;

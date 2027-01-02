@@ -8,16 +8,16 @@ import type { ITag } from '@/interfaces/product';
 import { findPublicCollectionPage, isThinCollectionPage } from '@/lib/api/public-collection-pages';
 import {
   getPublicApiErrorStatus,
-  getPublicProductsPage,
+  getPublicFilterOptions,
   getPublicListingTags,
+  getPublicProductsPage,
   isPastLastListingPage,
 } from '@/lib/api/public-storefront';
 import { buildCollectionPagePath, type TCollectionPage } from '@/lib/collection-pages';
+import { type IListingFilters, parseListingFilters, toPriceStockApiParams } from '@/lib/storefront-listing-filters';
 import {
   parsePageParam,
   parseProductSortParam,
-  parseProductTypeParam,
-  parseTagSearchParam,
   serializeTagSearchParam,
   storefrontProductSort,
 } from '@/lib/storefront-product-filters';
@@ -129,21 +129,27 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
     notFound();
   }
 
-  // Ticking another tag widens a listing, so a tag's own page has no filters: they would add other products.
-  const hasFilters = collectionPage.kind === 'collection';
-  const type = hasFilters ? parseProductTypeParam(searchParams.type) : undefined;
-  const selectedTags = hasFilters ? parseTagSearchParam(searchParams.tag) : [];
-  const listingFilters = { tag: serializeTagSearchParam(selectedTags), type, ...getProductFilter(collectionPage) };
+  // Ticking another tag widens a listing, so a tag's own page offers none: they would add other products.
+  const hasTagFilter = collectionPage.kind === 'collection';
+  const requestedFilters = parseListingFilters(searchParams);
+  const filters: IListingFilters = hasTagFilter ? requestedFilters : { ...requestedFilters, tags: [] };
+  const listingFilters = {
+    tag: serializeTagSearchParam(filters.tags),
+    type: filters.type,
+    ...toPriceStockApiParams(filters),
+    ...getProductFilter(collectionPage),
+  };
   const storefrontSort: storefrontProductSort = collectionPage.slug === 'featured'
     ? sort ?? 'featured'
     : sort ?? 'newest';
   let initialPage = null;
   let availableTags: ITag[] = [];
 
-  const [productsResult, tagsResult] = await Promise.allSettled([
+  const [productsResult, tagsResult, optionsResult] = await Promise.allSettled([
     // Only Featured has its own order. Every other page is sorted the way its menu says.
     getPublicProductsPage({ ...listingFilters, page, sort: storefrontSort === 'featured' ? undefined : storefrontSort }),
-    hasFilters ? getPublicListingTags(listingFilters) : [],
+    hasTagFilter ? getPublicListingTags(listingFilters) : [],
+    getPublicFilterOptions({ ...getProductFilter(collectionPage), type: filters.type }),
   ]);
 
   if (productsResult.status === 'fulfilled') {
@@ -179,14 +185,14 @@ export default async function CollectionSlugPage(props: CollectionSlugPageProps)
         availableTags={availableTags}
         basePath={buildCollectionPagePath(collectionPage.slug)}
         breadcrumbs={breadcrumbs}
-        hasFilters={hasFilters}
+        filterOptions={optionsResult.status === 'fulfilled' ? optionsResult.value : null}
+        filters={filters}
+        hasTagFilter={hasTagFilter}
         headingTitle={collectionPage.name}
         initialCollection={collectionPage.slug}
         initialPage={initialPage}
         initialPageNumber={page}
         initialSort={storefrontSort}
-        initialTags={selectedTags}
-        initialType={type}
       />
     </>
   );

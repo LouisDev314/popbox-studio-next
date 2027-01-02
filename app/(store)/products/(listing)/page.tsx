@@ -1,14 +1,18 @@
 import type { Metadata } from 'next';
 import ProductsPageClient from '../products-page-client';
 import type { ITag } from '@/interfaces/product';
-import { getPublicProductsPage, getPublicListingTags, isPastLastListingPage } from '@/lib/api/public-storefront';
+import {
+  getPublicFilterOptions,
+  getPublicListingTags,
+  getPublicProductsPage,
+  isPastLastListingPage,
+} from '@/lib/api/public-storefront';
+import { parseListingFilters, toPriceStockApiParams } from '@/lib/storefront-listing-filters';
 import {
   formatCollectionLabel,
   getFirstParamValue,
   parsePageParam,
   parseProductSortParam,
-  parseProductTypeParam,
-  parseTagSearchParam,
   serializeTagSearchParam,
   storefrontProductSort,
 } from '@/lib/storefront-product-filters';
@@ -91,26 +95,26 @@ export default async function ProductsPage(props: ProductsPageProps) {
   const searchParams = await props.searchParams;
   const rawCollection = getFirstParamValue(searchParams.collection)?.trim();
   const page = parsePageParam(searchParams.page);
-  const type = parseProductTypeParam(searchParams.type);
+  const filters = parseListingFilters(searchParams);
+  const { type } = filters;
   const sort = parseProductSortParam(searchParams.sort);
   const storefrontSort: storefrontProductSort = sort ?? 'newest';
   const collection = rawCollection ? rawCollection : undefined;
   const seoState = getProductsListingSeoState(searchParams);
-  const selectedTags = parseTagSearchParam(searchParams.tag);
-  const serializedTags = serializeTagSearchParam(selectedTags);
+  const listingFilters = {
+    collection,
+    type,
+    tag: serializeTagSearchParam(filters.tags),
+    ...toPriceStockApiParams(filters),
+  };
 
   let initialPage = null;
   let availableTags: ITag[] = [];
 
-  const [productsResult, tagsResult] = await Promise.allSettled([
-    getPublicProductsPage({
-      collection,
-      page,
-      sort,
-      type,
-      tag: serializedTags,
-    }),
-    getPublicListingTags({ collection, tag: serializedTags, type }),
+  const [productsResult, tagsResult, optionsResult] = await Promise.allSettled([
+    getPublicProductsPage({ ...listingFilters, page, sort }),
+    getPublicListingTags(listingFilters),
+    getPublicFilterOptions({ collection, type }),
   ]);
 
   if (productsResult.status === 'fulfilled') {
@@ -149,12 +153,12 @@ export default async function ProductsPage(props: ProductsPageProps) {
       <ProductsPageClient
         availableTags={availableTags}
         breadcrumbs={breadcrumbs}
+        filterOptions={optionsResult.status === 'fulfilled' ? optionsResult.value : null}
+        filters={filters}
         initialCollection={collection}
         initialPage={initialPage}
         initialPageNumber={page}
         initialSort={storefrontSort}
-        initialTags={selectedTags}
-        initialType={type}
       />
     </>
   );

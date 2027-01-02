@@ -1,17 +1,16 @@
 'use client';
 
-import { type MouseEvent, useRef, useState, useTransition } from 'react';
+import { type MouseEvent, useOptimistic, useRef, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { IProductListPage, ITag, productType } from '@/interfaces/product';
+import { IProductFilterOptions, IProductListPage, ITag, productType } from '@/interfaces/product';
 import { getStorefrontSortHref, isFeaturedSortAvailable } from '@/components/layout/store-navigation';
 import { Breadcrumbs } from '@/components/storefront/breadcrumbs';
 import { ProductGridDense, ProductGridDenseSkeleton } from '@/components/product/product-grid-dense';
 import { DENSE_PRODUCT_IMAGE_SIZES, FILTERED_PRODUCT_IMAGE_SIZES } from '@/components/product/product-tile-dense';
 import { FilterDrawer } from '@/components/product/filter-drawer';
-import { FilterPanelContent } from '@/components/product/filter-panel-content';
 import { FiltersButton, SortSelect } from '@/components/product/listing-controls';
-import { ProductFilterSidebar } from '@/components/product/product-filter-sidebar';
+import { ListingFilterPanel } from '@/components/product/listing-filter-panel';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useStickyResults } from '@/hooks/use-sticky-results';
@@ -26,13 +25,12 @@ import {
 } from '@/components/ui/pagination';
 import {
   formatCollectionLabel,
-  normalizeTagSlug,
-  parseProductTypeParam,
   parseStorefrontProductSortParam,
   PRODUCT_SORT_ITEMS,
   serializeTagSearchParam,
   storefrontProductSort,
 } from '@/lib/storefront-product-filters';
+import { getFilterSections, type IListingFilters, setListingFilterParams } from '@/lib/storefront-listing-filters';
 import type { TBreadcrumbItem } from '@/lib/seo';
 import { getPaginationItems, getTotalPages } from '@/utils/pagination';
 
@@ -40,15 +38,16 @@ interface IProductsPageClientProps {
   availableTags: ITag[];
   basePath?: string;
   breadcrumbs: TBreadcrumbItem[];
-  /** False for a listing that filters can't narrow, such as one character's page. */
-  hasFilters?: boolean;
+  /** Null when it couldn't be loaded. */
+  filterOptions: IProductFilterOptions | null;
+  filters: IListingFilters;
+  /** False for a listing that tags can't narrow, such as one character's page. */
+  hasTagFilter?: boolean;
   headingTitle?: string;
   initialCollection?: string;
   initialPage: IProductListPage | null;
   initialPageNumber?: number;
   initialSort: storefrontProductSort;
-  initialTags: string[];
-  initialType?: productType;
 }
 
 interface IProductsResultsProps {
@@ -81,22 +80,35 @@ interface IProductsPaginationProps {
   totalPages: number;
 }
 
-interface IDesktopOptimisticFilters {
-  baseServerTagKey: string;
-  baseServerType?: productType;
-  tags: string[];
-  type?: productType;
+// The type is which page this is ("Ichiban Kuji"), so it neither counts as a filter nor clears with them.
+function countFilters(filters: IListingFilters) {
+  return filters.tags.length + [filters.price, filters.inStock].filter(Boolean).length;
 }
 
-function resolveProductsPageTitle(props: Pick<IProductsPageClientProps, 'headingTitle' | 'initialCollection' | 'initialSort' | 'initialType'>) {
+function clearFilters(filters: IListingFilters): IListingFilters {
+  return { inStock: false, tags: [], type: filters.type };
+}
+
+function hasSameFilters(left: IListingFilters, right: IListingFilters) {
+  return left.type === right.type
+    && left.price === right.price
+    && left.inStock === right.inStock
+    && serializeTagSearchParam(left.tags) === serializeTagSearchParam(right.tags);
+}
+
+function buildListingHref(basePath = '/products', params: URLSearchParams) {
+  return params.size > 0 ? `${basePath}?${params}` : basePath;
+}
+
+function resolveProductsPageTitle(props: Pick<IProductsPageClientProps, 'filters' | 'headingTitle' | 'initialCollection' | 'initialSort'>) {
   if (props.headingTitle) return props.headingTitle;
 
   if (props.initialCollection) return formatCollectionLabel(props.initialCollection);
 
   // Trending is its own page only when nothing narrows it; a filtered listing keeps its own name.
-  if (props.initialSort === 'trending' && !props.initialType) return 'Trending Products';
+  if (props.initialSort === 'trending' && !props.filters.type) return 'Trending Products';
 
-  switch (props.initialType) {
+  switch (props.filters.type) {
     case 'kuji':
       return 'Ichiban Kuji';
     case 'standard':
@@ -106,23 +118,23 @@ function resolveProductsPageTitle(props: Pick<IProductsPageClientProps, 'heading
   }
 }
 
-function resolveProductsListId(props: Pick<IProductsPageClientProps, 'initialCollection' | 'initialType'>) {
+function resolveProductsListId(props: Pick<IProductsPageClientProps, 'filters' | 'initialCollection'>) {
   if (props.initialCollection) {
     return `collection_${props.initialCollection}`;
   }
 
-  if (props.initialType === 'kuji') {
+  if (props.filters.type === 'kuji') {
     return 'catalog_kuji';
   }
 
-  if (props.initialType === 'standard') {
+  if (props.filters.type === 'standard') {
     return 'catalog_standard';
   }
 
   return 'catalog_all_products';
 }
 
-function getListingLayout(hasFilters = true) {
+function getListingLayout(hasFilters: boolean) {
   return hasFilters
     ? { gridClassName: 'grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-10', hasFilters, imageSizes: FILTERED_PRODUCT_IMAGE_SIZES }
     : { gridClassName: undefined, hasFilters, imageSizes: DENSE_PRODUCT_IMAGE_SIZES };
@@ -279,13 +291,13 @@ function ProductsListingSection(props: IProductsListingSectionProps) {
   );
 }
 
-function ListingHeading(props: Pick<IProductsPageClientProps, 'initialCollection' | 'initialType'> & { title: string }) {
+function ListingHeading(props: Pick<IProductsPageClientProps, 'initialCollection'> & { title: string; type?: productType }) {
   return (
     <div className="max-w-3xl">
       <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-[2.75rem]">
         {props.title}
       </h1>
-      {props.initialType === 'kuji' && !props.initialCollection ? (
+      {props.type === 'kuji' && !props.initialCollection ? (
         <p className="mt-2 text-sm text-muted-foreground">
           New to Kuji?{' '}
           <Link href="/ichiban-kuji" className="font-medium text-foreground underline underline-offset-4">
@@ -298,6 +310,7 @@ function ListingHeading(props: Pick<IProductsPageClientProps, 'initialCollection
 }
 
 export default function ProductsPageClient(props: IProductsPageClientProps) {
+  const { hasTagFilter = true } = props;
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -305,83 +318,24 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const filtersButtonRef = useRef<HTMLButtonElement | null>(null);
   const resultsRef = useStickyResults();
   const [isRoutePending, startRouteTransition] = useTransition();
-  const [desktopOptimisticFilters, setDesktopOptimisticFilters] = useState<IDesktopOptimisticFilters | null>(null);
-  const [draftType, setDraftType] = useState<productType | undefined>(props.initialType);
-  const [draftTags, setDraftTags] = useState<string[]>(props.initialTags);
-  const serializedSelectedTags = serializeTagSearchParam(props.initialTags) ?? '';
-  const serializedDraftTags = serializeTagSearchParam(draftTags);
-  const shouldUseDesktopOptimisticFilters = desktopOptimisticFilters !== null
-    && desktopOptimisticFilters.baseServerTagKey === serializedSelectedTags
-    && desktopOptimisticFilters.baseServerType === props.initialType;
-  const optimisticDesktopTags = shouldUseDesktopOptimisticFilters
-    ? desktopOptimisticFilters.tags
-    : props.initialTags;
-  const optimisticDesktopType = shouldUseDesktopOptimisticFilters
-    ? desktopOptimisticFilters.type
-    : props.initialType;
-  const appliedFilterCount = props.initialTags.length;
-  const hasDraftFilters = draftTags.length > 0;
-  const hasDraftChanges = draftType !== props.initialType || serializedDraftTags !== serializedSelectedTags;
+  // Shows a choice at once, and returns to the address if the products can't load.
+  const [filters, setOptimisticFilters] = useOptimistic(props.filters);
+  const [draftFilters, setDraftFilters] = useState(props.filters);
   const { products, totalCount, totalPages } = readProductListPage(props.initialPage);
   const currentPage = props.initialPageNumber ?? 1;
   const pendingSkeletonCount = props.initialPage?.pageSize ?? LISTING_PAGE_SIZE;
-  const hasActiveFilters = optimisticDesktopTags.length > 0;
+  const hasActiveFilters = countFilters(filters) > 0;
 
-  const syncDraftFilters = () => {
-    setDraftType(props.initialType);
-    setDraftTags(props.initialTags);
-  };
-
-  const handleSearchParamReplace = (mutator: (params: URLSearchParams) => void) => {
+  const applyFilters = (nextFilters: IListingFilters) => {
     const params = new URLSearchParams(searchParams.toString());
-    mutator(params);
+    setListingFilterParams(params, nextFilters);
     params.delete('page');
-
-    const nextQueryString = params.toString();
-    const nextUrl = nextQueryString
-      ? `${props.basePath ?? '/products'}?${nextQueryString}`
-      : (props.basePath ?? '/products');
 
     // push, not replace: each filter change is a history step, so Back undoes it instead of leaving the listing.
     startRouteTransition(() => {
-      router.push(nextUrl, { scroll: false });
+      setOptimisticFilters(nextFilters);
+      router.push(buildListingHref(props.basePath, params), { scroll: false });
     });
-  };
-
-  const handleDesktopFilterReplace = (
-    nextType: productType | undefined,
-    nextTags: string[],
-  ) => {
-    setDesktopOptimisticFilters({
-      baseServerTagKey: serializedSelectedTags,
-      baseServerType: props.initialType,
-      tags: nextTags,
-      type: nextType,
-    });
-
-    handleSearchParamReplace((params) => {
-      setFilterParams(params, nextType, nextTags);
-    });
-  };
-
-  const setFilterParams = (
-    params: URLSearchParams,
-    nextType: productType | undefined,
-    nextTags: string[],
-  ) => {
-    if (nextType) {
-      params.set('type', nextType);
-    } else {
-      params.delete('type');
-    }
-
-    const serializedTags = serializeTagSearchParam(nextTags);
-
-    if (serializedTags) {
-      params.set('tag', serializedTags);
-    } else {
-      params.delete('tag');
-    }
   };
 
   const handleSortChange = (newSort: string | null) => {
@@ -400,55 +354,20 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
     });
   };
 
-  const handleTypeChange = (newType: string | null) => {
-    const nextType = parseProductTypeParam(newType ?? undefined);
-
-    handleDesktopFilterReplace(nextType, optimisticDesktopTags);
-  };
-
-  const handleTagToggle = (tagSlug: string) => {
-    const normalizedTagSlug = normalizeTagSlug(tagSlug);
-    const nextTags = optimisticDesktopTags.includes(normalizedTagSlug)
-      ? optimisticDesktopTags.filter((value) => value !== normalizedTagSlug)
-      : [...optimisticDesktopTags, normalizedTagSlug];
-
-    handleDesktopFilterReplace(optimisticDesktopType, nextTags);
-  };
-
-  const handleClearAllFilters = () => {
-    handleDesktopFilterReplace(optimisticDesktopType, []);
-  };
-
-  const handleDraftTypeChange = (newType: string | null) => {
-    setDraftType(parseProductTypeParam(newType ?? undefined));
-  };
-
-  const handleDraftTagToggle = (tagSlug: string) => {
-    const normalizedTagSlug = normalizeTagSlug(tagSlug);
-
-    setDraftTags((currentTags) => (
-      currentTags.includes(normalizedTagSlug)
-        ? currentTags.filter((value) => value !== normalizedTagSlug)
-        : [...currentTags, normalizedTagSlug]
-    ));
-  };
-
-  const handleOpenFilters = () => {
-    syncDraftFilters();
-    setIsFiltersOpen(true);
-  };
-
-  const handleMobileApply = () => {
-    if (hasDraftChanges) {
-      handleSearchParamReplace((params) => {
-        setFilterParams(params, draftType, draftTags);
-      });
+  const handleDrawerOpenChange = (open: boolean) => {
+    if (open) {
+      setDraftFilters(filters);
     }
-    setIsFiltersOpen(false);
+
+    setIsFiltersOpen(open);
   };
 
-  const handleMobileClear = () => {
-    setDraftTags([]);
+  const handleDrawerApply = () => {
+    if (!hasSameFilters(draftFilters, filters)) {
+      applyFilters(draftFilters);
+    }
+
+    setIsFiltersOpen(false);
   };
 
   function buildPageHref(page: number) {
@@ -460,10 +379,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
       params.delete('page');
     }
 
-    const nextQueryString = params.toString();
-    return nextQueryString
-      ? `${props.basePath ?? '/products'}?${nextQueryString}`
-      : (props.basePath ?? '/products');
+    return buildListingHref(props.basePath, params);
   }
 
   const handlePageChange = (page: number) => {
@@ -482,7 +398,14 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
     ? PRODUCT_SORT_ITEMS
     : PRODUCT_SORT_ITEMS.filter((item) => item.value !== 'featured');
   const pageTitle = resolveProductsPageTitle(props);
-  const layout = getListingLayout(props.hasFilters);
+  const filterSections = getFilterSections(props.filterOptions, props.filters, hasTagFilter);
+  const layout = getListingLayout(
+    filterSections.hasType
+    || filterSections.hasStock
+    || filterSections.priceRanges.length > 0
+    || props.availableTags.length > 0
+    || props.filters.tags.length > 0,
+  );
   const listId = resolveProductsListId(props);
 
   return (
@@ -491,17 +414,17 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
       <div className="mb-6 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
         <ListingHeading
           initialCollection={props.initialCollection}
-          initialType={props.initialType}
+          type={props.filters.type}
           title={pageTitle}
         />
 
-        <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
+        <div className="flex flex-wrap items-center gap-3">
           {layout.hasFilters ? (
             <FiltersButton
-              appliedCount={appliedFilterCount}
+              appliedCount={countFilters(filters)}
               ref={filtersButtonRef}
               isOpen={isFiltersOpen}
-              onClick={handleOpenFilters}
+              onClick={() => handleDrawerOpenChange(true)}
             />
           ) : null}
           <SortSelect
@@ -516,16 +439,17 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
 
       <div className={layout.gridClassName}>
         {layout.hasFilters ? (
-          <div className="hidden lg:block">
-            <ProductFilterSidebar
+          // Scrolls with the page, with no inner scroll box, so every option is reachable by scrolling the page.
+          <aside className="hidden lg:block">
+            <ListingFilterPanel
               availableTags={props.availableTags}
-              selectedTags={optimisticDesktopTags}
-              selectedType={optimisticDesktopType}
-              onClearAll={handleClearAllFilters}
-              onTagToggle={handleTagToggle}
-              onTypeChange={handleTypeChange}
+              filters={filters}
+              onChange={applyFilters}
+              onClear={() => applyFilters(clearFilters(filters))}
+              sections={filterSections}
+              variant="sidebar"
             />
-          </div>
+          </aside>
         ) : null}
 
         <div ref={resultsRef} className="min-w-0 lg:sticky lg:self-start">
@@ -538,7 +462,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
             isRoutePending={isRoutePending}
             listId={listId}
             listName={pageTitle}
-            onClearFilters={hasActiveFilters ? handleClearAllFilters : undefined}
+            onClearFilters={hasActiveFilters ? () => applyFilters(clearFilters(filters)) : undefined}
             onRetry={() => startRouteTransition(() => router.refresh())}
             onPageChange={handlePageChange}
             pendingSkeletonCount={pendingSkeletonCount}
@@ -550,26 +474,19 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
       </div>
 
       <FilterDrawer
-        canClear={hasDraftFilters}
+        canClear={countFilters(draftFilters) > 0}
         isOpen={isFiltersOpen}
-        onApply={handleMobileApply}
-        onClear={handleMobileClear}
-        onOpenChange={(open) => {
-          if (open) {
-            syncDraftFilters();
-          }
-
-          setIsFiltersOpen(open);
-        }}
+        onApply={handleDrawerApply}
+        onClear={() => setDraftFilters(clearFilters)}
+        onOpenChange={handleDrawerOpenChange}
         triggerRef={filtersButtonRef}
       >
-        <FilterPanelContent
+        <ListingFilterPanel
           availableTags={props.availableTags}
-          selectedTags={draftTags}
-          selectedType={draftType}
-          onClearAll={handleMobileClear}
-          onTagToggle={handleDraftTagToggle}
-          onTypeChange={handleDraftTypeChange}
+          filters={draftFilters}
+          onChange={setDraftFilters}
+          onClear={() => setDraftFilters(clearFilters)}
+          sections={filterSections}
           variant="drawer"
         />
       </FilterDrawer>

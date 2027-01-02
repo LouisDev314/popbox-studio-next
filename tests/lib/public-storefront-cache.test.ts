@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  getPublicFilterOptions,
   getPublicHomepagePhotos,
   getPublicListingTags,
   getPublicProductBySlug,
@@ -111,6 +112,8 @@ describe('saved store data', () => {
     ['several tags at once', { tag: 'kuromi,plush' }, 2],
     ['a far page', { page: 500 }, 2],
     ['a cursor', { cursor: 'abc' }, 2],
+    ['a price range', { minPriceCents: 2000 }, 2],
+    ['what is in stock', { inStock: true as const }, 2],
   ])('for two visits to %s', async (_what, filters, expectedRequests) => {
     server.use(
       http.get('/api/v1/collections', () => success([{ slug: 'sanrio' }])),
@@ -141,5 +144,11 @@ describe('saved store data', () => {
     await getPublicListingTags({ type: 'standard' });
 
     expect(requests).toEqual(['?type=kuji', '?type=standard']);
+  });
+
+  it('works without filter options while the backend has none', async () => {
+    countRequests('/api/v1/products/filter-options', () => new HttpResponse(null, { status: 404 }));
+
+    await expect(getPublicFilterOptions({ type: 'kuji' })).resolves.toBeNull();
   });
 });

@@ -12,7 +12,6 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Separator } from '@/components/ui/separator';
 
 export type TFilterPanelVariant = 'sidebar' | 'drawer';
 
@@ -23,10 +22,10 @@ interface IFilterPanelContentProps {
   onClearAll: () => void;
   onTagToggle: (tagSlug: string) => void;
   onTypeChange: (value: string) => void;
-  className?: string;
   /** More filter sections, shown between the product type and the tags. */
   children?: ReactNode;
-  variant?: TFilterPanelVariant;
+  hasTypeFilter: boolean;
+  variant: TFilterPanelVariant;
 }
 
 type IFilterOptionButtonProps = {
@@ -128,7 +127,7 @@ function SelectedFilterChips(props: ISelectedFilterChipsProps) {
 }
 
 export function FilterPanelContent(props: IFilterPanelContentProps) {
-  const variant = props.variant ?? 'sidebar';
+  const { variant } = props;
   const tagGroups = groupTagsByType(props.availableTags);
   const selectedTagSet = new Set(props.selectedTags.map(normalizeTagSlug));
   const tagLookup = new Map(props.availableTags.map((tag) => [normalizeTagSlug(tag.slug), tag]));
@@ -141,35 +140,30 @@ export function FilterPanelContent(props: IFilterPanelContentProps) {
   const Heading = isDrawer ? 'h3' : 'h2';
 
   return (
-    <div
-      className={cn(
-        isDrawer
-          ? 'min-h-0'
-          : 'pt-5',
-        props.className,
-      )}
-    >
+    <div className={isDrawer ? 'min-h-0' : 'pt-5'}>
       <div className={cn('space-y-6', isDrawer ? 'px-1 py-1' : 'space-y-5')}>
-        <section className="space-y-3">
-          <Heading className="text-base font-semibold text-foreground">Product Type</Heading>
+        {props.hasTypeFilter ? (
+          <section className="space-y-3">
+            <Heading className="text-base font-semibold text-foreground">Product Type</Heading>
 
-          <div
-            role="group"
-            aria-label="Product type filters"
-            className="flex flex-wrap gap-2"
-          >
-            {PRODUCT_TYPE_ITEMS.map((item) => (
-              <div key={item.value} className="shrink-0">
-                <FilterOptionButton
-                  label={item.label}
-                  isSelected={item.value === (props.selectedType ?? '')}
-                  onClick={() => props.onTypeChange(item.value)}
-                  variant={variant}
-                />
-              </div>
-            ))}
-          </div>
-        </section>
+            <div
+              role="group"
+              aria-label="Product type filters"
+              className="flex flex-wrap gap-2"
+            >
+              {PRODUCT_TYPE_ITEMS.map((item) => (
+                <div key={item.value} className="shrink-0">
+                  <FilterOptionButton
+                    label={item.label}
+                    isSelected={item.value === (props.selectedType ?? '')}
+                    onClick={() => props.onTypeChange(item.value)}
+                    variant={variant}
+                  />
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {props.children}
 
@@ -201,7 +195,7 @@ export function FilterPanelContent(props: IFilterPanelContentProps) {
           const selectedCount = group.tags.filter((tag) => selectedTagSet.has(normalizeTagSlug(tag.slug))).length;
 
           return (
-            <section key={group.key} className="space-y-3 border-t border-border/70 pt-5">
+            <section key={group.key} className="space-y-3 not-first:border-t not-first:border-border/70 not-first:pt-5">
               <div className="flex items-center justify-between gap-3">
                 <Heading className="text-base font-semibold text-foreground">{group.label}</Heading>
                 {selectedCount > 0 ? (
@@ -225,15 +219,6 @@ export function FilterPanelContent(props: IFilterPanelContentProps) {
             </section>
           );
         })}
-
-        {tagGroups.length === 0 && !props.children ? (
-          <>
-            <Separator className="bg-border/70" />
-            <div className="text-sm text-muted-foreground">
-              No filters for these products.
-            </div>
-          </>
-        ) : null}
       </div>
     </div>
   );
