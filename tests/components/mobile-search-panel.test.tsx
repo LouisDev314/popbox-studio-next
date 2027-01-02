@@ -105,4 +105,18 @@ describe('MobileSearchPanel', () => {
     expect(screen.getByText('Suggestions are unavailable right now.')).toBeInTheDocument();
     expect(screen.queryByText(/autocomplete/i)).not.toBeInTheDocument();
   });
+
+  it('says a kuji suggestion is priced per ticket', () => {
+    const suggestion = { slug: 's', thumbnailUrl: null, priceCents: 2000, currency: 'CAD' };
+    renderMobileSearchPanel({
+      searchQuery: 'gojo',
+      autocompleteSuggestions: [
+        { ...suggestion, id: '1', name: 'Gojo Kuji', productType: 'kuji' },
+        { ...suggestion, id: '2', name: 'Gojo Plush', productType: 'standard' },
+      ],
+    });
+
+    expect(screen.getByRole('button', { name: /Gojo Kuji/ })).toHaveTextContent('$20.00 / ticket');
+    expect(screen.getByRole('button', { name: /Gojo Plush/ })).not.toHaveTextContent('ticket');
+  });
 });

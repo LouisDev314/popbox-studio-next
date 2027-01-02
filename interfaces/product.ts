@@ -147,6 +147,7 @@ export interface IProductSuggestion {
   id: string;
   name: string;
   slug: string;
+  productType?: productType;
   thumbnailUrl: string | null;
   priceCents: number;
   currency: string;
@@ -158,6 +159,8 @@ export interface IProductSuggestionResponse {
 
 export interface ISearchResultsPage extends IProductListPage {
   page?: number;
+  // Tags on the matching products. An API that can't sort or filter a search doesn't send them.
+  tagFacets?: ITagFacet[];
 }
 
 export type productSort = 'trending' | 'newest' | 'price_asc' | 'price_desc' | 'name_asc' | 'name_desc';

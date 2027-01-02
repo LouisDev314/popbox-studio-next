@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ProductGridDense } from '@/components/product/product-grid-dense';
+import { FILTERED_PRODUCT_IMAGE_SIZES } from '@/components/product/product-tile-dense';
 import {
   Pagination,
   PaginationContent,
@@ -21,8 +22,16 @@ import {
   truncateMetaDescription,
 } from '@/lib/seo';
 import { parsePageParam } from '@/lib/storefront-product-filters';
+import {
+  buildSearchHref,
+  clearSearchFilters,
+  countSearchFilters,
+  type ISearchFilters,
+  parseSearchFilters,
+} from '@/lib/storefront-search-filters';
 import { getPaginationItems, getTotalPages } from '@/utils/pagination';
 import { getSearchQueryState, SEARCH_QUERY_TOO_SHORT_MESSAGE, type TSearchQueryState } from '@/utils/search';
+import { SearchResultsListing } from './search-results-listing';
 
 type SearchResultsPageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -36,23 +45,13 @@ function normalizeQuery(query: string | string[] | undefined) {
   return query?.trim() ?? '';
 }
 
-function buildSearchHref(query: string, page: number) {
-  const params = new URLSearchParams({ q: query });
-
-  if (page > 1) {
-    params.set('page', String(page));
-  }
-
-  return `/search/results?${params.toString()}`;
-}
-
 function formatResultCount(count: number) {
   return `${count} ${count === 1 ? 'result' : 'results'}`;
 }
 
-function SearchPagination(props: { currentPage: number; query: string; totalPages: number }) {
+function SearchPagination(props: { currentPage: number; filters: ISearchFilters; query: string; totalPages: number }) {
   const items = getPaginationItems(props.currentPage, props.totalPages);
-  const hrefFor = (page: number) => buildSearchHref(props.query, page);
+  const hrefFor = (page: number) => buildSearchHref(props.query, props.filters, page);
 
   return (
     <Pagination className="mt-14">
@@ -112,6 +111,7 @@ interface ISearchView {
   /** Collections to suggest when nothing matched, so a dead end still has somewhere to go. */
   suggestedCollections: Array<{ href: string; name: string }>;
   currentPage: number;
+  filters: ISearchFilters;
   isError: boolean;
   products: IProductCard[];
   query: string;
@@ -123,6 +123,7 @@ interface ISearchView {
 
 function readSearchView(
   query: string,
+  filters: ISearchFilters,
   requestedPage: number,
   results: ISearchResultsPage | null,
   isError: boolean,
@@ -138,6 +139,7 @@ function readSearchView(
 
   return {
     currentPage: Math.min(results?.page ?? requestedPage, totalPages),
+    filters,
     isError,
     products,
     query,
@@ -186,7 +188,7 @@ function SearchResultsBody(props: { view: ISearchView }) {
         <p className="text-lg text-foreground">Search isn’t available right now.</p>
         <p className="mt-2 text-muted-foreground">Please try again in a moment.</p>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm font-medium">
-          <Link href={buildSearchHref(view.query, view.requestedPage)} className={textLinkClassName}>
+          <Link href={buildSearchHref(view.query, view.filters, view.requestedPage)} className={textLinkClassName}>
             Try again
           </Link>
           <Link href="/products" className={textLinkClassName}>
@@ -198,11 +200,25 @@ function SearchResultsBody(props: { view: ISearchView }) {
   }
 
   if (view.products.length === 0) {
+    if (view.totalCount === 0 && countSearchFilters(view.filters) > 0) {
+      return (
+        <div className={emptyStateClassName}>
+          <p className="text-lg text-foreground">No products match “{view.query}” with these filters.</p>
+          <Link
+            href={buildSearchHref(view.query, clearSearchFilters(view.filters))}
+            className={`mt-3 inline-block text-sm font-medium ${textLinkClassName}`}
+          >
+            Clear filters
+          </Link>
+        </div>
+      );
+    }
+
     // A page past the end still has matches on earlier pages.
     return view.totalCount > 0 ? (
       <div className={emptyStateClassName}>
         <p className="text-lg text-muted-foreground">There are no more results for “{view.query}”.</p>
-        <Link href={buildSearchHref(view.query, 1)} className={`mt-3 inline-block text-sm font-medium ${textLinkClassName}`}>
+        <Link href={buildSearchHref(view.query, view.filters)} className={`mt-3 inline-block text-sm font-medium ${textLinkClassName}`}>
           Back to the first page
         </Link>
       </div>
@@ -242,9 +258,15 @@ function SearchResultsBody(props: { view: ISearchView }) {
         products={view.products}
         priorityCount={view.currentPage === 1 ? 3 : 0}
         list={{ id: 'search_results', name: 'Search results' }}
+        sizes={FILTERED_PRODUCT_IMAGE_SIZES}
       />
       {view.totalPages > 1 ? (
-        <SearchPagination currentPage={view.currentPage} query={view.query} totalPages={view.totalPages} />
+        <SearchPagination
+          currentPage={view.currentPage}
+          filters={view.filters}
+          query={view.query}
+          totalPages={view.totalPages}
+        />
       ) : null}
     </>
   );
@@ -253,13 +275,14 @@ function SearchResultsBody(props: { view: ISearchView }) {
 export default async function SearchResultsPage(props: SearchResultsPageProps) {
   const searchParams = await props.searchParams;
   const query = normalizeQuery(searchParams.q);
+  const filters = parseSearchFilters(searchParams);
   const requestedPage = Math.min(parsePageParam(searchParams.page) ?? 1, SEARCH_RESULTS_MAX_PAGE);
   let results: ISearchResultsPage | null = null;
   let isError = false;
 
   if (getSearchQueryState(query) === 'ready') {
     try {
-      results = await getPublicSearchResults(query, requestedPage);
+      results = await getPublicSearchResults(query, requestedPage, filters);
     } catch {
       isError = true;
     }
@@ -267,7 +290,7 @@ export default async function SearchResultsPage(props: SearchResultsPageProps) {
 
   let suggestedCollections: ISearchView['suggestedCollections'] = [];
 
-  if (results && (results.totalCount ?? results.items.length) === 0) {
+  if (results && (results.totalCount ?? results.items.length) === 0 && countSearchFilters(filters) === 0) {
     try {
       suggestedCollections = (await getPublicCollections())
         .filter((collection) => collection.slug !== 'featured')
@@ -278,18 +301,39 @@ export default async function SearchResultsPage(props: SearchResultsPageProps) {
     }
   }
 
-  const view = readSearchView(query, requestedPage, results, isError, suggestedCollections);
+  const view = readSearchView(query, filters, requestedPage, results, isError, suggestedCollections);
+
+  const heading = (
+    <div>
+      <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Search Results</h1>
+      {view.queryState === 'ready' && !isError ? (
+        <p className="mt-2 text-muted-foreground" aria-live="polite" data-testid="search-results-summary">
+          {formatSearchSummary(view)}
+        </p>
+      ) : null}
+    </div>
+  );
+  // A search that finds nothing by itself has nothing to sort or filter.
+  const tagFacets = view.totalCount > 0 || countSearchFilters(filters) > 0 ? results?.tagFacets : undefined;
 
   return (
     <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Search Results</h1>
-        {view.queryState === 'ready' && !isError ? (
-          <p className="mt-2 text-muted-foreground" data-testid="search-results-summary">{formatSearchSummary(view)}</p>
-        ) : null}
-      </div>
-
-      <SearchResultsBody view={view} />
+      {tagFacets ? (
+        <SearchResultsListing
+          availableTags={tagFacets}
+          filters={filters}
+          heading={heading}
+          query={query}
+          skeletonCount={SEARCH_RESULTS_PAGE_SIZE}
+        >
+          <SearchResultsBody view={view} />
+        </SearchResultsListing>
+      ) : (
+        <>
+          <div className="mb-8">{heading}</div>
+          <SearchResultsBody view={view} />
+        </>
+      )}
     </div>
   );
 }

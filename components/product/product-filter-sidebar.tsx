@@ -1,10 +1,12 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { ITag, productType } from '@/interfaces/product';
 import { FilterPanelContent } from '@/components/product/filter-panel-content';
 
 interface IProductFilterSidebarProps {
   availableTags: ITag[];
+  children?: ReactNode;
   selectedTags: string[];
   selectedType?: productType;
   onClearAll: () => void;

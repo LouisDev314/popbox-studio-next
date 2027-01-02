@@ -7,6 +7,8 @@ import { useLiveProduct } from '@/hooks/use-live-product';
 import type { IProduct, IStorefrontProductVariant } from '@/interfaces/product';
 import { cn, formatPrice } from '@/lib/utils';
 
+const BLIND_BOX_COLLECTION_SLUG = 'blind-boxes';
+
 function getInitialVariant(product: IProduct): IStorefrontProductVariant | null {
   const variants = product.variants ?? [];
 
@@ -33,6 +35,10 @@ export function StandardProductPurchasePanel(props: IStandardProductPurchasePane
   // Live stock may sell out the chosen variant, but never swaps it for another one behind the shopper's back.
   const selectedVariant = variants.find((variant) => variant.id === chosenVariantId) ?? getInitialVariant(product);
   const showSelector = variants.length > 1;
+  // The photos show every design, so say before Add to Cart that the shopper doesn't pick one.
+  const isRandomDesign = !showSelector
+    && Boolean(selectedVariant?.isAvailable)
+    && product.collections.some((collection) => collection.slug === BLIND_BOX_COLLECTION_SLUG);
 
   return (
     <>
@@ -103,6 +109,10 @@ export function StandardProductPurchasePanel(props: IStandardProductPurchasePane
           ? selectedVariant.isAvailable ? 'Stock Available' : 'Sold Out'
           : 'This product is currently unavailable.'}
       </div>
+
+      {isRandomDesign ? (
+        <p className="mt-5 text-sm font-medium text-foreground">You’ll receive 1 random design</p>
+      ) : null}
 
       <ProductActions
         assurance={assurance}

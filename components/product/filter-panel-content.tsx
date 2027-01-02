@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import type { ITag, productType } from '@/interfaces/product';
 import {
@@ -13,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 
-type TFilterPanelVariant = 'sidebar' | 'drawer';
+export type TFilterPanelVariant = 'sidebar' | 'drawer';
 
 interface IFilterPanelContentProps {
   availableTags: ITag[];
@@ -23,6 +24,8 @@ interface IFilterPanelContentProps {
   onTagToggle: (tagSlug: string) => void;
   onTypeChange: (value: string) => void;
   className?: string;
+  /** More filter sections, shown between the product type and the tags. */
+  children?: ReactNode;
   variant?: TFilterPanelVariant;
 }
 
@@ -33,7 +36,7 @@ type IFilterOptionButtonProps = {
   variant?: TFilterPanelVariant;
 };
 
-function FilterOptionButton(props: IFilterOptionButtonProps) {
+export function FilterOptionButton(props: IFilterOptionButtonProps) {
   return (
     <button
       type="button"
@@ -51,7 +54,7 @@ function FilterOptionButton(props: IFilterOptionButtonProps) {
   );
 }
 
-type ITagCheckboxRowProps = {
+type IFilterCheckboxRowProps = {
   checked: boolean;
   id: string;
   label: string;
@@ -64,7 +67,7 @@ type ISelectedTagItem = {
   slug: string;
 };
 
-function TagCheckboxRow(props: ITagCheckboxRowProps) {
+export function FilterCheckboxRow(props: IFilterCheckboxRowProps) {
   return (
     <label
       className={cn(
@@ -168,6 +171,8 @@ export function FilterPanelContent(props: IFilterPanelContentProps) {
           </div>
         </section>
 
+        {props.children}
+
         {selectedTagItems.length > 0 && (
           <section className="space-y-3">
             <div className="flex items-center justify-between">
@@ -207,7 +212,7 @@ export function FilterPanelContent(props: IFilterPanelContentProps) {
               {/* No nested scroll box: the panel scrolls as one region (sidebar) or inside the drawer. */}
               <div className="space-y-1">
                 {group.tags.map((tag) => (
-                  <TagCheckboxRow
+                  <FilterCheckboxRow
                     key={tag.id}
                     checked={selectedTagSet.has(normalizeTagSlug(tag.slug))}
                     id={`product-filter-${variant}-${normalizeTagSlug(tag.slug)}`}
@@ -221,7 +226,7 @@ export function FilterPanelContent(props: IFilterPanelContentProps) {
           );
         })}
 
-        {tagGroups.length === 0 ? (
+        {tagGroups.length === 0 && !props.children ? (
           <>
             <Separator className="bg-border/70" />
             <div className="text-sm text-muted-foreground">

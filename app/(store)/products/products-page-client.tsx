@@ -1,6 +1,6 @@
 'use client';
 
-import { type MouseEvent, useEffect, useRef, useState, useTransition } from 'react';
+import { type MouseEvent, useRef, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { IProductListPage, ITag, productType } from '@/interfaces/product';
@@ -8,12 +8,14 @@ import { getStorefrontSortHref, isFeaturedSortAvailable } from '@/components/lay
 import { Breadcrumbs } from '@/components/storefront/breadcrumbs';
 import { ProductGridDense, ProductGridDenseSkeleton } from '@/components/product/product-grid-dense';
 import { DENSE_PRODUCT_IMAGE_SIZES, FILTERED_PRODUCT_IMAGE_SIZES } from '@/components/product/product-tile-dense';
+import { FilterDrawer } from '@/components/product/filter-drawer';
 import { FilterPanelContent } from '@/components/product/filter-panel-content';
+import { FiltersButton, SortSelect } from '@/components/product/listing-controls';
 import { ProductFilterSidebar } from '@/components/product/product-filter-sidebar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Loader2, SlidersHorizontal } from 'lucide-react';
-import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
+import { useStickyResults } from '@/hooks/use-sticky-results';
+import { Loader2 } from 'lucide-react';
 import {
   Pagination,
   PaginationContent,
@@ -22,7 +24,6 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from '@/components/ui/pagination';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   formatCollectionLabel,
   normalizeTagSlug,
@@ -33,12 +34,7 @@ import {
   storefrontProductSort,
 } from '@/lib/storefront-product-filters';
 import type { TBreadcrumbItem } from '@/lib/seo';
-import { cn } from '@/lib/utils';
 import { getPaginationItems, getTotalPages } from '@/utils/pagination';
-
-// Clears the fixed header, with a promo banner showing.
-const RESULTS_TOP_PX = 128;
-const RESULTS_BOTTOM_GAP_PX = 24;
 
 interface IProductsPageClientProps {
   availableTags: ITag[];
@@ -307,8 +303,7 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const searchParams = useSearchParams();
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const filtersButtonRef = useRef<HTMLButtonElement | null>(null);
-  const resultsRef = useRef<HTMLDivElement | null>(null);
-  const [isDesktopFilterDrawer, setIsDesktopFilterDrawer] = useState(false);
+  const resultsRef = useStickyResults();
   const [isRoutePending, startRouteTransition] = useTransition();
   const [desktopOptimisticFilters, setDesktopOptimisticFilters] = useState<IDesktopOptimisticFilters | null>(null);
   const [draftType, setDraftType] = useState<productType | undefined>(props.initialType);
@@ -331,43 +326,6 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const currentPage = props.initialPageNumber ?? 1;
   const pendingSkeletonCount = props.initialPage?.pageSize ?? LISTING_PAGE_SIZE;
   const hasActiveFilters = optimisticDesktopTags.length > 0;
-
-  // The filter list can be far taller than the results, so short results follow it down the page.
-  // Results taller than the screen stop at their last row, so every row can still be scrolled to.
-  useEffect(() => {
-    const results = resultsRef.current;
-
-    if (!results) {
-      return;
-    }
-
-    const placeResults = () => {
-      const lowestTop = window.innerHeight - results.offsetHeight - RESULTS_BOTTOM_GAP_PX;
-      results.style.top = `${Math.min(RESULTS_TOP_PX, lowestTop)}px`;
-    };
-    const observer = new ResizeObserver(placeResults);
-    observer.observe(results);
-    window.addEventListener('resize', placeResults);
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', placeResults);
-    };
-  }, []);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(min-width: 640px)');
-    const syncDrawerMode = () => {
-      setIsDesktopFilterDrawer(mediaQuery.matches);
-    };
-
-    syncDrawerMode();
-    mediaQuery.addEventListener('change', syncDrawerMode);
-
-    return () => {
-      mediaQuery.removeEventListener('change', syncDrawerMode);
-    };
-  }, []);
 
   const syncDraftFilters = () => {
     setDraftType(props.initialType);
@@ -523,13 +481,9 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
   const sortItems = isFeaturedSortAvailable(pathname)
     ? PRODUCT_SORT_ITEMS
     : PRODUCT_SORT_ITEMS.filter((item) => item.value !== 'featured');
-  const selectedSortLabel =
-    sortItems.find((item) => item.value === props.initialSort)?.label ?? sortItems[0].label;
   const pageTitle = resolveProductsPageTitle(props);
   const layout = getListingLayout(props.hasFilters);
   const listId = resolveProductsListId(props);
-  const toolbarControlClassName =
-    'h-11 rounded-full border-border/70 bg-background/95 px-4 text-sm font-medium text-foreground shadow-[0_10px_30px_-20px_rgba(15,23,42,0.35)]';
 
   return (
     <div className="container mx-auto w-full px-4 pt-4 pb-8 sm:px-6 sm:pt-6 lg:px-8">
@@ -543,50 +497,20 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
 
         <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
           {layout.hasFilters ? (
-            <Button
-              type="button"
-              variant="outline"
-              className={cn('lg:hidden', toolbarControlClassName)}
-              aria-haspopup="dialog"
+            <FiltersButton
+              appliedCount={appliedFilterCount}
               ref={filtersButtonRef}
-              aria-expanded={isFiltersOpen}
+              isOpen={isFiltersOpen}
               onClick={handleOpenFilters}
-            >
-              <SlidersHorizontal className="mr-2 h-4 w-4" />
-              Filters
-              {appliedFilterCount > 0 ? (
-                <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-foreground">
-                  {appliedFilterCount}
-                </span>
-              ) : null}
-            </Button>
+            />
           ) : null}
-          <Select
+          <SortSelect
             id="products-sort-select"
+            items={sortItems}
+            label="Sort products"
+            onChange={handleSortChange}
             value={props.initialSort}
-            onValueChange={handleSortChange}
-            modal={false}
-          >
-            <SelectTrigger
-              className={cn(
-                'min-w-[min(11.25rem,100%)] min-h-11 w-fit max-w-full justify-between gap-2 pl-4 pr-3.5',
-                toolbarControlClassName,
-                'hover:bg-accent/55',
-              )}
-              aria-label="Sort products"
-            >
-              <SelectValue className="pl-0 font-medium text-foreground">{selectedSortLabel}</SelectValue>
-            </SelectTrigger>
-            <SelectContent className="min-w-45 w-fit max-w-full p-1 rounded-2xl" alignItemWithTrigger={false}>
-              <SelectGroup>
-                {sortItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          />
         </div>
       </div>
 
@@ -625,9 +549,11 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
         </div>
       </div>
 
-      <Drawer
-        open={isFiltersOpen}
-        direction={isDesktopFilterDrawer ? 'left' : 'bottom'}
+      <FilterDrawer
+        canClear={hasDraftFilters}
+        isOpen={isFiltersOpen}
+        onApply={handleMobileApply}
+        onClear={handleMobileClear}
         onOpenChange={(open) => {
           if (open) {
             syncDraftFilters();
@@ -635,64 +561,18 @@ export default function ProductsPageClient(props: IProductsPageClientProps) {
 
           setIsFiltersOpen(open);
         }}
+        triggerRef={filtersButtonRef}
       >
-        <DrawerContent
-          // The title says it all; without this the dialog library asks for a description.
-          aria-describedby={undefined}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            filtersButtonRef.current?.focus();
-          }}
-          className={cn(
-            'flex flex-col overflow-hidden overscroll-none bg-background p-0',
-            isDesktopFilterDrawer
-              ? 'h-[100svh] w-[88vw] max-w-sm rounded-none border-r border-border/70 shadow-[20px_0_48px_-30px_rgba(15,23,42,0.35)]'
-              : 'h-[100svh] w-full rounded-t-[32px] border-t border-border/70 shadow-[0_-18px_50px_-34px_rgba(15,23,42,0.28)]',
-          )}
-        >
-          <DrawerHeader className="border-b border-border/70 px-4 py-4 text-left sm:px-5">
-            <DrawerTitle className="text-xl font-semibold tracking-tight">Filters</DrawerTitle>
-          </DrawerHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5">
-            <FilterPanelContent
-              availableTags={props.availableTags}
-              selectedTags={draftTags}
-              selectedType={draftType}
-              onClearAll={handleMobileClear}
-              onTagToggle={handleDraftTagToggle}
-              onTypeChange={handleDraftTypeChange}
-              variant="drawer"
-            />
-          </div>
-          <DrawerFooter
-            className="border-t border-border/70 bg-background/98 px-4 py-4 supports-backdrop-filter:backdrop-blur sm:px-5"
-            style={{
-              paddingBottom: isDesktopFilterDrawer
-                ? '1rem'
-                : 'max(env(safe-area-inset-bottom, 0px), 1rem)',
-            }}
-          >
-            <div className="grid grid-cols-2 gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                className="h-12 rounded-full"
-                disabled={!hasDraftFilters}
-                onClick={handleMobileClear}
-              >
-                Clear
-              </Button>
-              <Button
-                type="button"
-                className="h-12 rounded-full"
-                onClick={handleMobileApply}
-              >
-                Apply
-              </Button>
-            </div>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
+        <FilterPanelContent
+          availableTags={props.availableTags}
+          selectedTags={draftTags}
+          selectedType={draftType}
+          onClearAll={handleMobileClear}
+          onTagToggle={handleDraftTagToggle}
+          onTypeChange={handleDraftTypeChange}
+          variant="drawer"
+        />
+      </FilterDrawer>
     </div>
   );
 }

@@ -29,6 +29,7 @@ import type {
 import type { IEmailAlertSettings } from '@/interfaces/email-alerts';
 import type { IStoreBannerSettings } from '@/interfaces/settings';
 import type { IShippingSettings } from '@/interfaces/shipping';
+import { type ISearchFilters, toSearchApiParams } from '@/lib/storefront-search-filters';
 import { normalizePublicShippingSettings } from '@/utils/shipping';
 
 export type PublicProductListFilters = {
@@ -201,12 +202,17 @@ export const getPublicProductRecommendations = cache(cachePublicRead(
 export const SEARCH_RESULTS_PAGE_SIZE = 24;
 export const SEARCH_RESULTS_MAX_PAGE = 100;
 
-export async function getPublicSearchResults(query: string, page = 1): Promise<ISearchResultsPage> {
+export async function getPublicSearchResults(
+  query: string,
+  page: number,
+  filters: ISearchFilters,
+): Promise<ISearchResultsPage> {
   return readPublicData<ISearchResultsPage>('/api/v1/search', {
     params: {
       q: query,
       limit: SEARCH_RESULTS_PAGE_SIZE,
       page,
+      ...toSearchApiParams(filters),
     },
   });
 }

@@ -17,7 +17,7 @@ export function StorefrontCarouselDots(props: IStorefrontCarouselDotsProps) {
   }
 
   return (
-    <div className={cn('flex justify-center', className)}>
+    <div className={cn('flex flex-wrap justify-center', className)}>
       {scrollSnaps.map((_, index) => (
         // The visible pill stays small; the button around it gives a 24px target (WCAG 2.5.8).
         <button

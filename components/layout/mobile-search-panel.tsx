@@ -162,6 +162,7 @@ export function MobileSearchPanel(props: IMobileSearchPanelProps) {
                         <p className="line-clamp-1 text-sm font-semibold text-foreground">{suggestion.name}</p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {formatPrice(suggestion.priceCents, suggestion.currency)}
+                          {suggestion.productType === 'kuji' ? ' / ticket' : null}
                         </p>
                       </div>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />

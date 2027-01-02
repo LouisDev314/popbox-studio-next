@@ -174,4 +174,20 @@ describe('StandardProductPurchasePanel', () => {
       'text-muted-foreground',
     );
   });
+
+  it('says a blind box holds a random design while it can be bought', () => {
+    const collections = [{ id: 'c1', name: 'Blind Boxes', slug: 'blind-boxes' }];
+    const line = 'You’ll receive 1 random design';
+    const { rerender } = render(<StandardProductPurchasePanel key="blind" product={createProduct({ collections })} />);
+
+    expect(screen.getByText(line).compareDocumentPosition(screen.getByTestId('actions')))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    const soldOut = createProduct().variants!.map((variant) => ({ ...variant, isAvailable: false }));
+    rerender(<StandardProductPurchasePanel key="sold-out" product={createProduct({ collections, variants: soldOut })} />);
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+
+    rerender(<StandardProductPurchasePanel key="plain" product={createProduct({ collections: [] })} />);
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+  });
 });

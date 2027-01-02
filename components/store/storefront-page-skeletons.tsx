@@ -267,12 +267,23 @@ export function SearchLandingSkeleton() {
 export function SearchResultsSkeleton() {
   return (
     <div className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mb-8 space-y-3">
-        <Skeleton className="h-10 w-56 rounded-2xl sm:h-12 sm:w-72" />
-        <Skeleton className="h-4 w-52 rounded-full sm:w-72" />
+      <div className="mb-8 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+        <div className="space-y-3">
+          <Skeleton className="h-10 w-56 rounded-2xl sm:h-12 sm:w-72" />
+          <Skeleton className="h-4 w-52 rounded-full sm:w-72" />
+        </div>
+        <div className="flex items-center gap-3 self-start lg:self-auto">
+          <Skeleton className="h-11 w-28 rounded-full lg:hidden" />
+          <Skeleton className="h-11 w-45 rounded-full" />
+        </div>
       </div>
 
-      <ProductGridDenseSkeleton count={24} className="px-0.5" />
+      <div className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-10">
+        <div className="hidden lg:block">
+          <ListingSidebarSkeleton />
+        </div>
+        <ProductGridDenseSkeleton count={24} className="px-0.5" />
+      </div>
     </div>
   );
 }
