@@ -24,9 +24,9 @@ export const COLLECTIONS_HUB_NAV_ITEM: IStoreCollectionNavItem = {
 
 // One list, so the desktop bar and the mobile menu always agree on items and order.
 export const PRIMARY_NAV_ITEMS = [
-  { key: 'show-all', href: '/products', label: 'Show All' },
   { key: 'trending', href: TRENDING_NAV_HREF, label: 'Trending' },
   { key: 'featured', href: FEATURED_NAV_HREF, label: 'Featured' },
+  { key: 'show-all', href: '/products', label: 'Show All' },
   { key: 'kuji', href: '/products?type=kuji', label: 'Ichiban Kuji' },
   { key: 'standard', href: '/products?type=standard', label: 'Anime Merchandise' },
 ] as const;

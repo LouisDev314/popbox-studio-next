@@ -5,6 +5,7 @@ import {
   getStorefrontSortHref,
   getStorefrontSortValue,
   isFeaturedSortAvailable,
+  PRIMARY_NAV_ITEMS,
   TRENDING_NAV_HREF,
 } from '@/components/layout/store-navigation';
 
@@ -19,6 +20,18 @@ function expectHref(
   expect(resolvedPathname).toBe(pathname);
   expect(Object.fromEntries(searchParams.entries())).toEqual(expectedSearchParams);
 }
+
+describe('primary navigation order', () => {
+  it('lists the curated pages before Show All', () => {
+    expect(PRIMARY_NAV_ITEMS.map((item) => item.label)).toEqual([
+      'Trending',
+      'Featured',
+      'Show All',
+      'Ichiban Kuji',
+      'Anime Merchandise',
+    ]);
+  });
+});
 
 describe('store navigation sort routing', () => {
   it('keeps the shopper on a filtered listing when sorting by trending', () => {
